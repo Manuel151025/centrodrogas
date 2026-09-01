@@ -1,0 +1,719 @@
+# Centrodrogas — Arquitectura y Modelo de Datos
+
+**Documento:** 03 · **Versión:** 2.0 · **Fecha:** 29 de agosto de 2026 · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Depende de:** 01 — Documento Maestro
+**Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
+
+---
+
+## 1. Perfil operativo de la droguería
+
+Levantado con conocimiento directo del negocio (el propietario y administrador es también el regente farmacéutico del establecimiento). Los códigos **S01–S12** se siguen usando como referencia en el resto de documentos.
+
+### 1.1 Confirmado
+
+| # | Dato | Valor real | Qué implica para el sistema |
+|---|---|---|---|
+| **S03** | Director técnico | **El dueño y administrador es el regente farmacéutico.** Está en el local a diario | ✅ El módulo de fórmulas (M10) es plenamente viable. Un mismo usuario concentra los roles `administrador`, `director_tecnico` y `vendedor` |
+| **S02** | Software actual | Un programa instalado en los equipos, con **base de datos compartida en red** | ✅ El inventario ya está unificado entre los 3 puntos. No hay que convencer a nadie del concepto, solo migrarlo |
+| **S04** | Personal | Entre 3 y 5 personas | 3 sesiones concurrentes de mostrador. Hay con quién repartir el alistamiento de pedidos web |
+| **S13** | Equipos | **3 computadores usados simultáneamente**, contando el del administrador | El POS (M13) necesita concurrencia real sobre el stock desde el diseño: bloqueo optimista por lote |
+| **S14** | Lector de código de barras | **Sí tienen y lo usan para vender** | ✅ El personal ya tiene el hábito de escanear. RF05-06 (alta por código de barras) les va a resultar natural |
+| **S05** | Domicilios | Sí, con **moto propia o mensajero fijo**, cubriendo **casi toda Florencia** | ✅ Hay operación de entrega real que digitalizar. El mapa de zonas se arma sobre cobertura urbana amplia |
+| **S07** | Medios de pago | **Efectivo y transferencias** | Contraentrega obligatoria en v1 + Wompi con Nequi/PSE. Ya hay hábito de pago digital |
+| **S09** | Control especial | **Sí manejan** | ⚠️ La regla R01 deja de ser teórica. M16 (libros del FNE) entra al alcance real |
+| **S11** | Cadena de frío | **Sí tienen nevera** de medicamentos — compartida con bebidas | Los refrigerados se manejan como "solo retiro en tienda" en la v1 (R10). Ver nota en §1.3 |
+| **S15** | Surtido no farmacéutico | Aseo personal, **pañales y bebé**, cosméticos, dispositivos médicos y **bebidas** (gaseosas, agua) | 🔑 Cambia la estrategia del catálogo público. Ver §1.4 |
+| **S06** | Ventas por WhatsApp | Existen, pero **poco volumen** | La v1 debe empujar el hábito desde el mostrador; no hay demanda digital comprobada todavía |
+| **S16** | Objetivo del proyecto | Que la droguería venda más. **Es el negocio de la familia** | Se puede iterar en producción con confianza. No hay contrato que negociar, sí hay reputación familiar en juego |
+
+### 1.2 Pendiente por confirmar
+
+| # | Dato | Cómo se resuelve |
+|---|---|---|
+| **S01** | Número de referencias en inventario | Mirar el conteo en el programa actual en una visita |
+| **S02b** | Nombre del programa y si exporta a Excel | Ver la pantalla del POS; buscar opción "exportar" o "informes" |
+| **S08** | Facturación electrónica | Mirar qué documento le entregan al cliente en una compra normal. En Colombia ya es obligatoria, así que casi seguro sí emiten, probablemente desde el mismo POS |
+| **S17** | Volumen de ventas y ticket promedio | Un informe del programa actual, o preguntarle suelto al papá |
+| **S10** | Fotos de producto | Se resuelve tomándolas; la norma solo permite la cara principal del empaque (R04) |
+| **S12** | Estabilidad de internet en el local | Observación en una visita |
+
+### 1.3 Dos hallazgos que vale la pena mencionarle al propietario
+
+**Nevera compartida entre medicamentos y bebidas.** La Resolución 1403 de 2007 exige que los medicamentos refrigerados se conserven entre 2 y 8 °C con control y registro de temperatura. Una nevera que se abre constantemente para sacar gaseosas no sostiene ese rango de forma estable, y además mezcla producto sanitario con producto de consumo. No es un problema del software, pero sí algo que una visita de la Secretaría de Salud podría observar. Separar las neveras es barato comparado con el riesgo.
+
+**El validador único.** Como el regente es el mismo dueño, si él no está no se puede aprobar ninguna fórmula. Conviene definir desde el diseño: o un horario explícito de validación que el cliente vea en la web, o un segundo regente autorizado. El sistema debe mostrar honestamente "las fórmulas se revisan de 8 a 6" en vez de dejar al cliente esperando.
+
+### 1.4 El giro más importante: la tienda no se ve como una droguería
+
+Este es el hallazgo con mayor impacto en el diseño del catálogo público.
+
+La Resolución 1896 de 2023 prohíbe exhibir medicamentos bajo fórmula (solo aparecen por búsqueda activa) y prohíbe describir para qué sirve cualquier medicamento. Un ecommerce construido solo sobre medicamentos quedaría con una página de inicio prácticamente vacía y sin nada que promocionar.
+
+Pero **la droguería vende pañales, aseo, cosméticos, dispositivos médicos y bebidas** — y todo eso se puede mostrar, categorizar, promocionar y poner en la portada **sin ninguna restricción**.
+
+**Consecuencia de diseño:** la tienda pública se construye como una tienda de cuidado personal y bebé, con la droguería detrás. La portada, las categorías navegables, las promociones y el SEO se apoyan en el surtido no farmacéutico —que además es el de mejor margen y mayor ticket—, mientras que los medicamentos viven en la capa del buscador, cumpliendo la norma sin sacrificar la cara comercial del sitio.
+
+Pañales es además la categoría ideal para arrancar: alta rotación, compra recurrente, ticket alto y una mamá con un bebé en brazos es exactamente quien más valora que se lo lleven a la casa.
+
+## 2. Decisiones de arquitectura (ADR resumidas)
+
+### ADR-01 · Laravel 11 sobre PHP 8.3 — **Aceptada**
+**Contexto:** el equipo tiene base sólida en PHP procedural/MVC y MySQL, y despliega en un VPS con Dokploy.
+**Decisión:** Laravel 11.
+**Alternativas:** PHP MVC propio (más control, mucho más trabajo en auth, migraciones, colas y validación); Node/Next (mejor SSR, curva de aprendizaje alta).
+**Consecuencias:** se gana Eloquent, migraciones versionadas, colas, políticas de autorización y un ecosistema de testing. Se acepta la opinión del framework sobre estructura.
+
+### ADR-02 · Monolito modular, no microservicios — **Aceptada**
+**Contexto:** una droguería, un equipo de una persona, tráfico bajo.
+**Decisión:** un solo despliegue, organizado por módulos internos con fronteras claras.
+**Consecuencias:** despliegue y depuración simples. Si algún día un módulo necesita escalar aparte (el OCR es el candidato), la frontera ya está trazada y se extrae sin reescribir.
+
+### ADR-03 · Blade + Livewire 3 en vez de SPA — **Aceptada**
+**Contexto:** el catálogo público necesita SEO local ("droguería a domicilio Florencia") y el panel interno necesita interactividad.
+**Decisión:** Blade con Livewire 3; Alpine.js para interacciones pequeñas.
+**Consecuencias:** una sola base de código, SSR gratis, sin build de frontend complejo. Si se requiere app móvil nativa, se exponen controladores de API sobre la misma capa de servicios.
+
+### ADR-04 · `drogueria_id` desde el día uno — **Aceptada**
+**Contexto:** el sistema podría venderse a otras droguerías del Caquetá.
+**Decisión:** columna `drogueria_id` en todas las tablas de negocio + *global scope* de Eloquent que la aplica automáticamente.
+**Consecuencias:** costo hoy: una tabla y una columna. Costo si se decide después: un mes de refactor y migración de datos en producción.
+
+### ADR-05 · Procesamiento de fórmulas asíncrono y con validación humana — **Aceptada**
+**Contexto:** el OCR tarda segundos, cuesta dinero por llamada y puede equivocarse.
+**Decisión:** job en cola; el resultado nunca llega al cliente sin aprobación de personal sanitario.
+**Consecuencias:** el cliente ve "estamos revisando tu fórmula" en vez de esperar bloqueado. Se requiere Redis y un worker supervisado.
+
+### ADR-06 · Integraciones externas detrás de interfaces — **Aceptada**
+**Decisión:** `PasarelaDePago`, `LectorDeFormulas`, `ProveedorFacturacion`, `CanalNotificacion` son interfaces; las implementaciones concretas (Wompi, Claude Vision, Alegra, WhatsApp) se resuelven en el contenedor de servicios.
+**Consecuencias:** cambiar de proveedor es cambiar un binding y una variable de entorno. Permite implementaciones falsas en pruebas.
+
+### ADR-08 · Monolito **modular por contexto**, no por tipo técnico — **Aceptada**
+**Contexto:** organizar por `Controllers/`, `Services/`, `Models/` reparte cada funcionalidad en cinco carpetas y hace que todo dependa de todo. En un proyecto de una sola persona, eso se degrada rápido.
+**Decisión:** `app/Modules/<Contexto>/`, donde cada módulo contiene todo lo suyo (acciones, modelos, eventos, vistas, pruebas) y expone al resto solo contratos y eventos.
+**Consecuencias:** para entender el catálogo se abre una carpeta, no cinco. Un módulo se puede extraer, reescribir o desactivar sin tocar los demás. Exige disciplina en las dependencias — por eso ADR-09.
+
+### ADR-09 · Las fronteras se verifican con pruebas, no con buena voluntad — **Aceptada**
+**Contexto:** toda arquitectura modular se erosiona con el tiempo si nada impide el atajo.
+**Decisión:** pruebas de arquitectura (Pest arch) que fallan la suite si un módulo importa el modelo de otro, si un controlador usa Eloquent directamente o si el dominio depende del framework.
+**Consecuencias:** la arquitectura deja de ser un documento y pasa a ser una condición de compilación.
+
+### ADR-10 · Sin repositorios sobre Eloquent por defecto — **Aceptada**
+**Contexto:** envolver Eloquent en repositorios es ceremonia que duplica código sin desacoplar nada real (nadie va a cambiar MySQL por Mongo aquí).
+**Decisión:** los modelos Eloquent **son** la capa de persistencia. Se introduce un repositorio solo donde haya una razón concreta: una consulta compleja reutilizada, o una fuente de datos externa.
+**Consecuencias:** menos código y menos indirección. La abstracción se reserva para donde de verdad paga: las integraciones externas (ADR-06).
+
+### ADR-07 · Motor de reglas de dispensación centralizado — **Aceptada**
+**Contexto:** las reglas normativas cambian y equivocarse tiene consecuencias legales.
+**Decisión:** una sola clase de dominio, `MotorReglasDispensacion`, con pruebas unitarias por regla. Ningún controlador replica una regla.
+**Consecuencias:** cuando cambie una resolución, se toca un archivo y se corren las pruebas.
+
+---
+
+## 3. Estructura: monolito modular por contexto
+
+### 3.1 El principio
+
+Un solo despliegue, organizado en **módulos con fronteras reales**. Cada módulo es dueño de sus datos y de su lógica, y al resto del sistema le muestra únicamente dos cosas: **contratos** (lo que sabe hacer) y **eventos** (lo que le pasó). Nadie entra por la puerta de atrás.
+
+Esto es lo que hace el sistema escalable de verdad: cuando el módulo de fórmulas necesite su propio servidor porque el OCR consume demasiado, se extrae solo, porque nada más depende de sus tablas.
+
+### 3.2 Los módulos
+
+```
+app/
+├── Modules/
+│   ├── Shared/          · enums, value objects, excepciones, contratos base
+│   ├── Identidad/       · usuarios, roles, personal sanitario, consentimientos
+│   ├── Catalogo/        · maestro INVIMA, productos, categorías, códigos de barras
+│   ├── Inventario/      · lotes, movimientos, FEFO, alertas de vencimiento
+│   ├── Dispensacion/    · MOTOR DE REGLAS — el corazón normativo
+│   ├── Formulas/        · carga, OCR, validación, cotización
+│   ├── Pedidos/         · carrito, checkout, máquina de estados
+│   ├── Pagos/           · pasarela, contraentrega, conciliación, caja
+│   ├── Domicilios/      · zonas, asignación, entregas
+│   ├── Facturacion/     · integración DIAN
+│   ├── Mostrador/       · POS presencial
+│   ├── Notificaciones/  · WhatsApp, correo, push
+│   ├── ControlEspecial/ · libros FNE — aislado del canal web por diseño
+│   └── Analitica/       · reportes, faltantes, métricas
+└── Support/             · infraestructura transversal (tenancy, auditoría, logging)
+```
+
+### 3.3 Anatomía de un módulo
+
+```
+Modules/Catalogo/
+├── Contracts/                    ← LO ÚNICO que los demás módulos pueden importar
+│   └── ConsultaCatalogo.php
+├── Actions/                      ← casos de uso, un archivo por operación
+│   ├── ActivarProductoDesdeMaestro.php
+│   └── PublicarProducto.php
+├── Models/                       ← privados del módulo
+├── Data/                         ← DTOs de entrada y salida
+├── Events/                       ← ProductoPublicado, PrecioModificado
+├── Listeners/                    ← reacciones a eventos de OTROS módulos
+├── Livewire/  · Http/  · Policies/
+├── Database/{migrations,factories,seeders}
+├── Providers/CatalogoServiceProvider.php
+└── Tests/{Unit,Feature}
+```
+
+Cada módulo registra su propio ServiceProvider: rutas, vistas, migraciones, bindings. Agregar un módulo es crear una carpeta y registrar un provider. Quitarlo es borrar la carpeta.
+
+### 3.4 Reglas de dependencia
+
+Estas cuatro reglas son la arquitectura. Todo lo demás es detalle.
+
+1. **`Shared` no depende de nadie.** Es el núcleo: enums, value objects, excepciones.
+2. **Ningún módulo importa el `Model` de otro módulo.** Si Pedidos necesita saber el precio de un producto, pide `ConsultaCatalogo`, no `Producto::find()`.
+3. **Ningún módulo llama a otro para que "haga algo" después.** Emite un evento y sigue. Pedidos no llama a Notificaciones ni a Facturación: publica `PedidoConfirmado` y ellos verán.
+4. **`Dispensacion` es el único al que todos pueden preguntar**, y él no depende de ninguno: recibe datos, devuelve un veredicto. Es puro.
+
+```
+   Identidad   Catalogo   Inventario        (dueños de datos)
+        \          |          /
+         \         |         /
+          →  Dispensacion  ←                (puro, sin dependencias)
+                   ↑
+     Formulas · Pedidos · Mostrador         (consultan reglas)
+                   |
+              [ eventos ]                   (comunicación hacia afuera)
+                   ↓
+   Pagos · Domicilios · Facturacion · Notificaciones · Analitica
+```
+
+### 3.5 Las fronteras se verifican solas
+
+Sin esto, lo anterior es un dibujo bonito que dura tres semanas. Con Pest arch tests:
+
+```php
+// tests/Arquitectura/FronterasTest.php
+
+arch('el dominio de dispensación es puro')
+    ->expect('App\Modules\Dispensacion')
+    ->not->toUse(['Illuminate\Database', 'Illuminate\Http'])
+    ->ignoring('App\Modules\Dispensacion\Contracts');
+
+arch('ningún módulo importa modelos de otro módulo')
+    ->expect('App\Modules\Pedidos')
+    ->not->toUse('App\Modules\Catalogo\Models');
+
+arch('los controladores no tocan Eloquent')
+    ->expect('App\Modules\*\Http\Controllers')
+    ->not->toUse('Illuminate\Database\Eloquent\Builder');
+
+arch('Shared no depende de nadie')
+    ->expect('App\Modules\Shared')
+    ->not->toUse('App\Modules');
+
+arch('las acciones son finales y tienen un solo punto de entrada')
+    ->expect('App\Modules\*\Actions')
+    ->toBeFinal()
+    ->toHaveMethod('handle');
+```
+
+**Si alguien rompe una frontera, la suite falla.** La arquitectura deja de depender de que uno se acuerde.
+
+---
+
+## 4. Comunicación entre módulos: eventos de dominio
+
+### 4.1 Por qué
+
+Sin eventos, `ConfirmarPedido` termina llamando a inventario, a notificaciones, a facturación y a analítica — y ese método se vuelve el nudo donde todo se enreda. Con eventos, `ConfirmarPedido` hace una cosa: confirma el pedido y anuncia que pasó.
+
+### 4.2 Mapa
+
+| Evento | Lo emite | Quién escucha | Qué hace |
+|---|---|---|---|
+| `PedidoConfirmado` | Pedidos | Inventario · Notificaciones · Analitica | Reserva stock · avisa al cliente · registra |
+| `PedidoAlistado` | Pedidos | Inventario | Descuenta por FEFO y genera movimientos |
+| `PedidoEntregado` | Domicilios | Facturacion · Notificaciones · Formulas | Emite documento · avisa · abre el tratamiento (M17) |
+| `FormulaValidada` | Formulas | Pedidos · Notificaciones | Genera la cotización · avisa que está lista |
+| `PrecioModificado` | Catalogo | Support/Auditoria | Registra en bitácora inmutable |
+| `StockBajoMinimo` | Inventario | Notificaciones · Analitica | Alerta interna · lista de compra |
+| `LoteProximoAVencer` | Inventario | Notificaciones | Alerta a 90/60/30 días |
+| `BusquedaSinResultado` | Catalogo | Analitica | Alimenta el panel de faltantes |
+
+### 4.3 Reglas
+
+- **Los eventos van en pasado.** Describen algo que ya ocurrió, no una orden.
+- **Un evento no puede fallar el flujo que lo emitió.** Si la notificación falla, el pedido sigue confirmado. Los listeners pesados van en cola.
+- **Los listeners son idempotentes.** Se pueden reintentar sin duplicar efectos.
+- **Los eventos cargan datos, no modelos.** Un DTO con lo necesario, no una entidad Eloquent que puede llegar obsoleta al worker.
+
+---
+
+## 5. Motor de reglas de dispensación
+
+El componente más importante del sistema. Es la traducción del marco legal a código, y es **puro**: no toca base de datos ni HTTP, recibe datos y devuelve un veredicto. Por eso se puede probar exhaustivamente.
+
+| Regla | Enunciado | Origen normativo | Dónde se aplica |
+|---|---|---|---|
+| **R01** | Un producto con `condicion_venta = control_especial` nunca puede publicarse ni agregarse al carrito web | Res. 1478/2006 | Al publicar, al agregar al carrito, al crear pedido |
+| **R02** | Un producto `bajo_formula` solo puede quedar en un pedido si existe una fórmula **validada** que lo respalde | Res. 1896/2023 art. 25; Res. 1403/2007 | Al confirmar pedido |
+| **R03** | Los productos `bajo_formula` no aparecen en listados navegables, destacados, promociones ni home. Solo como resultado de búsqueda explícita | Res. 1896/2023 art. 25 | Consultas del catálogo público |
+| **R04** | La ficha pública solo puede mostrar: foto de la cara principal, principio activo, concentración, forma farmacéutica, marca, presentación, registro sanitario y precio en COP. **Prohibido indicar para qué sirve** | Res. 1896/2023 arts. 25–26, art. 17 | Renderizado de ficha y validación al guardar |
+| **R05** | El precio publicado no puede superar `precio_maximo_regulado` cuando exista | Comisión Nacional de Precios | Al guardar precio |
+| **R06** | No se vende por encima de `stock - stock_reservado` | Operativa | Carrito y confirmación |
+| **R07** | La cantidad dispensada no puede exceder la prescrita | Res. 1403/2007 | Validación de fórmula |
+| **R08** | Una fórmula con vigencia expirada no sustenta un pedido | Res. 1403/2007 | Validación y confirmación |
+| **R09** | Solo un usuario con rol Director Técnico y registro sanitario vigente puede aprobar una fórmula | Res. 1403/2007; Res. 1896/2023 art. 23 | Acción de validar |
+| **R10** | Un producto `requiere_cadena_frio` no admite envío a domicilio *[S11]* | Res. 1896/2023 art. 23 | Checkout y asignación de entrega |
+| **R11** | El sitio debe exhibir datos de contacto del establecimiento y enlace a la Entidad Territorial de Salud | Res. 1896/2023 art. 24 | Pie de página y ficha |
+| **R12** | Un lote vencido no se despacha; el descuento usa FEFO | Res. 1403/2007 | Alistamiento |
+
+```php
+namespace App\Modules\Dispensacion;
+
+final class MotorReglasDispensacion
+{
+    public function puedePublicarse(DatosProducto $p): Veredicto;
+    public function puedeAgregarseAlCarrito(DatosProducto $p, int $cant, ?DatosCarrito $c): Veredicto;
+    public function puedeConfirmarsePedido(DatosPedido $pedido): Veredicto;
+    public function puedeValidarFormula(DatosValidador $u, DatosFormula $f): Veredicto;
+    public function puedeDespacharseADomicilio(DatosProducto $p, DatosZona $z): Veredicto;
+    public function camposPublicosPermitidos(DatosProducto $p): array;
+}
+```
+
+`Veredicto` devuelve `permitido: bool`, `codigoRegla: string` y `mensaje: string`. Recibe **DTOs, no modelos** — así el motor no depende de la base de datos y se prueba con datos inventados en microsegundos.
+
+**Cada regla tiene prueba unitaria con caso positivo y negativo. Sin excepción.** Son las pruebas más importantes del proyecto: una regla mal implementada aquí es una sanción sanitaria, no un bug.
+
+### Versionado
+
+`MotorReglasDispensacion` lleva una constante `VERSION`. Cada fórmula validada y cada pedido guardan con qué versión de reglas se procesaron. Cuando cambie una resolución, se sabe exactamente qué se decidió bajo qué norma.
+
+---
+
+## 6. Modelo de datos
+
+### 6.1 Convenciones
+
+- Nombres de tabla en plural y en español; columnas en `snake_case`.
+- Cada tabla **pertenece a un módulo** y sus migraciones viven dentro de él.
+- Toda tabla de negocio lleva `drogueria_id` (ADR-04) y `timestamps`.
+- Borrado lógico en catálogo, productos, usuarios y pedidos. **Nunca** en tablas inmutables.
+- Dinero en `decimal(12,2)`. Cantidades en `integer`. Nunca float.
+- Enums de dominio como PHP enums respaldados por `string`.
+- Toda clave foránea con índice y con `onDelete` explícito.
+
+### 6.2 Núcleo — módulo Support
+
+```sql
+droguerias
+  id, nombre, razon_social, nit, direccion, telefono, whatsapp, email,
+  ciudad, departamento, url_verificacion_ets, concepto_sanitario_numero,
+  concepto_sanitario_vence, logo, activa, timestamps
+
+configuraciones
+  id, drogueria_id, clave, valor(text), tipo, timestamps
+  UNIQUE(drogueria_id, clave)
+
+auditoria                              -- INMUTABLE
+  id, drogueria_id, user_id, accion, modelo, modelo_id,
+  antes_json, despues_json, ip, user_agent, correlation_id, created_at
+  INDEX(drogueria_id, modelo, modelo_id), INDEX(created_at)
+```
+
+### 6.3 Módulo Identidad
+
+```sql
+users
+  id, drogueria_id(null para clientes), nombre, apellidos,
+  tipo_documento, numero_documento, email(unique), telefono,
+  password, email_verified_at, telefono_verificado_at,
+  activo, ultimo_acceso_at, remember_token, timestamps, deleted_at
+
+-- tablas de spatie/laravel-permission
+
+personal_sanitario
+  id, user_id, tipo(quimico_farmaceutico|regente),
+  numero_registro, entidad_expide, vigencia_hasta, activo, timestamps
+
+direcciones
+  id, user_id, alias, direccion, complemento, barrio,
+  zona_domicilio_id(null), latitud, longitud, telefono_contacto,
+  indicaciones, es_principal, timestamps, deleted_at
+
+consentimientos
+  id, user_id, tipo(datos_personales|datos_salud|terminos|marketing),
+  version_documento, hash_texto, aceptado_at, ip, user_agent,
+  revocado_at, timestamps
+```
+
+### 6.4 Módulo Catalogo
+
+```sql
+catalogo_maestro                      -- compartido, sin drogueria_id
+  id, cum, registro_sanitario, expediente_invima,
+  nombre_comercial, principio_activo, concentracion, unidad_medida,
+  forma_farmaceutica, via_administracion, presentacion_comercial,
+  laboratorio, titular_registro,
+  condicion_venta(venta_libre|bajo_formula|control_especial),
+  codigo_atc, requiere_cadena_frio, precio_maximo_regulado,
+  estado_registro, vence_registro, timestamps
+  UNIQUE(cum), INDEX(principio_activo), INDEX(nombre_comercial)
+
+codigos_barras
+  id, catalogo_maestro_id, codigo(unique), tipo(ean13|ean8|interno), timestamps
+
+categorias
+  id, drogueria_id, nombre, slug, parent_id, orden, icono,
+  navegable(bool), activa, timestamps
+  -- navegable=false si contiene productos bajo fórmula (R03)
+
+productos
+  id, drogueria_id, catalogo_maestro_id(null si no es medicamento),
+  nombre, slug, categoria_id, marca, presentacion,
+  precio, precio_anterior, costo_promedio,
+  stock, stock_reservado, stock_minimo, ubicacion_fisica,
+  imagen_principal, publicado, permite_domicilio, destacable,
+  created_by, timestamps, deleted_at
+  UNIQUE(drogueria_id, slug), INDEX(drogueria_id, publicado, categoria_id)
+
+busquedas
+  id, drogueria_id, user_id(null), termino, total_resultados,
+  hubo_stock, created_at
+  INDEX(drogueria_id, created_at)
+```
+
+### 6.5 Módulo Inventario
+
+```sql
+proveedores
+  id, drogueria_id, nombre, nit, contacto, telefono, email,
+  formato_lista(excel|csv|pdf|ninguno), dias_entrega, activo, timestamps
+
+lotes
+  id, producto_id, proveedor_id, numero_lote, fecha_vencimiento,
+  cantidad_inicial, cantidad_actual, costo_unitario, version(int),
+  fecha_ingreso, estado(disponible|agotado|vencido|bloqueado), timestamps
+  INDEX(producto_id, fecha_vencimiento, estado)    -- FEFO (R12)
+  -- `version` habilita el bloqueo optimista (§10)
+
+movimientos_inventario                 -- INMUTABLE
+  id, drogueria_id, producto_id, lote_id,
+  tipo(entrada_compra|salida_venta|ajuste_positivo|ajuste_negativo|
+       baja_vencimiento|devolucion_proveedor|devolucion_cliente),
+  cantidad, saldo_anterior, saldo_nuevo, motivo,
+  documento_tipo, documento_id, user_id, correlation_id, created_at
+  INDEX(producto_id, created_at), INDEX(drogueria_id, created_at)
+
+plantillas_importacion
+  id, drogueria_id, proveedor_id, nombre, mapeo_json,
+  fila_encabezado, delimitador, created_by, timestamps
+
+importaciones
+  id, drogueria_id, proveedor_id, plantilla_id, archivo_ruta,
+  estado(pendiente|procesando|completada|fallida),
+  total_filas, procesadas, creadas, actualizadas, con_error,
+  reporte_errores_ruta, user_id, started_at, finished_at, timestamps
+```
+
+### 6.6 Módulo Formulas
+
+```sql
+formulas
+  id, drogueria_id, user_id, consentimiento_id, codigo(unique),
+  estado(cargada|procesando|extraida|en_validacion|validada|
+         rechazada|vencida|purgada),
+  medico_nombre, medico_registro, entidad, fecha_expedicion,
+  dias_vigencia, vence_at,
+  extraccion_json, confianza_global, motor_version, version_reglas,
+  costo_procesamiento, validada_por, validada_at, motivo_rechazo,
+  purgar_at, timestamps
+  INDEX(drogueria_id, estado), INDEX(purgar_at)
+
+formula_imagenes
+  id, formula_id, ruta, hash_sha256, orden, mime, bytes, timestamps
+
+formula_items
+  id, formula_id, orden, texto_original,
+  medicamento_detectado, concentracion, forma_farmaceutica,
+  cantidad, posologia, duracion_dias,
+  producto_id(null), estado_match(exacto|probable|sin_match|manual),
+  confianza, aprobado, cantidad_aprobada, observacion_validador, timestamps
+
+formula_auditoria                      -- INMUTABLE
+  id, formula_id, user_id, accion, antes_json, despues_json,
+  ip, user_agent, created_at
+```
+
+### 6.7 Módulos Pedidos, Pagos, Domicilios, Facturacion
+
+```sql
+carritos
+  id, drogueria_id, user_id(null), session_id, expira_at, timestamps
+carrito_items
+  id, carrito_id, producto_id, cantidad, precio_unitario, timestamps
+
+pedidos
+  id, drogueria_id, user_id, codigo(unique),
+  estado(borrador|pendiente_pago|pendiente_validacion|confirmado|
+         en_alistamiento|listo|en_camino|entregado|cancelado|rechazado),
+  canal(web|mostrador|whatsapp),
+  formula_id(null), direccion_snapshot_json, zona_domicilio_id,
+  subtotal, descuento, valor_domicilio, total,
+  metodo_pago, estado_pago, requiere_validacion, version_reglas,
+  observaciones, created_by, confirmado_at, entregado_at,
+  timestamps, deleted_at
+  INDEX(drogueria_id, estado, created_at), INDEX(user_id, created_at)
+
+pedido_items
+  id, pedido_id, producto_id, lote_id(null), nombre_snapshot,
+  precio_unitario, cantidad, subtotal,
+  requiere_formula, formula_item_id(null), timestamps
+
+pedido_estados                         -- INMUTABLE
+  id, pedido_id, estado_anterior, estado_nuevo, user_id, nota, created_at
+
+pagos
+  id, pedido_id, pasarela, referencia_externa(unique), metodo,
+  monto, moneda, estado, respuesta_json, conciliado_at, timestamps
+
+eventos_pasarela                       -- idempotencia de webhooks
+  id, pasarela, evento_id(unique), payload_json, procesado_at, created_at
+
+cierres_caja
+  id, drogueria_id, user_id, tipo(mostrador|domiciliario), fecha,
+  total_esperado, total_contado, diferencia, observaciones,
+  cerrado_at, timestamps
+
+zonas_domicilio
+  id, drogueria_id, nombre, poligono_json, barrios_json,
+  tarifa, tiempo_estimado_min, pedido_minimo, horario_json, activa, timestamps
+
+entregas
+  id, pedido_id, domiciliario_id, zona_domicilio_id,
+  estado(asignada|recogida|en_ruta|entregada|fallida|devuelta),
+  asignada_at, recogida_at, entregada_at, intentos,
+  nombre_receptor, documento_receptor, evidencia_ruta,
+  monto_recibido, cambio_entregado, observacion, timestamps
+
+facturas
+  id, pedido_id, tipo(factura_electronica|documento_pos),
+  prefijo, numero, cufe, fecha_emision, proveedor,
+  respuesta_json, pdf_ruta, xml_ruta,
+  estado(pendiente|emitida|rechazada|anulada), timestamps
+```
+
+### 6.8 Módulos Notificaciones y Analitica
+
+```sql
+notificaciones
+  id, user_id, canal(whatsapp|correo|push), plantilla,
+  payload_json, estado(pendiente|enviada|fallida),
+  clave_idempotencia(unique), enviada_at, error, timestamps
+
+tratamientos
+  id, user_id, producto_id, formula_item_id(null),
+  dosis_dia, cantidad_entregada, fecha_inicio, fecha_fin_estimada,
+  recordatorio_enviado_at, activo, timestamps
+```
+
+---
+
+## 7. Máquina de estados del pedido
+
+```
+                         ┌──────────┐
+                         │ borrador │
+                         └────┬─────┘
+                              │ ¿contiene ítems bajo fórmula?
+                  ┌───────────┴────────────┐
+                 sí                        no
+        ┌─────────▼────────────┐   ┌────────▼────────┐
+        │ pendiente_validacion │   │ pendiente_pago  │
+        └───┬──────────────┬───┘   └───┬─────────┬───┘
+      aprueba DT       rechaza DT    pagado   expira
+            │              │            │         │
+            │         ┌────▼─────┐      │    ┌────▼─────┐
+            │         │ rechazado│      │    │ cancelado│
+            │         └──────────┘      │    └──────────┘
+            └──────────┬────────────────┘
+                 ┌─────▼─────┐
+                 │ confirmado│  ← RESERVA stock
+                 └─────┬─────┘
+              ┌────────▼────────┐
+              │ en_alistamiento │  ← DESCUENTA por FEFO
+              └────────┬────────┘
+                  ┌────▼───┐
+                  │ listo  │──► retiro en tienda ─┐
+                  └────┬───┘                      │
+                 ┌─────▼─────┐                    │
+                 │ en_camino │                    │
+                 └─────┬─────┘                    │
+                  ┌────▼────┐                     │
+                  │entregado│◄────────────────────┘
+                  └─────────┘
+```
+
+**Invariantes:**
+
+- La transición la ejecuta `MaquinaEstadosPedido`, que conoce el grafo. **Ningún código asigna `$pedido->estado` directamente** — hay una prueba de arquitectura que lo impide.
+- `confirmado` **reserva**; `en_alistamiento` **descuenta** con movimiento por lote (FEFO, R12).
+- Toda transición escribe en `pedido_estados`, tabla inmutable.
+- `cancelado` libera la reserva y, si hubo descuento, genera un ajuste — **nunca** un borrado.
+- Un medicamento entregado y devuelto **no reingresa a la venta**: se registra `devolucion_cliente` y va a baja. Política sanitaria, no decisión de producto.
+
+---
+
+## 8. Consistencia, idempotencia y concurrencia
+
+Esta sección es la diferencia entre un sistema que aguanta y uno que corrompe datos un viernes a las 6 p.m.
+
+### 8.1 Concurrencia sobre el stock
+
+Hay **3 cajas vendiendo al mismo tiempo** sobre la misma base *[S13]*, más la tienda web. Dos cajas no pueden vender la misma última unidad.
+
+```php
+DB::transaction(function () use ($producto, $cantidad) {
+    $lote = Lote::where('producto_id', $producto->id)
+        ->where('estado', 'disponible')
+        ->where('cantidad_actual', '>=', $cantidad)
+        ->orderBy('fecha_vencimiento')       // FEFO
+        ->lockForUpdate()                     // bloqueo pesimista: la caja espera
+        ->firstOrFail();
+
+    $lote->decrement('cantidad_actual', $cantidad);
+    MovimientoInventario::create([...]);      // saldo_anterior y saldo_nuevo
+});
+```
+
+Bloqueo **pesimista** en el descuento (la operación dura milisegundos y la corrección importa más que la espera). Bloqueo **optimista** con la columna `version` en las ediciones de inventario desde el panel, donde un usuario puede tener el formulario abierto minutos.
+
+### 8.2 Idempotencia
+
+Todo lo que puede llegar dos veces tiene defensa:
+
+- **Webhooks de pasarela** → tabla `eventos_pasarela` con `evento_id` único. Si llega repetido, se ignora.
+- **Jobs en cola** → los reintentos de Laravel pueden duplicar. Cada job comprueba su efecto antes de aplicarlo (`if ($pedido->estado === Estado::Confirmado) return;`).
+- **Notificaciones** → `clave_idempotencia` única por evento y destinatario.
+- **Importaciones** → detección de duplicados por EAN/CUM antes de crear.
+
+### 8.3 Transacciones
+
+- Un Action que toca varias tablas se envuelve en una transacción.
+- **Los eventos se despachan después del commit** (`DB::afterCommit()`). Nunca notificar de algo que todavía puede revertirse.
+- Ninguna llamada HTTP externa dentro de una transacción. Se encola.
+
+### 8.4 Trazabilidad
+
+Cada petición genera un `correlation_id` que viaja por logs, jobs, movimientos de inventario y auditoría. Cuando algo salga mal, una sola búsqueda reconstruye la historia completa.
+
+---
+
+## 9. Requisitos no funcionales
+
+| Atributo | Objetivo | Cómo se verifica |
+|---|---|---|
+| Rendimiento catálogo | < 1,5 s en 3G | Lighthouse móvil ≥ 85 |
+| Búsqueda | < 300 ms con 3.000 productos | Prueba con datos reales |
+| Concurrencia | 3 cajas + 50 usuarios web sin degradación | Prueba con k6 |
+| Consultas por petición | < 20; cero N+1 | Telescope + prueba automatizada |
+| Disponibilidad | 99% mensual | Monitoreo de uptime |
+| Móvil | Mobile-first; 80%+ del tráfico será celular | Pruebas en dispositivo real |
+| Accesibilidad | Contraste AA, fuente base 16px, botones ≥ 44px | axe + revisión manual |
+| Respaldo | Copia diaria, restauración probada | Simulacro mensual |
+| Cifrado | Imágenes de fórmulas cifradas en reposo | Revisión de código |
+| Auditoría | Toda acción sobre inventario, precios y fórmulas registrada | Prueba de integración |
+| Validación de fórmula | < 15 min dentro del horario publicado *[S03]* | Métrica en el panel |
+
+---
+
+## 10. Seguridad y datos sensibles
+
+1. **HTTPS obligatorio**, HSTS, cookies `secure` + `httponly` + `samesite=lax`.
+2. Contraseñas con bcrypt (coste 12) o Argon2id.
+3. **Rate limiting**: 5 intentos/min en login, 10 cargas de fórmula/hora por usuario, 60 req/min en rutas públicas.
+4. **Autorización por política** en cada modelo. Ocultar un botón no es seguridad.
+5. **Imágenes de fórmulas**: disco privado, nombre aleatorio, cifradas, URL firmada de 5 minutos con verificación de política.
+6. **Mínimo privilegio**: un auxiliar no ve fórmulas ajenas; un domiciliario solo ve sus entregas.
+7. **Purga automática** de fórmulas vencidas, conservando la traza sin datos clínicos.
+8. **Nunca en logs**: documentos, direcciones completas, contenido de fórmulas.
+9. Cabeceras: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy.
+10. Copia de seguridad **cifrada y fuera del VPS**.
+
+---
+
+## 11. Estrategia de pruebas
+
+| Nivel | Qué cubre | Meta |
+|---|---|---|
+| **Arquitectura** | Fronteras entre módulos, pureza del dominio, forma de las clases | Falla la suite si se rompe una frontera |
+| **Unitarias** | Motor de reglas R01–R12, máquina de estados, FEFO, cálculos | 100% de las reglas, caso positivo y negativo |
+| **Integración** | Actions completos con base de datos y transacciones | Todos los flujos críticos |
+| **Feature (HTTP)** | Rutas y autorización por rol | Toda ruta con permiso asociado |
+| **Concurrencia** | Dos procesos comprando la última unidad | Nunca stock negativo |
+| **Manual** | Fórmulas reales, mostrador, entrega | Antes de cada release |
+
+**No negociable:** ninguna regla del motor entra a producción sin su prueba. Si una regla no se puede probar, está mal formulada.
+
+---
+
+## 12. Despliegue e integración continua
+
+```
+Internet
+   ▼ nginx (host, 80/443)
+   ▼ Traefik (Dokploy)
+   ├── app        · PHP-FPM 8.3 + nginx
+   ├── worker     · queue:work --tries=3
+   ├── scheduler  · schedule:work
+   ├── mysql:8    · volumen persistente
+   └── redis:7    · cache, sesiones, colas
+```
+
+**CI en cada push** (GitHub Actions): `pint --test` → `pest` (incluye pruebas de arquitectura) → build. **Si la suite no pasa, no se despliega.**
+
+**Despliegue:** merge a `main` → build → `migrate --force` → `optimize` → reinicio del worker. Rollback por etiqueta de imagen.
+
+**Tareas programadas:** purga de fórmulas (02:00), alertas de vencimiento (06:00), recordatorios de tratamiento (09:00), respaldo (03:00), conciliación de pagos (cada hora).
+
+---
+
+## 13. Qué significa "escalable" aquí — y qué NO vamos a hacer
+
+Vale la pena ser explícito, porque "escalable" es la palabra con la que más proyectos se hunden.
+
+### El techo real
+
+Una droguería en Florencia con 3 cajas y domicilios urbanos. Un escenario de éxito grande sería **10 droguerías y 500 pedidos diarios**. Eso lo mueve un monolito Laravel bien hecho sobre un VPS modesto, sin despeinarse. MySQL con índices correctos aguanta órdenes de magnitud más de lo que este negocio va a generar.
+
+**El primer cuello de botella no va a ser la base de datos: va a ser el procesamiento de fórmulas**, que es lento y cuesta dinero por llamada. Por eso está aislado en su módulo, corre en cola y vive detrás de una interfaz. Cuando haga falta, se extrae a su propio worker o servicio sin tocar nada más. Esa es la escalabilidad que este sistema necesita: **una puerta preparada, no una autopista construida por si acaso.**
+
+### Lo que sí hace este diseño escalable
+
+1. **Fronteras verificadas automáticamente** — el código no se enreda con el tiempo.
+2. **Comunicación por eventos** — agregar un módulo no obliga a tocar los existentes.
+3. **`drogueria_id` desde el día uno** — pasar de 1 a 10 droguerías es configuración, no migración.
+4. **Integraciones detrás de interfaces** — cambiar de pasarela, de OCR o de facturador es cambiar un binding.
+5. **Trabajo pesado en colas** — la web nunca se bloquea por el OCR ni por una importación.
+6. **Reglas normativas en un solo lugar y versionadas** — cuando cambie una resolución, se toca un archivo.
+7. **Tablas inmutables** — el histórico jamás se corrompe, y de ahí sale cualquier reporte futuro.
+
+### Lo que deliberadamente NO haremos
+
+| Tentación | Por qué no |
+|---|---|
+| Microservicios | Multiplica la complejidad operativa por diez para un problema que no existe. Un desarrollador no opera un sistema distribuido |
+| Event sourcing | Las tablas inmutables ya dan la trazabilidad que la norma exige, con una fracción del costo |
+| CQRS completo | El volumen de lecturas no lo justifica ni de lejos |
+| Repositorios sobre Eloquent | Ceremonia sin beneficio real (ADR-10) |
+| SPA con API separada | Duplica el trabajo y mata el SEO local, que es de donde va a venir el tráfico |
+| Kubernetes | Dokploy sobre un VPS hace el trabajo. Cambiarlo sería resolver un problema que no se tiene |
+| Abstraer "por si acaso" | Cada abstracción sin usuario real es deuda. Se abstrae cuando aparece el segundo caso, no antes |
+
+> **El criterio:** una decisión de arquitectura se justifica por un problema que ya existe o que la norma obliga a prever. Todo lo demás es peso muerto que hay que cargar cada día.
+
+---
+
+## 14. Fuentes normativas
+
+- [Resolución 1896 de 2023 — venta de medicamentos por canales digitales (MinSalud)](https://www.minsalud.gov.co/Normatividad_Nuevo/Resoluci%C3%B3n%20No%201896%20de%202023.pdf)
+- [Resolución 1403 de 2007 — Modelo de Gestión del Servicio Farmacéutico](https://www.invima.gov.co/sites/default/files/resolucion_1403_2007.pdf)
+- [Resolución 1478 de 2006 — Medicamentos de control especial](https://www.invima.gov.co/invima_website/static/attachments/normatividad_normatividad_interna/resolucion_20001478_20de_202006_1.pdf)
+- [Ley 1581 de 2012 — Protección de Datos Personales](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981)
