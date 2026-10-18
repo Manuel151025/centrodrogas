@@ -1,8 +1,8 @@
 <?php
 
+use App\Modules\Identidad\Models\Permiso;
+use App\Modules\Identidad\Models\Rol;
 use Spatie\Permission\DefaultTeamResolver;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 return [
 
@@ -17,7 +17,8 @@ return [
          * `Spatie\Permission\Contracts\Permission` contract.
          */
 
-        'permission' => Permission::class,
+        // Los del módulo Identidad: llevan la guarda de RF02-04 (formulas.validar).
+        'permission' => Permiso::class,
 
         /*
          * When using the "HasRoles" trait from this package, we need to know which
@@ -28,7 +29,7 @@ return [
          * `Spatie\Permission\Contracts\Role` contract.
          */
 
-        'role' => Role::class,
+        'role' => Rol::class,
 
     ],
 

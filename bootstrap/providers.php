@@ -13,9 +13,13 @@ use App\Modules\Notificaciones\Providers\NotificacionesServiceProvider;
 use App\Modules\Pagos\Providers\PagosServiceProvider;
 use App\Modules\Pedidos\Providers\PedidosServiceProvider;
 use App\Providers\AppServiceProvider;
+use App\Support\Providers\SupportServiceProvider;
 
 return [
     AppServiceProvider::class,
+
+    // Infraestructura transversal: tenancy.
+    SupportServiceProvider::class,
 
     // Módulos de negocio (doc 03 §3.2). El orden es el de la tabla del
     // documento, no una dependencia: los módulos no se llaman entre sí.
