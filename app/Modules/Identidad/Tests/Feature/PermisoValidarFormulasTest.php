@@ -152,14 +152,14 @@ describe('en cada uso', function () {
 });
 
 describe('por el lado del rol o del permiso', function () {
-    it('un rol no recibe formulas.validar si alguno de sus miembros no tiene registro vigente', function () {
+    it('un rol no recibe formulas.validar si alguno de sus miembros no tiene registro vigente, y conserva lo que tenía', function (string $metodo) {
         personalConRegistro('vigente')->assignRole(RolBase::Vendedor);
         personalConRegistro('sin registro')->assignRole(RolBase::Vendedor);
         $vendedores = Rol::findByName(RolBase::Vendedor->value);
 
-        expect(fn () => $vendedores->givePermissionTo('formulas.validar'))->toThrow(RegistroSanitarioRequerido::class)
-            ->and($vendedores->fresh()->hasPermissionTo('formulas.validar'))->toBeFalse();
-    });
+        expect(fn () => $vendedores->{$metodo}(['productos.crear', 'formulas.validar']))->toThrow(RegistroSanitarioRequerido::class)
+            ->and($vendedores->fresh()->permissions->pluck('name')->all())->toBe(['productos.crear']);
+    })->with(['givePermissionTo', 'syncPermissions']);
 
     it('cuenta también a los miembros que trabajan en otra droguería', function () {
         User::factory()->deDrogueria(Drogueria::factory()->create())->create()->assignRole(RolBase::Vendedor);
@@ -168,13 +168,13 @@ describe('por el lado del rol o del permiso', function () {
             ->toThrow(RegistroSanitarioRequerido::class);
     });
 
-    it('formulas.validar no se asigna a un rol si alguno de sus miembros no tiene registro vigente', function () {
+    it('formulas.validar no se asigna a un rol si alguno de sus miembros no tiene registro vigente, y conserva sus roles', function (string $metodo) {
         personalConRegistro('sin registro')->assignRole(RolBase::Vendedor);
+        $validar = Permiso::findByName('formulas.validar');
 
-        expect(fn () => Permiso::findByName('formulas.validar')->assignRole(RolBase::Vendedor))
-            ->toThrow(RegistroSanitarioRequerido::class)
-            ->and(Rol::findByName(RolBase::Vendedor->value)->hasPermissionTo('formulas.validar'))->toBeFalse();
-    });
+        expect(fn () => $validar->{$metodo}([RolBase::DirectorTecnico, RolBase::Vendedor]))->toThrow(RegistroSanitarioRequerido::class)
+            ->and($validar->fresh()->roles->pluck('name')->all())->toBe([RolBase::DirectorTecnico->value]);
+    })->with(['assignRole', 'syncRoles']);
 
     it('un rol cuyos miembros tienen todos registro vigente sí lo recibe', function () {
         personalConRegistro('vigente')->assignRole(RolBase::Vendedor);
