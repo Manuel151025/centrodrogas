@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.0 · **Fecha:** 29 de agosto de 2026 · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.1 · **Fecha:** 18 de octubre de 2026 · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -58,9 +58,9 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 
 ## 2. Decisiones de arquitectura (ADR resumidas)
 
-### ADR-01 · Laravel 11 sobre PHP 8.3 — **Aceptada**
+### ADR-01 · Laravel 12 sobre PHP 8.2 — **Aceptada**
 **Contexto:** el equipo tiene base sólida en PHP procedural/MVC y MySQL, y despliega en un VPS con Dokploy.
-**Decisión:** Laravel 11.
+**Decisión:** Laravel 12 sobre PHP 8.2, con MySQL 8.4. *(v2.1: la v2.0 decía Laravel 11 sobre PHP 8.3; el proyecto arrancó con Laravel 12.69 y PHP 8.2, que es lo instalado, y producción usa la misma versión de PHP que desarrollo.)*
 **Alternativas:** PHP MVC propio (más control, mucho más trabajo en auth, migraciones, colas y validación); Node/Next (mejor SSR, curva de aprendizaje alta).
 **Consecuencias:** se gana Eloquent, migraciones versionadas, colas, políticas de autorización y un ecosistema de testing. Se acepta la opinión del framework sobre estructura.
 
@@ -69,9 +69,9 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 **Decisión:** un solo despliegue, organizado por módulos internos con fronteras claras.
 **Consecuencias:** despliegue y depuración simples. Si algún día un módulo necesita escalar aparte (el OCR es el candidato), la frontera ya está trazada y se extrae sin reescribir.
 
-### ADR-03 · Blade + Livewire 3 en vez de SPA — **Aceptada**
+### ADR-03 · Blade + Livewire 4 en vez de SPA — **Aceptada**
 **Contexto:** el catálogo público necesita SEO local ("droguería a domicilio Florencia") y el panel interno necesita interactividad.
-**Decisión:** Blade con Livewire 3; Alpine.js para interacciones pequeñas.
+**Decisión:** Blade con Livewire 4; Alpine.js para interacciones pequeñas. *(v2.1: la v2.0 decía Livewire 3; lo instalado es Livewire 4.)*
 **Consecuencias:** una sola base de código, SSR gratis, sin build de frontend complejo. Si se requiere app móvil nativa, se exponen controladores de API sobre la misma capa de servicios.
 
 ### ADR-04 · `drogueria_id` desde el día uno — **Aceptada**
@@ -159,7 +159,12 @@ Modules/Catalogo/
 └── Tests/{Unit,Feature}
 ```
 
-Cada módulo registra su propio ServiceProvider: rutas, vistas, migraciones, bindings. Agregar un módulo es crear una carpeta y registrar un provider. Quitarlo es borrar la carpeta.
+Cada módulo registra su propio ServiceProvider, que extiende `App\Support\ModuleServiceProvider`: las migraciones, las vistas, las rutas y los listeners se descubren por convención desde la carpeta del módulo; los bindings se declaran a mano. Agregar un módulo es crear una carpeta y registrar su provider en `bootstrap/providers.php`. Quitarlo es borrar la carpeta y esa línea.
+
+Dos precisiones *(v2.1)*:
+
+- **`Shared` y `Dispensacion` no tienen provider.** Son PHP puro: no tienen nada que registrar, y extender un `ServiceProvider` de Laravel rompería la pureza que exigen las pruebas (§3.5). El motor se resuelve por autowiring.
+- **Las carpetas nacen con su primer archivo.** El árbol de arriba es la anatomía completa de un módulo, no una plantilla para copiar: nada de carpetas vacías con `.gitkeep`.
 
 ### 3.4 Reglas de dependencia
 
@@ -185,35 +190,114 @@ Estas cuatro reglas son la arquitectura. Todo lo demás es detalle.
 
 ### 3.5 Las fronteras se verifican solas
 
-Sin esto, lo anterior es un dibujo bonito que dura tres semanas. Con Pest arch tests:
+Sin esto, lo anterior es un dibujo bonito que dura tres semanas. Las reglas viven en `tests/Arquitectura/FronterasTest.php`, que es la fuente de verdad. Este es su contenido al cierre de la v2.1, sin las funciones auxiliares (`modulos()`, `ajenosA()`, `enModulos()` y los recorridos del árbol sintáctico), que están documentadas en el propio archivo:
 
 ```php
 // tests/Arquitectura/FronterasTest.php
 
-arch('el dominio de dispensación es puro')
-    ->expect('App\Modules\Dispensacion')
-    ->not->toUse(['Illuminate\Database', 'Illuminate\Http'])
-    ->ignoring('App\Modules\Dispensacion\Contracts');
-
-arch('ningún módulo importa modelos de otro módulo')
-    ->expect('App\Modules\Pedidos')
-    ->not->toUse('App\Modules\Catalogo\Models');
-
-arch('los controladores no tocan Eloquent')
-    ->expect('App\Modules\*\Http\Controllers')
-    ->not->toUse('Illuminate\Database\Eloquent\Builder');
+// --- Núcleo ----------------------------------------------------------------
 
 arch('Shared no depende de nadie')
     ->expect('App\Modules\Shared')
-    ->not->toUse('App\Modules');
+    ->not->toUse(ajenosA('Shared'));
+
+arch('Shared es PHP puro: no usa Illuminate en absoluto')
+    ->expect('App\Modules\Shared')
+    ->toOnlyUse('App\Modules\Shared');
+
+// --- Motor de reglas -------------------------------------------------------
+
+// Puro en el sentido de §3.4 regla 4: ni base de datos, ni HTTP, ni framework,
+// ni otro módulo. Recibe DTOs, devuelve un veredicto. Solo puede usar Shared.
+arch('el dominio de dispensación es puro')
+    ->expect('App\Modules\Dispensacion')
+    ->toOnlyUse('App\Modules\Shared');
+
+arch('Shared y Dispensacion declaran strict_types')
+    ->expect(['App\Modules\Shared', 'App\Modules\Dispensacion'])
+    ->toUseStrictTypes();
+
+// El "ahora" es un dato más: entra en el DTO o en la firma como
+// DateTimeImmutable. Así R08 es una comparación pura entre dos fechas y cada
+// regla se prueba en cualquier fecha sin tocar el reloj.
+$motor = array_values(array_filter(
+    archivosPhp(APP.'/Modules/Dispensacion'),
+    fn (string $archivo): bool => ! str_contains(str_replace('\\', '/', $archivo), '/Dispensacion/Tests/'),
+));
+
+test('el motor nunca consulta el reloj: el "ahora" entra por parámetro', function () use ($motor) {
+    $lecturas = array_merge([], ...array_map(lecturasDelReloj(...), $motor));
+
+    expect($lecturas)->toBe([], "El motor no lee el reloj ni fabrica fechas, las recibe:\n".implode("\n", $lecturas));
+})->group('arch')->skip($motor === [], 'Dispensacion no tiene código todavía');
+
+// --- Entre módulos ---------------------------------------------------------
+
+arch('ningún módulo importa modelos de otro módulo', function () {
+    foreach (modulos() as $modulo) {
+        $modelosAjenos = array_map(
+            fn (string $otro): string => "App\\Modules\\{$otro}\\Models",
+            array_values(array_diff(modulos(), [$modulo])),
+        );
+
+        expect("App\\Modules\\{$modulo}")->not->toUse($modelosAjenos);
+    }
+});
+
+// --- Forma de las clases ---------------------------------------------------
+
+foreach (['Http/Controllers' => 'los controladores', 'Livewire' => 'los componentes Livewire'] as $carpeta => $quienes) {
+    $namespaces = enModulos($carpeta);
+
+    arch("{$quienes} no tocan Eloquent", function () use ($namespaces) {
+        foreach ($namespaces as $namespace) {
+            expect($namespace)->not->toUse(['Illuminate\Database', 'Illuminate\Support\Facades\DB']);
+        }
+    })->skip($namespaces === [], "Ningún módulo tiene {$carpeta} todavía");
+}
+
+// Livewire 4 crea por defecto componentes de archivo único, con el PHP dentro
+// de la vista, y `make:livewire --class` deja la clase en app/Livewire. En
+// ninguno de los dos lugares los vería la regla anterior.
+test('los componentes Livewire son clases dentro de un módulo', function () {
+    $fuera = componentesLivewireFueraDeModulos();
+
+    expect($fuera)->toBe([], "Este componente escapa a las reglas de arquitectura:\n".implode("\n", $fuera));
+})->group('arch');
+
+$acciones = enModulos('Actions');
 
 arch('las acciones son finales y tienen un solo punto de entrada')
-    ->expect('App\Modules\*\Actions')
+    ->skip($acciones === [], 'Ningún módulo tiene Actions todavía')
+    ->expect($acciones)
     ->toBeFinal()
-    ->toHaveMethod('handle');
+    ->toHaveMethod('handle')
+    ->not->toHavePublicMethodsBesides(['__construct', 'handle']);
 ```
 
 **Si alguien rompe una frontera, la suite falla.** La arquitectura deja de depender de que uno se acuerde.
+
+#### Por qué quedaron así *(v2.1)*
+
+La v2.0 de esta sección tenía cinco reglas. Al romperlas a propósito, cuatro no medían lo que decían:
+
+| Regla en la v2.0 | Qué pasaba al romperla | Cómo quedó |
+|---|---|---|
+| Shared: `not->toUse('App\Modules')` | Falso positivo: Pest cuenta como violación que Shared use sus propias clases, así que fallaba en cuanto un value object usaba un enum de Shared | Se escribe contra la lista de los demás namespaces de `App\` (`ajenosA('Shared')`) |
+| Dispensacion: `not->toUse(['Illuminate\Database', 'Illuminate\Http'])` | No veía `DB::table()`, porque la fachada vive en `Illuminate\Support\Facades`. Además exceptuaba `Dispensacion\Contracts` sin ninguna razón | `toOnlyUse('App\Modules\Shared')`: lista blanca, sin excepciones |
+| Comodines como `App\Modules\*\Actions` | Lanzan excepción mientras ninguna carpeta coincide: habrían roto la suite desde el primer día | Las reglas de forma se arman con las carpetas que existen y se omiten con su motivo mientras no haya ninguna |
+| Acciones: `toHaveMethod('handle')` | Comprobaba que `handle()` existiera, no que fuera el único punto de entrada | Se agrega `not->toHavePublicMethodsBesides(['__construct', 'handle'])` |
+
+**Por qué `toOnlyUse`.** Es una lista blanca: deja pasar lo nativo de PHP y atrapa todo lo demás —clases de Illuminate, helpers globales como `collect()` o `now()` escritos sin un solo `use`, Carbon o cualquier otra librería— sin tener que enumerar lo prohibido. La lista negra equivalente, `not->toUse('Illuminate')`, obliga a Pest a analizar el framework entero en cada corrida (11 a 19 s contra 0,3 s), y aun así no ve los helpers globales ni las librerías que no son de Illuminate.
+
+**Lo que no es una dependencia se revisa en el árbol sintáctico.** Pest arch ve qué clases usa un archivo, no qué hace con ellas. Dos reglas recorren el código con `nikic/php-parser`:
+
+- *El motor nunca consulta el reloj* (§5): ni `time()`, `date()` y sus parientes, ni `new DateTimeImmutable()`, ni fábricas como `createFromFormat()`, aunque estén detrás de un alias.
+- *Los componentes Livewire son clases dentro de un módulo*: Livewire 4 genera por defecto componentes de archivo único, con el PHP dentro de la vista, y `make:livewire --class` deja la clase en `app/Livewire`. En ninguno de los dos lugares los vería la regla de "sin Eloquent".
+
+**Un hueco conocido y aceptado.** `Producto::where()` dentro de un controlador o de un componente no se detecta, porque usa el modelo del propio módulo. Prohibir los modelos ahí costaría el route-model binding y sería escribir la regla antes de que exista un controlador real; se revisa con el primero.
+
+**Ninguna regla se acepta sin verla fallar.** Cada regla de este archivo se rompió a propósito con un archivo temporal antes de darla por buena. Una prueba de arquitectura que nunca se vio fallar no se sabe si mide algo.
 
 ---
 
@@ -247,7 +331,7 @@ Sin eventos, `ConfirmarPedido` termina llamando a inventario, a notificaciones, 
 
 ## 5. Motor de reglas de dispensación
 
-El componente más importante del sistema. Es la traducción del marco legal a código, y es **puro**: no toca base de datos ni HTTP, recibe datos y devuelve un veredicto. Por eso se puede probar exhaustivamente.
+El componente más importante del sistema. Es la traducción del marco legal a código, y es **puro**: no toca base de datos, ni HTTP, ni el reloj; recibe datos y devuelve un veredicto. Por eso se puede probar exhaustivamente.
 
 | Regla | Enunciado | Origen normativo | Dónde se aplica |
 |---|---|---|---|
@@ -267,18 +351,22 @@ El componente más importante del sistema. Es la traducción del marco legal a c
 ```php
 namespace App\Modules\Dispensacion;
 
+use DateTimeImmutable;
+
 final class MotorReglasDispensacion
 {
     public function puedePublicarse(DatosProducto $p): Veredicto;
     public function puedeAgregarseAlCarrito(DatosProducto $p, int $cant, ?DatosCarrito $c): Veredicto;
-    public function puedeConfirmarsePedido(DatosPedido $pedido): Veredicto;
-    public function puedeValidarFormula(DatosValidador $u, DatosFormula $f): Veredicto;
+    public function puedeConfirmarsePedido(DatosPedido $pedido, DateTimeImmutable $ahora): Veredicto;
+    public function puedeValidarFormula(DatosValidador $u, DatosFormula $f, DateTimeImmutable $ahora): Veredicto;
     public function puedeDespacharseADomicilio(DatosProducto $p, DatosZona $z): Veredicto;
     public function camposPublicosPermitidos(DatosProducto $p): array;
 }
 ```
 
 `Veredicto` devuelve `permitido: bool`, `codigoRegla: string` y `mensaje: string`. Recibe **DTOs, no modelos** — así el motor no depende de la base de datos y se prueba con datos inventados en microsegundos.
+
+**El reloj entra por parámetro** *(v2.1)*. El motor no consulta la hora: el "ahora" llega en la firma —o dentro del DTO— como cualquier otro dato. Todas sus fechas son `DateTimeImmutable`; nunca Carbon ni `now()`, que la regla de pureza tampoco deja pasar. Así R08 es una comparación pura entre `vence_at` y `$ahora`, R09 compara la vigencia del registro sanitario con `$ahora`, y cada regla se prueba en cualquier fecha sin congelar el tiempo ni simular nada. Lo verifica la prueba de arquitectura *el motor nunca consulta el reloj* (§3.5).
 
 **Cada regla tiene prueba unitaria con caso positivo y negativo. Sin excepción.** Son las pruebas más importantes del proyecto: una regla mal implementada aquí es una sanción sanitaria, no un bug.
 
@@ -397,7 +485,10 @@ lotes
 movimientos_inventario                 -- INMUTABLE
   id, drogueria_id, producto_id, lote_id,
   tipo(entrada_compra|salida_venta|ajuste_positivo|ajuste_negativo|
-       baja_vencimiento|devolucion_proveedor|devolucion_cliente),
+       baja_vencimiento|devolucion_proveedor|devolucion_cliente|
+       baja_devolucion),
+  -- devolucion_cliente (+) entra a un lote bloqueado y baja_devolucion (−)
+  -- la retira: una unidad devuelta nunca vuelve a la venta (§7)
   cantidad, saldo_anterior, saldo_nuevo, motivo,
   documento_tipo, documento_id, user_id, correlation_id, created_at
   INDEX(producto_id, created_at), INDEX(drogueria_id, created_at)
@@ -557,7 +648,7 @@ tratamientos
 - `confirmado` **reserva**; `en_alistamiento` **descuenta** con movimiento por lote (FEFO, R12).
 - Toda transición escribe en `pedido_estados`, tabla inmutable.
 - `cancelado` libera la reserva y, si hubo descuento, genera un ajuste — **nunca** un borrado.
-- Un medicamento entregado y devuelto **no reingresa a la venta**: se registra `devolucion_cliente` y va a baja. Política sanitaria, no decisión de producto.
+- Un medicamento entregado y devuelto **no reingresa a la venta**. La devolución son dos movimientos: `devolucion_cliente` (+1) sobre un lote en estado `bloqueado`, que registra que la unidad volvió físicamente, y `baja_devolucion` (−1), que la retira. El stock disponible nunca aumenta por una devolución. Política sanitaria, no decisión de producto.
 
 ---
 
@@ -660,10 +751,10 @@ Cada petición genera un `correlation_id` que viaja por logs, jobs, movimientos 
 Internet
    ▼ nginx (host, 80/443)
    ▼ Traefik (Dokploy)
-   ├── app        · PHP-FPM 8.3 + nginx
+   ├── app        · PHP-FPM 8.2 + nginx
    ├── worker     · queue:work --tries=3
    ├── scheduler  · schedule:work
-   ├── mysql:8    · volumen persistente
+   ├── mysql:8.4  · volumen persistente
    └── redis:7    · cache, sesiones, colas
 ```
 
