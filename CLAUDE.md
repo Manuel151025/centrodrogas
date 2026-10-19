@@ -1,32 +1,35 @@
 # Centrodrogas — Contexto del proyecto
 
-Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). El propietario, administrador y regente farmacéutico son la misma persona.
+Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). El propietario, administrador y regente farmacéutico son la misma persona. Es el negocio de la familia: el objetivo es que la droguería venda más, no ganar un premio de ingeniería.
 
-**La documentación completa está en `docs/`. Léela antes de proponer cambios de arquitectura.**
+**La documentación está en `docs/`. Léela antes de proponer cambios de arquitectura.**
 
-- `docs/01-documento-maestro.md` — visión, alcance, roles, restricciones legales
-- `docs/02-guia-entrevista-propietario.md` — levantamiento de requisitos
-- `docs/03-arquitectura-y-modelo-de-datos.md` — módulos, fronteras, modelo de datos, motor de reglas
-- `docs/04-especificacion-modulos.md` — los 18 módulos con requisitos y criterios de aceptación
+| Doc | Qué contiene |
+|---|---|
+| `01-documento-maestro.md` | Visión, alcance, actores, restricciones legales, hoja de ruta |
+| `02-guia-entrevista-propietario.md` | Levantamiento de requisitos (histórico) |
+| `03-arquitectura-y-modelo-de-datos.md` | Módulos, fronteras, modelo de datos, motor de reglas |
+| `04-especificacion-modulos.md` | Los 18 módulos con requisitos y criterios de aceptación |
+| `06-revision-privacidad-identidad.md` | Auditoría de privacidad del módulo Identidad |
 
 ---
 
 ## Stack real instalado
 
-- **Laravel 12** sobre **PHP 8.2** · **MySQL 8.4** (local en el puerto **3307**; XAMPP con MariaDB sigue en 3306 y no se usa en este proyecto)
-- **Blade + Livewire 4 + Alpine.js + Bootstrap 5** (no SPA, no build complejo)
-- `spatie/laravel-permission` para RBAC · Pest con `pest-plugin-arch` · Pint
-- Redis para cache, sesiones y colas (en producción; en local, drivers de base de datos)
+- **Laravel 12** sobre **PHP 8.2** · **MySQL 8.4** (local en el puerto **3307**; el MariaDB de XAMPP sigue en 3306 y no se usa aquí)
+- **Blade + Livewire 4 + Alpine.js + Bootstrap 5** — no SPA, no build complejo
+- `spatie/laravel-permission` · Pest con `pest-plugin-arch` · Pint
+- Redis en producción para cache, sesiones y colas; en local, drivers de base de datos
 - Despliegue: Docker + Dokploy + Traefik en VPS Hostinger, con `mysql:8.4`
-- Idioma del código y de la base de datos: **español**
+- Idioma del código, la base de datos y la interfaz: **español**
 
-> Las convenciones son las de **Livewire 4 y Laravel 12**, no las de versiones anteriores. Si una guía o un ejemplo usa API de Livewire 3, adáptalo.
+> Convenciones de **Livewire 4 y Laravel 12**. Si una guía o un ejemplo usa API de Livewire 3, adáptalo.
 
 ---
 
 ## Reglas normativas — lo más importante del proyecto
 
-Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Ninguna de estas reglas se implementa suelta en un controlador: todas viven en `app/Modules/Dispensacion/MotorReglasDispensacion.php` y cada una tiene su prueba unitaria.**
+Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Todas estas reglas viven en `app/Modules/Dispensacion/MotorReglasDispensacion.php` y cada una tiene prueba unitaria con caso positivo y negativo.**
 
 | Regla | Qué obliga |
 |---|---|
@@ -45,11 +48,11 @@ Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Ningu
 
 Normas de origen: Resolución 1896 de 2023, Resolución 1403 de 2007, Resolución 1478 de 2006, Ley 1581 de 2012.
 
-**R03 vive en el motor, no en el enum.** `CondicionVenta` clasifica (`requiereFormula()`, `esControlEspecial()`); decidir si algo se exhibe es una regla regulatoria y la da el motor. Un enum con la regla adentro crea una segunda fuente de verdad que nadie actualiza cuando cambie la resolución.
+**R03 vive en el motor, no en el enum.** `CondicionVenta` clasifica (`requiereFormula()`, `esControlEspecial()`); decidir si algo se exhibe es una regla regulatoria. Un enum con la regla adentro crea una segunda fuente de verdad que nadie actualiza cuando cambie la resolución.
 
 ### Prohibiciones absolutas del producto
 
-- El sistema **nunca** interpreta diagnósticos, sugiere tratamientos ni recomienda medicamentos para un síntoma. Eso sería ejercicio ilegal de la medicina.
+- El sistema **nunca** interpreta diagnósticos, sugiere tratamientos ni recomienda medicamentos para un síntoma. Sería ejercicio ilegal de la medicina.
 - Ningún ítem extraído por OCR/IA de una fórmula llega al cliente sin aprobación humana.
 - El buscador busca productos, **no síntomas**.
 
@@ -59,13 +62,13 @@ Normas de origen: Resolución 1896 de 2023, Resolución 1403 de 2007, Resolució
 
 La droguería también vende pañales, aseo, cosméticos, dispositivos médicos y bebidas, y **sobre eso no pesa ninguna restricción de exhibición**.
 
-La tienda se construye como una **tienda de cuidado personal y bebé con la droguería detrás**: portada, categorías navegables, promociones y SEO se apoyan en el surtido no farmacéutico; los medicamentos viven en la capa del buscador. Así se cumple la norma sin dejar el sitio sin cara comercial.
+La tienda se construye como una **tienda de cuidado personal y bebé con la droguería detrás**: portada, categorías navegables, promociones y SEO se apoyan en el surtido no farmacéutico; los medicamentos viven en la capa del buscador. Así se cumple la norma sin dejar el sitio sin cara comercial. Pañales es la categoría para arrancar: rotación alta, compra recurrente, ticket bueno.
 
 ---
 
 ## Estructura: monolito modular por contexto
 
-El código se organiza **por contexto de negocio, no por tipo técnico**. Cada módulo es dueño de sus datos y su lógica; al resto solo le expone contratos y eventos.
+Organizado **por contexto de negocio, no por tipo técnico**. Cada módulo es dueño de sus datos y su lógica; al resto solo le expone contratos y eventos.
 
 ```
 app/
@@ -82,9 +85,9 @@ app/
 └── Support/             · ModuleServiceProvider base, tenancy, auditoría, logging
 ```
 
-Cada módulo crea sus carpetas (`Contracts/ Actions/ Models/ Data/ Events/ Listeners/ Livewire/ Http/ Policies/ Database/ Providers/ Tests/`) **cuando tengan su primer archivo**. Nada de carpetas vacías con `.gitkeep`.
+Cada módulo crea sus carpetas (`Contracts/ Actions/ Models/ Data/ Events/ Listeners/ Livewire/ Http/ Policies/ Database/ Providers/ Tests/`) **cuando tengan su primer archivo**. Nada de carpetas vacías con `.gitkeep`. `Database/Factories` va con mayúscula: PSR-4 en Linux lo exige.
 
-**`Shared` y `Dispensacion` no tienen ServiceProvider.** Son PHP puro: no registran nada y extender un `ServiceProvider` de Laravel rompería su pureza. El motor se resuelve por autowiring.
+**`Shared` y `Dispensacion` no tienen ServiceProvider.** Son PHP puro: no registran nada y extender un `ServiceProvider` rompería su pureza. El motor se resuelve por autowiring.
 
 ### Las 4 reglas de dependencia — esto ES la arquitectura
 
@@ -93,75 +96,205 @@ Cada módulo crea sus carpetas (`Contracts/ Actions/ Models/ Data/ Events/ Liste
 3. **Ningún módulo llama a otro para que haga algo después.** Emite un evento. Pedidos no llama a Notificaciones: publica `PedidoConfirmado`.
 4. **`Dispensacion` es puro:** recibe DTOs, devuelve un veredicto. No toca base de datos, ni HTTP, ni el reloj.
 
+El DTO que un módulo expone va en `Contracts/`, no en `Data/`: es lo único que otro módulo puede importar.
+
 ### El motor no lee el reloj
 
-`Dispensacion` usa `DateTimeImmutable`, nunca Carbon ni `now()`. **El "ahora" entra como parámetro**, no se consulta adentro. R08 (fórmula vencida) se vuelve así una comparación pura, probable sin congelar el tiempo ni mockear nada.
+`Dispensacion` usa `DateTimeImmutable`, nunca Carbon ni `now()`. **El "ahora" entra como parámetro.** R08 se vuelve una comparación pura, probable sin congelar el tiempo. Hay una regla de arquitectura que recorre el árbol sintáctico y lo verifica, incluso con alias.
 
 ### Las fronteras se verifican solas
 
-Hay pruebas de arquitectura (Pest arch) en `tests/Arquitectura/FronterasTest.php`. **Si rompes una frontera, la suite falla.** No las desactives: si una prueba de arquitectura estorba, la conversación es sobre el diseño, no sobre la prueba.
+`tests/Arquitectura/FronterasTest.php`. **Si rompes una frontera, la suite falla.** No las desactives: si una prueba de arquitectura estorba, la conversación es sobre el diseño, no sobre la prueba.
 
-La pureza se expresa con **`toOnlyUse`** (lista blanca), no con `not->toUse('Illuminate')` (lista negra): la lista negra no ve las fachadas como `DB::table()`, que viven en `Illuminate\Support\Facades`, y además tarda diez veces más.
-
-Las reglas de forma usan comodines (`App\Modules\*\Actions`) y **aparecen omitidas con su motivo mientras no exista ninguna carpeta que las active** — nunca en verde falso. Cuando crees la primera carpeta de ese tipo, verifica que la regla pasó a verde.
+La pureza se expresa con **`toOnlyUse`** (lista blanca), no con listas negras: una lista negra de namespaces concretos no ve `collect()` ni `now()`, y además tarda 11–19 s contra 0,3 s. Las reglas de forma se arman con las carpetas que existen, no con comodines, porque un comodín revienta cuando la carpeta aún no está.
 
 ---
 
 ## Disciplina de código
 
 1. **Controladores y componentes Livewire delgados.** Reciben, delegan a un Action, responden. Si un método pasa de ~40 líneas, hay lógica mal ubicada.
-2. **Sin repositorios sobre Eloquent.** Los modelos son la capa de persistencia. Un repositorio solo si hay una razón concreta (consulta compleja reutilizada, fuente externa).
+2. **Sin repositorios sobre Eloquent.** Los modelos son la capa de persistencia. Un repositorio solo si hay razón concreta.
 3. **Toda integración externa detrás de una interfaz**: `PasarelaDePago`, `LectorDeFormulas`, `ProveedorFacturacion`, `CanalNotificacion`.
 4. **Nada que tarde más de 1 segundo** ocurre en el ciclo petición–respuesta. Va a una cola.
 5. **Los eventos se despachan después del commit** (`DB::afterCommit()`). Nunca anunciar algo que puede revertirse.
 6. **Ninguna llamada HTTP externa dentro de una transacción.**
-7. `drogueria_id` en toda tabla de negocio, con *global scope*.
+7. **Tenancy que falla cerrada:** sin droguería actual, consultar lanza excepción. Nunca mostrarlo todo por defecto.
 8. **Tablas inmutables** (solo INSERT): `movimientos_inventario`, `pedido_estados`, `formula_auditoria`, `auditoria`.
-9. **Concurrencia:** 3 cajas venden simultáneamente. El descuento de stock va en transacción con `lockForUpdate()` sobre el lote (FEFO). Las ediciones desde el panel usan bloqueo optimista con la columna `version`.
-10. **Idempotencia:** webhooks (`eventos_pasarela.evento_id` único), jobs (comprobar el efecto antes de aplicarlo) y notificaciones (`clave_idempotencia`).
+9. **Concurrencia:** 3 cajas venden simultáneamente. El descuento de stock va en transacción con `lockForUpdate()` sobre el lote (FEFO). Las ediciones desde el panel usan bloqueo optimista con `version`.
+10. **Idempotencia:** webhooks (`eventos_pasarela.evento_id` único), jobs (comprobar el efecto antes de aplicarlo), notificaciones (`clave_idempotencia`).
 11. **El estado del pedido solo lo cambia `MaquinaEstadosPedido`.** Nunca asignar `$pedido->estado` directamente.
-12. **Una devolución de cliente son dos movimientos:** `devolucion_cliente` (+1, a un lote en estado `bloqueado`) y luego `baja_devolucion` (−1). Un medicamento que salió del establecimiento **no vuelve a la venta**: el +1 registra la unidad física para trazabilidad, nunca stock vendible.
+12. **Una devolución de cliente son dos movimientos:** `devolucion_cliente` (+1 a lote `bloqueado`) y `baja_devolucion` (−1). Un medicamento que salió del establecimiento no vuelve a la venta.
 13. Dinero en `decimal(12,2)`. Nunca float.
-14. `softDeletes` en catálogo, productos, usuarios y pedidos. **Nunca** en las tablas inmutables.
+14. `softDeletes` en catálogo, productos, usuarios y pedidos. **Nunca** en tablas inmutables. Supresión ≠ soft delete.
 15. Cada petición lleva un `correlation_id` que viaja por logs, jobs, movimientos y auditoría.
+16. Toda clave foránea con índice y `onDelete` explícito.
 
 ---
 
 ## Convenciones
 
-- Tablas en plural y en español (`productos`, `formula_items`, `movimientos_inventario`).
-- Columnas en `snake_case`, en español.
-- Enums de dominio como PHP enums respaldados por `string` en la base de datos.
+- Tablas en plural y en español; columnas en `snake_case`, en español.
+- Enums de dominio como PHP enums respaldados por `string`.
 - `declare(strict_types=1)` en `Modules/Shared` y `Modules/Dispensacion`. En el esqueleto de Laravel, no.
-- Nombres de Actions en imperativo: `ActivarProductoDesdeMaestro`, `ValidarFormula`, `ConfirmarPedido`. Son `final` y tienen `handle()` como único método público.
+- Actions en imperativo (`ActivarProductoDesdeMaestro`), `final`, con `handle()` como único método público.
+- Componentes Livewire **como clases** (`--class`), no con el PHP dentro del `.blade.php`.
 - Los mensajes de error y la interfaz, en español.
 
 ---
 
 ## Seguridad y datos sensibles
 
-Una fórmula médica es un **dato sensible de salud** bajo la Ley 1581 de 2012.
+Una fórmula médica es **dato sensible de salud** bajo la Ley 1581 de 2012.
 
-- Imágenes de fórmulas: disco privado, nombre aleatorio, **cifradas en reposo**, servidas solo por URL firmada de 5 minutos.
+- Imágenes de fórmulas: disco privado, nombre aleatorio, **cifradas en reposo**, URL firmada de 5 minutos.
 - Solo director técnico y administrador acceden a esas imágenes.
-- **El contenido de una fórmula jamás aparece en logs**, ni en notificaciones de WhatsApp o correo (esas solo enlazan a la plataforma).
-- Consentimiento explícito y registrado antes de la primera carga de fórmula, revocable.
-- Purga automática de fórmulas al cumplirse `purgar_at`, conservando la traza de auditoría sin datos clínicos.
+- **El contenido de una fórmula jamás aparece en logs**, ni en notificaciones (esas solo enlazan a la plataforma).
+- Consentimiento explícito, versionado y **por finalidad**: usar datos de salud para algo nuevo exige consentimiento nuevo.
+- Supresión real: anonimización irreversible que libera correo y teléfono, no un `deleted_at`.
+- Titular de cuenta solo con documento de adulto (CC, CE, pasaporte, PPT). La TI puede aparecer como documento del paciente en una fórmula, nunca como titular.
+- `numero_documento` cifrado, con hash indexado para buscar sin descifrar.
+- Purga automática de fórmulas al cumplirse `purgar_at`.
+- Usuario de MySQL propio de la aplicación en producción, nunca `root`.
 
 ---
 
 ## Pruebas
 
-- **Pruebas de arquitectura** (`tests/Arquitectura/`): fronteras entre módulos, pureza del dominio, forma de las clases. Corren en cada push.
-- **Las 12 reglas del motor de dispensación tienen prueba unitaria con caso positivo y negativo. Sin excepción.** Si una regla no se puede probar, está mal formulada.
-- **Prueba de concurrencia:** dos procesos comprando la última unidad; nunca stock negativo.
-- **Invariante de devolución:** una devolución de cliente nunca aumenta el stock disponible.
-- Actions críticos con prueba de integración: crear pedido, validar fórmula, importar catálogo, descontar inventario.
-- Toda ruta con permiso asociado tiene prueba de autorización.
+| Nivel | Qué cubre |
+|---|---|
+| **Arquitectura** | Fronteras entre módulos, pureza del dominio, forma de las clases |
+| **Unitarias** | Reglas R01–R12, máquina de estados, FEFO, cálculos |
+| **Integración** | Actions completos con base de datos y transacciones — **en MySQL, no en SQLite** |
+| **Feature (HTTP)** | Rutas y autorización por rol |
+| **Concurrencia** | Dos procesos comprando la última unidad; nunca stock negativo |
 
-**Una prueba que nunca has visto fallar no sabes si mide algo.** Al escribir una prueba de arquitectura o una regla del motor, rompe a propósito lo que debería detectar, comprueba que la suite falla, y revierte.
+**Las pruebas de integración corren en MySQL.** SQLite compara fechas como texto y deja pasar errores que en producción fallan: ya ocurrió una vez con `>=` contra `>` en una vigencia, con 31 pruebas en verde.
 
-Antes de dar por terminado cualquier trabajo: `php artisan test` y `./vendor/bin/pint --test`.
+**Una prueba que nunca has visto fallar no sabes si mide algo.** Toda prueba nueva se rompe a propósito, se enseña la suite fallando, y se revierte. Mutar el código es el método: cambiar un operador, invertir una condición, quitar una guarda.
+
+Antes de cerrar cualquier trabajo: `php artisan test` y `./vendor/bin/pint --test`.
+
+---
+
+## Skills: cuándo usar cada una
+
+Invócalas por iniciativa propia cuando toque, sin que te lo pidan. Están listadas en el orden del ciclo de vida.
+
+### Antes de construir
+
+| Skill | Cuándo |
+|---|---|
+| `engineering:architecture` | El módulo implica una decisión técnica con alternativas reales. Produce un ADR que va al doc 03 |
+| `anthropic-skills:seguridad-y-privacidad` | **Antes** de construir cualquier cosa que toque datos personales, autenticación, sesiones, subida de archivos o consentimientos. Antes, no después |
+| `legal:compliance-check` | Antes del módulo de fórmulas (M10), del de control especial (M16) y de cualquier función nueva que use datos de salud o muestre medicamentos |
+| `engineering:testing-strategy` | Al definir qué probar en un módulo con muchos caminos: fórmulas, pedidos, mostrador |
+| `operations:risk-assessment` | Al abrir cada fase, para actualizar el registro de riesgos del doc 01 |
+
+### Mientras construyes
+
+| Skill | Cuándo |
+|---|---|
+| `anthropic-skills:codigo-solido` | Criterio de calidad al escribir. Si dudas si algo está bien estructurado, consúltala en vez de improvisar |
+| `data:sql-queries` · `data:write-query` | Consultas complejas de reportes (M15), FEFO, panel de faltantes |
+| `engineering:debug` | Un fallo cuyo origen no es obvio. Reproducir, aislar, diagnosticar — no parchar a ciegas |
+
+### Al cerrar un módulo
+
+| Skill | Cuándo |
+|---|---|
+| `engineering:code-review` | Siempre, sobre el diff real, antes del commit final del módulo |
+| `engineering:tech-debt` | Al cerrar cada sprint, no cada módulo. Qué quedó a medias y cuánto duele |
+
+### Frontend, tienda y paneles (sprints 4 en adelante)
+
+| Skill | Cuándo |
+|---|---|
+| `design:design-system` | **Antes de la primera pantalla.** Tokens, tipografía, espaciado, componentes. Sin esto, cada pantalla se inventa su propio estilo |
+| `anthropic-skills:diseno-distintivo` | Para que la tienda no parezca plantilla de Bootstrap. Es la cara del negocio de tu familia |
+| `design:ux-copy` | Todos los textos de la tienda. **Crítico aquí:** la Resolución 1896 prohíbe decir para qué sirve un medicamento, así que las fichas, los avisos de fórmula y los estados vacíos tienen trampa legal |
+| `design:accessibility-review` | Antes de cerrar cada pantalla pública. Contraste AA, 16px, botones ≥44px — clientela adulta mayor |
+| `design:design-critique` | Cuando una pantalla esté lista y quieras una segunda opinión antes de darla por buena |
+| `dataviz` | Panel de reportes (M15), tablero de vencimientos, panel de faltantes. Antes de escribir la primera línea de gráfica |
+
+### Documentación y proceso
+
+| Skill | Cuándo |
+|---|---|
+| `engineering:documentation` | Historias de usuario por módulo, README, documentación técnica, manual del mostrador |
+| `operations:process-doc` | Documentar el proceso real: dispensación, alistamiento, cierre de caja. Sirve para capacitar al personal y para la formalidad académica |
+| `operations:runbook` | Procedimientos de operación: respaldo y restauración, worker caído, fórmula atascada, despliegue manual |
+
+### Despliegue y producción
+
+| Skill | Cuándo |
+|---|---|
+| `engineering:deploy-checklist` | Antes de cada despliegue a producción. Sin excepción |
+| `engineering:incident-response` | Algo se cayó en producción. Triage, comunicación, postmortem sin culpables |
+
+**No son para este proyecto:** las de ventas, finanzas, PDF y las de productividad. No les inventes un uso.
+
+---
+
+## Documentación que debe existir al terminar
+
+Lo que ya está: docs 01, 02, 03, 04 y 06. Lo que falta, y cuándo producirlo:
+
+| Documento | Cuándo | Con qué skill |
+|---|---|---|
+| **Historias de usuario por módulo** | Al abrir cada sprint, para el módulo que toca | `engineering:documentation` |
+| **README del repositorio** | Al cerrar el sprint 1 | `engineering:documentation` |
+| **Diagramas** — MER, flujo de estados, arquitectura, despliegue | Al cerrar el sprint 1 y actualizarlos por sprint | — |
+| **Política de tratamiento de datos** y términos | Antes de que exista el primer registro de usuario real | `legal:compliance-check` |
+| **Manual del mostrador** | Antes de capacitar al personal (sprint 6) | `operations:process-doc` |
+| **Runbook de operación** | Antes del primer despliegue | `operations:runbook` |
+| **Doc 05 — propuesta y costos** | Cuando haya demo que mostrar (fin del sprint 4) | — |
+
+---
+
+## Método de trabajo
+
+Esto no es estilo: es lo que ha estado encontrando los errores caros.
+
+**1. Un paso a la vez, con checkpoint.** Terminas una pieza, te detienes, reportas y esperas visto bueno. No avanzar tres pasos de una, aunque se pueda.
+
+**2. Al reportar, separa lo que hiciste de lo que decidiste.** Las decisiones propias, las desviaciones respecto al documento y lo pendiente van explícitas, no enterradas. Si el documento está mal, dilo — ya pasó varias veces y encontrarlo es parte del trabajo.
+
+**3. Demostrar, no declarar.** Ver la sección de pruebas. Mutar el código es el método.
+
+**4. Revisión con contexto limpio antes de cerrar un módulo.** Quien escribió el código es mal juez de su propio código. Antes del commit final, lanza un subagente o abre una sesión limpia con el encargo explícito de **buscarle fallas**, no de confirmar que está bien. Preguntas que han valido: ¿esta regla está escrita en dos lugares? ¿este campo editable decide algo que no debería? ¿esta prueba pasa por la razón correcta? ¿este resultado sería distinto en MySQL?
+
+**5. Invoca las skills que correspondan** según la tabla de arriba, por iniciativa propia.
+
+**6. Trabajo en rama, commit por paso aprobado.** Poder devolverse un paso sin perder nada vale más de lo que cuesta.
+
+**7. Mantén al día la tabla de abajo y los documentos de `docs/`.** Es lo primero que se lee al retomar el proyecto.
+
+---
+
+## Dónde vamos
+
+| Sprint | Qué | Estado |
+|---|---|---|
+| 1 | Estructura modular, enums de Shared | ✅ |
+| 1 | Pruebas de arquitectura (`FronterasTest.php`) | ✅ |
+| 1 | Módulo `Identidad` + consentimientos versionados | ✅ |
+| 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ◻ siguiente |
+| 1 | Módulo `Inventario` (FEFO, concurrencia) | ◻ |
+| 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ◻ |
+| 1 | Seeder de roles, permisos y administrador | ◻ |
+| 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
+| 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
+| 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
+| 5 | M08 + M09 · pagos y pedidos | ◻ |
+| 6 | M13 · mostrador con concurrencia real | ◻ |
+| 7 | M10 · fórmulas con OCR y validación | ◻ |
+
+**Deuda conocida**
+
+- Las pruebas de integración deben pasar a MySQL en el sprint 4, no en el 5.
+- `composer audit` reporta 3 avisos (ReDoS en `symfony/http-foundation`, dos en `league/commonmark`): actualizar antes del primer despliegue.
+- En multi-droguería, los clientes quedarían visibles entre droguerías. Cuando llegue ese momento hace falta un pivote `cliente_drogueria`: la cuenta global, la visibilidad no.
+- Cuando llegue R09, la definición de "registro vigente" quedará en dos lugares. Ese segundo caso justifica moverla a un value object en `Shared`.
 
 ---
 
@@ -170,19 +303,20 @@ Antes de dar por terminado cualquier trabajo: `php artisan test` y `./vendor/bin
 ```bash
 php artisan migrate:fresh --seed     # reconstruir BD de desarrollo
 php artisan test                     # suite completa
-php artisan test --filter=Motor      # solo reglas de dispensación
+php artisan test --filter=Motor      # reglas de dispensación
 php artisan test tests/Arquitectura  # fronteras entre módulos
-php artisan queue:work               # worker de colas (OCR, importaciones)
+php artisan queue:work               # worker de colas
 php artisan pail                     # logs en vivo
 ./vendor/bin/pint                    # formateo
+composer audit                       # vulnerabilidades en dependencias
 ```
 
 ---
 
 ## Cómo trabajar en este repo
 
-- Ejecución **paso a paso con checkpoints explícitos**: terminar una cosa, verificarla, y luego seguir. No avanzar tres módulos de una.
-- Cuando muestres un cambio, entrega el **archivo completo**, no un diff parcial.
-- Antes de crear una tabla o un módulo nuevo, revisa si ya está especificado en `docs/03` o `docs/04` y respeta esos nombres.
-- Si una decisión contradice la documentación, dilo explícitamente y propón actualizar el documento — no la contradigas en silencio. Los documentos tienen errores; encontrarlos es parte del trabajo.
-- **No abstraigas "por si acaso".** Cada abstracción sin un usuario real es deuda. Se abstrae cuando aparece el segundo caso, no antes. El doc. 03 §13 lista lo que deliberadamente NO se hace en este proyecto (microservicios, event sourcing, CQRS, SPA): si vas a proponer algo de esa lista, argumenta contra ese apartado primero.
+- Entrega el **archivo completo** cuando muestres un cambio, no un diff parcial.
+- Antes de crear una tabla o un módulo, revisa si ya está en `docs/03` o `docs/04` y respeta esos nombres.
+- Si una decisión contradice la documentación, dilo y propón actualizar el documento — no la contradigas en silencio.
+- **No abstraigas "por si acaso".** Cada abstracción sin usuario real es deuda. Se abstrae cuando aparece el segundo caso. El doc 03 §13 lista lo que deliberadamente NO se hace aquí (microservicios, event sourcing, CQRS, SPA, Kubernetes): si vas a proponer algo de esa lista, argumenta contra ese apartado primero.
+- **El criterio de fondo:** una decisión de arquitectura se justifica por un problema que ya existe o que la norma obliga a prever. Todo lo demás es peso muerto que hay que cargar cada día.
