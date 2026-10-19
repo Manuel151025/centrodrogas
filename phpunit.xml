@@ -34,8 +34,12 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
+        <!-- Las pruebas de integración corren en MySQL, como producción: SQLite compara
+             fechas como texto. Host, puerto y credenciales salen del .env. Si el entorno
+             trae otra base (una variable del shell gana sobre este archivo),
+             tests/TestCase.php se niega a arrancar contra ella. -->
+        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_DATABASE" value="centrodrogas_testing"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

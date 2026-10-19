@@ -2,6 +2,8 @@
 
 namespace App\Modules\Catalogo\Providers;
 
+use App\Modules\Catalogo\Consultas\ConsultaCatalogoEloquent;
+use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Support\ModuleServiceProvider;
 
 /**
@@ -9,5 +11,8 @@ use App\Support\ModuleServiceProvider;
  */
 class CatalogoServiceProvider extends ModuleServiceProvider
 {
-    //
+    protected function registrarBindings(): void
+    {
+        $this->app->bind(ConsultaCatalogo::class, ConsultaCatalogoEloquent::class);
+    }
 }

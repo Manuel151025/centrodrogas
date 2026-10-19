@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.2 · **Fecha:** 18 de octubre de 2026 · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.3 · **Fecha:** 18 de octubre de 2026 · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -118,6 +118,12 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 **Decisión:** una sola clase de dominio, `MotorReglasDispensacion`, con pruebas unitarias por regla. Ningún controlador replica una regla.
 **Consecuencias:** cuando cambie una resolución, se toca un archivo y se corren las pruebas.
 
+### ADR-11 · El stock es de Inventario, no de `productos` — **Propuesta** *(v2.3)*
+**Contexto:** la v2.2 ponía `stock`, `stock_reservado`, `stock_minimo`, `costo_promedio` y `ubicacion_fisica` en `productos`, que es de Catalogo. Pero la verdad del stock son los lotes (`cantidad_actual`), y el descuento FEFO con `lockForUpdate()`, los movimientos inmutables y `StockBajoMinimo` son de Inventario.
+**Alternativas:** *(A)* stock copiado en `productos`. Cada venta tendría que bloquear el lote y además actualizar `productos.stock`, y las tres maneras de hacerlo rompen algo: Inventario escribe en la tabla de otro módulo (§3.4, regla 2), Catalogo expone una orden de "ajustar stock" (regla 3), o se actualiza por evento después del commit y R06 lee un stock viejo, de modo que con 3 cajas se vende la misma última unidad. Además quedan dos fuentes de verdad que pueden divergir. *(B)* el stock es de Inventario: lo vendible sale de los lotes, el resto de esas columnas va a una tabla de Inventario y la disponibilidad se publica por un contrato `ConsultaInventario` que acepta varios productos a la vez para los listados.
+**Decisión propuesta:** B. `productos` ya nació sin esas columnas; la tabla de Inventario se diseña en el paso 5.
+**Consecuencias:** el descuento, la reserva y la alerta de mínimo quedan en un módulo y en una transacción. La tienda (M06) arma la disponibilidad juntando dos contratos en vez de leer una columna. R06 sigue diciendo `stock - stock_reservado`: con B, ese "disponible" lo define Inventario. Si se elige A, el cambio es agregar cinco columnas a `productos`.
+
 ---
 
 ## 3. Estructura: monolito modular por contexto
@@ -160,6 +166,7 @@ Modules/Catalogo/
 │   ├── ActivarProductoDesdeMaestro.php
 │   └── PublicarProducto.php
 ├── Models/                       ← privados del módulo
+├── Consultas/                    ← implementaciones de los contratos de consulta
 ├── Data/                         ← DTOs que no salen del módulo
 ├── Events/                       ← ProductoPublicado, PrecioModificado
 ├── Listeners/                    ← reacciones a eventos de OTROS módulos
@@ -472,22 +479,53 @@ codigos_barras
 categorias
   id, drogueria_id, nombre, slug, parent_id, orden, icono,
   navegable(bool), activa, timestamps
-  -- navegable=false si contiene productos bajo fórmula (R03)
+  -- navegable es vitrina: R03 se decide sobre cada producto, no aquí (v2.3)
 
 productos
   id, drogueria_id, catalogo_maestro_id(null si no es medicamento),
   nombre, slug, categoria_id, marca, presentacion,
-  precio, precio_anterior, costo_promedio,
-  stock, stock_reservado, stock_minimo, ubicacion_fisica,
+  precio, precio_anterior,
   imagen_principal, publicado, permite_domicilio, destacable,
-  created_by, timestamps, deleted_at
+  created_by(null), timestamps, deleted_at
   UNIQUE(drogueria_id, slug), INDEX(drogueria_id, publicado, categoria_id)
+  -- costo_promedio, stock, stock_reservado, stock_minimo y ubicacion_fisica
+  -- pasan a Inventario (ADR-11, propuesta)
 
 busquedas
   id, drogueria_id, user_id(null), termino, total_resultados,
   hubo_stock, created_at
   INDEX(drogueria_id, created_at)
 ```
+
+**Cómo quedó en el paso 4** *(v2.3)*. Existen `catalogo_maestro`, `categorias` y `productos`, con el contrato `ConsultaCatalogo` y su DTO `ProductoCatalogo` en `Contracts/`. `codigos_barras` y `busquedas` nacen con su primer uso, por los pendientes de abajo. Las decisiones de diseño:
+
+- **Ningún formulario decide una regla.** No son asignables en masa `publicado` y `destacable`, `catalogo_maestro_id` (de él sale la condición de venta) ni, en el maestro, `condicion_venta`, `requiere_cadena_frio` y `precio_maximo_regulado`, que deciden por todas las droguerías a la vez. Los escriben acciones explícitas: la publicación, preguntando al motor, y la importación del maestro. `drogueria_id` tampoco es asignable y no cambia nunca.
+- **`publicado` y `destacable` son vitrina, no el veredicto.** Si el INVIMA reclasifica un maestro, el producto sigue marcado (RF03-06 no toca los datos comerciales), así que todo listado público recalcula R01 y R03 con `condicion_venta` al leer; no basta con filtrar por `publicado`.
+- **La tenancy también la cuida la base.** La categoría de un producto y la categoría padre son de la misma droguería, por claves foráneas compuestas `(drogueria_id, …)` → `categorias(drogueria_id, id)`: la validación `exists:categorias,id` no aplica el global scope y aceptaría un id ajeno.
+- **"Es medicamento" tiene una sola definición**: estar enlazado al maestro (`Producto::esMedicamento()`). Si el maestro de un medicamento no carga, `ConsultaCatalogo` lanza excepción en vez de reportarlo como venta libre.
+- **Sin borrado lógico en el maestro ni en las categorías**, aunque §6.1 hable de "catálogo": lo que le pasa a un registro lo dice `estado_registro`, una categoría se apaga con `activa`, y las claves foráneas impiden borrar lo que tiene productos.
+- **`requiere_cadena_frio` y `condicion_venta` no tienen valor por defecto.** Quien carga el maestro decide; un `false` por omisión mandaría a domicilio una insulina (R10).
+- **`navegable` es vitrina, no cumplimiento.** R03 se decide sobre cada producto; una categoría marcada navegable no hace visible un producto bajo fórmula.
+- **`codigo_atc` es interno.** El grupo terapéutico dice para qué sirve el medicamento: nunca se publica ni se usa para navegar o buscar (R04).
+- **`productos` y `categorias` nacen en la droguería actual** (trait `PerteneceADrogueria`) y fallan cerrado sin ella. `created_by` admite nulo porque la factory del módulo no puede crear usuarios sin importar un modelo de Identidad; las acciones lo exigirán.
+
+**Pendientes del compliance del paso 4** *(v2.3)*. Ninguno bloquea este paso; cada uno tiene dueño y momento:
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Para un medicamento, el texto público sale del maestro INVIMA, no de `productos.nombre`/`presentacion`, que son texto libre y podrían decir para qué sirve (R04) | `ActivarProductoDesdeMaestro`, sprint 2 | — |
+| 2 | Todo medicamento entra por el maestro (también los locales de RF03-07, que necesitan la columna `origen`, ausente aquí); nunca por el formulario de no farmacéuticos (RF04-02), o escaparía de R01–R04 | Sprint 2 | Propietario |
+| 3 | `codigos_barras` solo apunta al maestro, y los pañales tienen EAN y no tienen maestro: el mostrador no podría escanearlos | M05 / M13 | — |
+| 4 | Nombres de categoría con medicamentos de venta libre: ninguno por síntoma o uso ("Dolor y fiebre") | M06 | Propietario + asesoría legal |
+| 5 | Vender con registro sanitario vencido o cancelado: R01–R12 no lo impiden; falta decidir qué estados de `estado_registro` permiten vender | Paso 6 (motor) | Asesoría legal |
+| 6 | Unidad y canal de `precio_maximo_regulado`: si es por unidad mínima o precio mayorista, R05 no puede compararlo directo con el precio por caja | Paso 6 (motor) | Asesoría legal |
+| 7 | `busquedas` sin `user_id`: quién buscó un medicamento es dato de salud (Ley 1581), y el panel de faltantes no lo necesita | M06 | Propietario |
+| 8 | `precio_anterior` es promoción: en un medicamento bajo fórmula R03 la prohíbe (el motor debe rechazarlo), y en uno de venta libre la publicidad tiene régimen propio | Paso 6 · M06 | Asesoría legal (venta libre) |
+| 9 | `permite_domicilio` es una segunda entrada a R10: el motor decide con las dos (sale a domicilio solo si lo permite y no requiere frío), y el DTO la expondrá cuando Domicilios la necesite. Un producto sin maestro hoy nunca requiere frío (¿probióticos, algún dispositivo?) | Paso 6 · M11 | Propietario |
+| 10 | Las entradas locales de RF03-07 vivirían en el maestro compartido: lo que una droguería decide llegaría a las demás | Sprint 2 | Propietario |
+| 11 | `UNIQUE(drogueria_id, slug)` incluye los borrados: recrear un producto con el slug de uno borrado choca | Sprint 2 | — |
+| 12 | `created_by` admite nulo y nada lo exige todavía; la importación masiva (M05) tendrá que llenarlo | Sprint 2 · M05 | — |
+| 13 | La falta de valor por defecto en el maestro depende del modo estricto de MySQL: una carga por fuera de la app (`LOAD DATA` del CSV del INVIMA) dejaría `requiere_cadena_frio = 0` en silencio. El maestro se carga siempre por la aplicación | M05 | — |
 
 ### 6.5 Módulo Inventario
 
@@ -763,6 +801,14 @@ Cada petición genera un `correlation_id` que viaja por logs, jobs, movimientos 
 | **Manual** | Fórmulas reales, mostrador, entrega | Antes de cada release |
 
 **No negociable:** ninguna regla del motor entra a producción sin su prueba. Si una regla no se puede probar, está mal formulada.
+
+**Las pruebas de integración corren en MySQL 8.4** *(v2.3)*, sobre la base `centrodrogas_testing`; host, puerto y credenciales salen del `.env`. SQLite compara fechas como texto y dejó pasar un `>=` cambiado por `>` en una vigencia con 31 pruebas en verde. Tres guardas acompañan el cambio:
+
+- **La suite no arranca contra una base cuyo nombre no termine en `_testing`** (`tests/TestCase.php`). `RefreshDatabase` borra la base entera, y una variable del shell gana sobre `phpunit.xml`: sin la guarda, `DB_DATABASE=centrodrogas php artisan test` o un `DB_URL` que apunte a otra base borran la base de desarrollo. La guarda pregunta a la conexión, no a la configuración, porque Laravel aplica `DB_URL` al conectarse sin reescribir la clave `database`. Los dos caminos se demostraron con una base de sacrificio.
+- **La suite corre en MySQL 8.4, no en el MariaDB de XAMPP** (`tests/Feature/Support/MotorDeBaseDeDatosTest.php`).
+- **Toda clave foránea dice qué pasa al borrar** (`tests/Feature/Support/ClavesForaneasTest.php`): MySQL reporta `NO ACTION` cuando la migración no lo dijo. Que la decisión sea la correcta lo prueba cada módulo (por ejemplo, que no se borre una categoría con productos).
+
+En CI, el job de pruebas necesita un servicio `mysql:8.4` con esa base.
 
 ---
 

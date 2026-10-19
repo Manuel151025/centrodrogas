@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Modules\Catalogo\Models;
+
+use App\Modules\Catalogo\Database\Factories\CatalogoMaestroFactory;
+use App\Modules\Shared\Enums\CondicionVenta;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Una presentación de un medicamento según el INVIMA (doc 03 §6.4, RF03-01).
+ *
+ * Compartido por todas las droguerías, así que no lleva global scope. Sus
+ * datos los dicta el registro sanitario, no la droguería: actualizar el
+ * maestro nunca toca precios ni stock (RF03-06).
+ *
+ * Fuera de `$fillable` queda lo que decide una regla para todas las
+ * droguerías a la vez: `condicion_venta` (R01–R03), `requiere_cadena_frio`
+ * (R10) y `precio_maximo_regulado` (R05). Solo los escribe la importación del
+ * maestro, de forma explícita.
+ */
+#[UseFactory(CatalogoMaestroFactory::class)]
+class CatalogoMaestro extends Model
+{
+    use HasFactory;
+
+    protected $table = 'catalogo_maestro';
+
+    protected $fillable = [
+        'cum', 'registro_sanitario', 'expediente_invima', 'nombre_comercial', 'principio_activo',
+        'concentracion', 'unidad_medida', 'forma_farmaceutica', 'via_administracion',
+        'presentacion_comercial', 'laboratorio', 'titular_registro', 'codigo_atc',
+        'estado_registro', 'vence_registro',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'condicion_venta' => CondicionVenta::class,
+            'requiere_cadena_frio' => 'boolean',
+            'precio_maximo_regulado' => 'decimal:2',
+            'vence_registro' => 'immutable_date',
+        ];
+    }
+
+    public function productos(): HasMany
+    {
+        return $this->hasMany(Producto::class);
+    }
+}

@@ -278,7 +278,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Estructura modular, enums de Shared | ✅ |
 | 1 | Pruebas de arquitectura (`FronterasTest.php`) | ✅ |
 | 1 | Módulo `Identidad` + consentimientos versionados | ✅ |
-| 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ◻ siguiente |
+| 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ⏳ en revisión (ADR-11 propuesta) |
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ◻ |
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ◻ |
 | 1 | Seeder de roles, permisos y administrador | ◻ |
@@ -291,7 +291,6 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 
 **Deuda conocida**
 
-- Las pruebas de integración deben pasar a MySQL en el sprint 4, no en el 5.
 - En multi-droguería, los clientes quedarían visibles entre droguerías. Cuando llegue ese momento hace falta un pivote `cliente_drogueria`: la cuenta global, la visibilidad no.
 - Cuando llegue R09, la definición de "registro vigente" quedará en dos lugares. Ese segundo caso justifica moverla a un value object en `Shared`.
 
@@ -301,7 +300,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 
 ```bash
 php artisan migrate:fresh --seed     # reconstruir BD de desarrollo
-php artisan test                     # suite completa
+php artisan test                     # suite completa, en MySQL (base centrodrogas_testing)
+# una sola vez por máquina: CREATE DATABASE centrodrogas_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 php artisan test --filter=Motor      # reglas de dispensación
 php artisan test tests/Arquitectura  # fronteras entre módulos
 php artisan queue:work               # worker de colas
