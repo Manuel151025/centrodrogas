@@ -4,6 +4,7 @@ namespace App\Modules\Identidad\Models;
 
 use App\Modules\Identidad\Database\Factories\UserFactory;
 use App\Modules\Identidad\Enums\TipoDocumento;
+use App\Modules\Identidad\Exceptions\DocumentoNoAdmitidoParaTitular;
 use App\Modules\Identidad\Models\Concerns\ExigeRegistroSanitario;
 use App\Support\Tenancy\AmbitoDrogueria;
 use App\Support\Tenancy\Drogueria;
@@ -36,6 +37,18 @@ class User extends Authenticatable
         hasPermissionTo as private tienePermisoSegunSpatie;
     }
 
+    /**
+     * Los únicos documentos con los que se es titular de una cuenta, cliente o
+     * personal: los de adulto. La tarjeta de identidad es de menores. Es la
+     * única lista: el formulario de registro la reutilizará para validar.
+     */
+    public const DOCUMENTOS_DE_TITULAR = [
+        TipoDocumento::CedulaCiudadania,
+        TipoDocumento::CedulaExtranjeria,
+        TipoDocumento::Pasaporte,
+        TipoDocumento::PermisoProteccionTemporal,
+    ];
+
     protected $fillable = [
         'nombre', 'apellidos', 'tipo_documento', 'numero_documento', 'email', 'telefono', 'password',
     ];
@@ -46,6 +59,17 @@ class User extends Authenticatable
     {
         // El personal de la droguería actual y los clientes, que no son de ninguna.
         static::addGlobalScope(new AmbitoDrogueria(incluyeSinDrogueria: true));
+
+        // En el dominio y no solo en el formulario: cubre el registro, el alta
+        // de personal (RF01-08) y cualquier otro camino de Eloquent. El
+        // documento sigue siendo opcional al registrarse (RF01-01).
+        static::saving(function (User $usuario): void {
+            $tipo = $usuario->tipo_documento;
+
+            if ($tipo !== null && ! in_array($tipo, self::DOCUMENTOS_DE_TITULAR, true)) {
+                throw DocumentoNoAdmitidoParaTitular::para($tipo);
+            }
+        });
     }
 
     protected function casts(): array

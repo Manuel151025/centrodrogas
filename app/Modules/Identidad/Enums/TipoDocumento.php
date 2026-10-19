@@ -3,12 +3,14 @@
 namespace App\Modules\Identidad\Enums;
 
 /**
- * Documentos de identidad con los que un usuario puede registrarse.
+ * Documentos de identidad de una persona.
  *
- * SUPUESTO por confirmar: el doc 03 nombra la columna `tipo_documento` sin
- * listar valores. Estos son los documentos de persona de uso corriente en
- * Colombia, más el NIT para quien compra a nombre de una empresa. El código
- * de cada uno ante la DIAN es asunto de Facturacion, no de este enum.
+ * Clasifica, no decide: con cuáles se puede ser titular de una cuenta lo
+ * dice User::DOCUMENTOS_DE_TITULAR. La tarjeta de identidad existe —es la
+ * de los menores y aparecerá como documento del paciente en una fórmula—,
+ * pero nunca identifica al titular.
+ *
+ * El código de cada uno ante la DIAN es asunto de Facturacion, no de este enum.
  */
 enum TipoDocumento: string
 {
@@ -17,7 +19,6 @@ enum TipoDocumento: string
     case TarjetaIdentidad = 'tarjeta_identidad';
     case Pasaporte = 'pasaporte';
     case PermisoProteccionTemporal = 'permiso_proteccion_temporal';
-    case Nit = 'nit';
 
     public function etiqueta(): string
     {
@@ -27,7 +28,6 @@ enum TipoDocumento: string
             self::TarjetaIdentidad => 'Tarjeta de identidad',
             self::Pasaporte => 'Pasaporte',
             self::PermisoProteccionTemporal => 'Permiso por Protección Temporal',
-            self::Nit => 'NIT',
         };
     }
 }

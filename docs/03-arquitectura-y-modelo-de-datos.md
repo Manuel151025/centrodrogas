@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.1 · **Fecha:** 18 de octubre de 2026 · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.2 · **Fecha:** 18 de octubre de 2026 · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -79,6 +79,16 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 **Decisión:** columna `drogueria_id` en todas las tablas de negocio + *global scope* de Eloquent que la aplica automáticamente.
 **Consecuencias:** costo hoy: una tabla y una columna. Costo si se decide después: un mes de refactor y migración de datos en producción.
 
+**La tenancy falla cerrada** *(v2.2)*. Si nadie estableció la droguería actual, consultar una tabla de negocio lanza `SinDrogueriaActual` en vez de devolver las filas de todas. Un olvido se convierte en un error visible en desarrollo, no en una fuga de datos en producción. La droguería actual (`DrogueriaActual`, *scoped* en el contenedor) vive una petición o un job, nunca más, y la establece quien conoce el contexto:
+
+- **En cada petición**, un middleware que llega con la primera ruta. Tiene que correr **antes de que nada resuelva al usuario autenticado**: el proveedor de usuarios de Laravel consulta `users` con su global scope al iniciar sesión, en cada petición siguiente y con la cookie de "recordarme".
+- **En cada job**, el `drogueria_id` que carga.
+- **En seeders y comandos**, de forma explícita.
+
+**`users` incluye a los clientes** *(v2.2)*. El personal pertenece a una droguería; los clientes, con `drogueria_id` nulo, a ninguna, y el scope de `users` los deja ver desde cualquiera. El personal de otra droguería no existe para esta, ni siquiera para iniciar sesión, y una sesión abierta en una droguería no sirve en otra.
+
+**Deuda conocida: los clientes en multi-droguería** *(v2.2)*. Con una sola droguería no hay problema. Con dos, cada cliente sería visible desde ambas. Cuando llegue la segunda hace falta un pivote `cliente_drogueria`: la cuenta sigue siendo global —un cliente no se registra dos veces—, la visibilidad no. No se construye antes de que exista esa segunda droguería.
+
 ### ADR-05 · Procesamiento de fórmulas asíncrono y con validación humana — **Aceptada**
 **Contexto:** el OCR tarda segundos, cuesta dinero por llamada y puede equivocarse.
 **Decisión:** job en cola; el resultado nunca llega al cliente sin aprobación de personal sanitario.
@@ -150,11 +160,12 @@ Modules/Catalogo/
 │   ├── ActivarProductoDesdeMaestro.php
 │   └── PublicarProducto.php
 ├── Models/                       ← privados del módulo
-├── Data/                         ← DTOs de entrada y salida
+├── Data/                         ← DTOs que no salen del módulo
 ├── Events/                       ← ProductoPublicado, PrecioModificado
 ├── Listeners/                    ← reacciones a eventos de OTROS módulos
-├── Livewire/  · Http/  · Policies/
-├── Database/{migrations,factories,seeders}
+├── Livewire/                     ← componentes como clases, nunca de archivo único
+├── Http/  · Policies/
+├── Database/{migrations,Factories,Seeders}
 ├── Providers/CatalogoServiceProvider.php
 └── Tests/{Unit,Feature}
 ```
@@ -165,6 +176,12 @@ Dos precisiones *(v2.1)*:
 
 - **`Shared` y `Dispensacion` no tienen provider.** Son PHP puro: no tienen nada que registrar, y extender un `ServiceProvider` de Laravel rompería la pureza que exigen las pruebas (§3.5). El motor se resuelve por autowiring.
 - **Las carpetas nacen con su primer archivo.** El árbol de arriba es la anatomía completa de un módulo, no una plantilla para copiar: nada de carpetas vacías con `.gitkeep`.
+
+Tres más *(v2.2)*:
+
+- **El DTO que un módulo expone va en `Contracts/`**, junto a la interfaz que lo devuelve, y no en `Data/`. `Contracts/` es lo único que otro módulo puede importar, y un DTO que cruza la frontera es parte del contrato. `Data/` queda para los DTOs que no salen del módulo. Ejemplo: `Identidad/Contracts/ConsultaPersonalSanitario` devuelve `Identidad/Contracts/RegistroSanitario`.
+- **`Database/Factories` y `Database/Seeders` van con mayúscula.** Son clases con namespace, y PSR-4 distingue mayúsculas en Linux, que es donde corre producción: una carpeta `factories` funciona en Windows y falla en el contenedor. `Database/migrations` sigue en minúscula, porque las migraciones son clases anónimas que se cargan por ruta, no por autoload.
+- **Los componentes Livewire son clases** (`make:livewire --class`, movidas luego a `Livewire/` del módulo). Livewire 4 genera por defecto componentes de archivo único, con el PHP dentro del `.blade.php`, y ahí las pruebas de arquitectura no los ven. Lo verifica *los componentes Livewire son clases dentro de un módulo* (§3.5).
 
 ### 3.4 Reglas de dependencia
 
@@ -431,6 +448,10 @@ consentimientos
   version_documento, hash_texto, aceptado_at, ip, user_agent,
   revocado_at, timestamps
 ```
+
+**Documento del titular** *(v2.2)*. `tipo_documento` admite `cedula_ciudadania`, `cedula_extranjeria`, `tarjeta_identidad`, `pasaporte` y `permiso_proteccion_temporal`. El titular de una cuenta, sea cliente o personal, solo puede tener CC, CE, pasaporte o PPT: la lista es `User::DOCUMENTOS_DE_TITULAR` y se verifica al guardar, por cualquier camino de Eloquent. La tarjeta de identidad es de menores: está en el enum porque aparecerá como documento del paciente en una fórmula, nunca como titular. El documento sigue siendo opcional al registrarse (RF01-01).
+
+**Los textos legales son archivos versionados, no una tabla** *(v2.2)*. Cada versión vive en `Identidad/Resources/legal/<tipo>/<version>.md`, y git guarda su historia. `consentimientos` guarda `version_documento` y `hash_texto` (SHA-256 del texto aceptado, con fin de línea canónico). Con eso se reconstruye el texto exacto que aceptó cada usuario aunque después se publique otra versión, y se detecta si alguien editó una versión ya aceptada (`DocumentoLegalAlterado`). La evidencia no se modifica ni se borra; solo se registra la revocación. Mientras no haya textos redactados, registrar un consentimiento lanza `DocumentoLegalNoEncontrado`.
 
 ### 6.4 Módulo Catalogo
 

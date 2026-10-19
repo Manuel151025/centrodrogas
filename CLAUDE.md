@@ -292,7 +292,6 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 **Deuda conocida**
 
 - Las pruebas de integración deben pasar a MySQL en el sprint 4, no en el 5.
-- `composer audit` reporta 3 avisos (ReDoS en `symfony/http-foundation`, dos en `league/commonmark`): actualizar antes del primer despliegue.
 - En multi-droguería, los clientes quedarían visibles entre droguerías. Cuando llegue ese momento hace falta un pivote `cliente_drogueria`: la cuenta global, la visibilidad no.
 - Cuando llegue R09, la definición de "registro vigente" quedará en dos lugares. Ese segundo caso justifica moverla a un value object en `Shared`.
 
