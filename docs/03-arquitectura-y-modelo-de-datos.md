@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.3 · **Fecha:** 18 de octubre de 2026 · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.4 · **Fecha:** 26 de octubre de 2026 · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -118,10 +118,10 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 **Decisión:** una sola clase de dominio, `MotorReglasDispensacion`, con pruebas unitarias por regla. Ningún controlador replica una regla.
 **Consecuencias:** cuando cambie una resolución, se toca un archivo y se corren las pruebas.
 
-### ADR-11 · El stock es de Inventario, no de `productos` — **Propuesta** *(v2.3)*
+### ADR-11 · El stock es de Inventario, no de `productos` — **Aceptada** *(v2.4; propuesta en v2.3)*
 **Contexto:** la v2.2 ponía `stock`, `stock_reservado`, `stock_minimo`, `costo_promedio` y `ubicacion_fisica` en `productos`, que es de Catalogo. Pero la verdad del stock son los lotes (`cantidad_actual`), y el descuento FEFO con `lockForUpdate()`, los movimientos inmutables y `StockBajoMinimo` son de Inventario.
 **Alternativas:** *(A)* stock copiado en `productos`. Cada venta tendría que bloquear el lote y además actualizar `productos.stock`, y las tres maneras de hacerlo rompen algo: Inventario escribe en la tabla de otro módulo (§3.4, regla 2), Catalogo expone una orden de "ajustar stock" (regla 3), o se actualiza por evento después del commit y R06 lee un stock viejo, de modo que con 3 cajas se vende la misma última unidad. Además quedan dos fuentes de verdad que pueden divergir. *(B)* el stock es de Inventario: lo vendible sale de los lotes, el resto de esas columnas va a una tabla de Inventario y la disponibilidad se publica por un contrato `ConsultaInventario` que acepta varios productos a la vez para los listados.
-**Decisión propuesta:** B. `productos` ya nació sin esas columnas; la tabla de Inventario se diseña en el paso 5.
+**Decisión:** B, aprobada por el propietario. `productos` nació sin esas columnas; la tabla de Inventario se diseña en el paso 5.
 **Consecuencias:** el descuento, la reserva y la alerta de mínimo quedan en un módulo y en una transacción. La tienda (M06) arma la disponibilidad juntando dos contratos en vez de leer una columna. R06 sigue diciendo `stock - stock_reservado`: con B, ese "disponible" lo define Inventario. Si se elige A, el cambio es agregar cinco columnas a `productos`.
 
 ---
@@ -492,7 +492,7 @@ productos
   -- pasan a Inventario (ADR-11, propuesta)
 
 busquedas
-  id, drogueria_id, user_id(null), termino, total_resultados,
+  id, drogueria_id, termino, total_resultados,
   hubo_stock, created_at
   INDEX(drogueria_id, created_at)
 ```
@@ -514,15 +514,15 @@ busquedas
 | # | Pendiente | Cuándo | Quién decide |
 |---|---|---|---|
 | 1 | Para un medicamento, el texto público sale del maestro INVIMA, no de `productos.nombre`/`presentacion`, que son texto libre y podrían decir para qué sirve (R04) | `ActivarProductoDesdeMaestro`, sprint 2 | — |
-| 2 | Todo medicamento entra por el maestro (también los locales de RF03-07, que necesitan la columna `origen`, ausente aquí); nunca por el formulario de no farmacéuticos (RF04-02), o escaparía de R01–R04 | Sprint 2 | Propietario |
+| 2 | ✅ *Decidido (v2.4):* todo medicamento entra solo por el maestro, también los locales de RF03-07 (necesitan la columna `origen`); nunca por el formulario de no farmacéuticos (RF04-02) | Sprint 2 | Propietario |
 | 3 | `codigos_barras` solo apunta al maestro, y los pañales tienen EAN y no tienen maestro: el mostrador no podría escanearlos | M05 / M13 | — |
-| 4 | Nombres de categoría con medicamentos de venta libre: ninguno por síntoma o uso ("Dolor y fiebre") | M06 | Propietario + asesoría legal |
+| 4 | ✅ *Decidido (v2.4):* ningún medicamento, ni de venta libre, está en una categoría navegable: todos viven en el buscador. Así ninguna categoría puede nombrarlos por uso | M06 | Propietario |
 | 5 | Vender con registro sanitario vencido o cancelado: R01–R12 no lo impiden; falta decidir qué estados de `estado_registro` permiten vender | Paso 6 (motor) | Asesoría legal |
 | 6 | Unidad y canal de `precio_maximo_regulado`: si es por unidad mínima o precio mayorista, R05 no puede compararlo directo con el precio por caja | Paso 6 (motor) | Asesoría legal |
-| 7 | `busquedas` sin `user_id`: quién buscó un medicamento es dato de salud (Ley 1581), y el panel de faltantes no lo necesita | M06 | Propietario |
+| 7 | ✅ *Decidido (v2.4):* `busquedas` sin `user_id` (ya quitado del esquema de arriba): quién buscó un medicamento es dato de salud, y el panel de faltantes no lo necesita | M06 | Propietario |
 | 8 | `precio_anterior` es promoción: en un medicamento bajo fórmula R03 la prohíbe (el motor debe rechazarlo), y en uno de venta libre la publicidad tiene régimen propio | Paso 6 · M06 | Asesoría legal (venta libre) |
 | 9 | `permite_domicilio` es una segunda entrada a R10: el motor decide con las dos (sale a domicilio solo si lo permite y no requiere frío), y el DTO la expondrá cuando Domicilios la necesite. Un producto sin maestro hoy nunca requiere frío (¿probióticos, algún dispositivo?) | Paso 6 · M11 | Propietario |
-| 10 | Las entradas locales de RF03-07 vivirían en el maestro compartido: lo que una droguería decide llegaría a las demás | Sprint 2 | Propietario |
+| 10 | ✅ *Decidido (v2.4):* una entrada local del maestro lleva `drogueria_id` y solo la ve quien la creó, hasta confirmarla contra el INVIMA; entonces pasa a compartida | Sprint 2 | Propietario |
 | 11 | `UNIQUE(drogueria_id, slug)` incluye los borrados: recrear un producto con el slug de uno borrado choca | Sprint 2 | — |
 | 12 | `created_by` admite nulo y nada lo exige todavía; la importación masiva (M05) tendrá que llenarlo | Sprint 2 · M05 | — |
 | 13 | La falta de valor por defecto en el maestro depende del modo estricto de MySQL: una carga por fuera de la app (`LOAD DATA` del CSV del INVIMA) dejaría `requiere_cadena_frio = 0` en silencio. El maestro se carga siempre por la aplicación | M05 | — |

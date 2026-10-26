@@ -278,7 +278,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Estructura modular, enums de Shared | ✅ |
 | 1 | Pruebas de arquitectura (`FronterasTest.php`) | ✅ |
 | 1 | Módulo `Identidad` + consentimientos versionados | ✅ |
-| 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ⏳ en revisión (ADR-11 propuesta) |
+| 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ✅ |
+| 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ◻ siguiente |
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ◻ |
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ◻ |
 | 1 | Seeder de roles, permisos y administrador | ◻ |
