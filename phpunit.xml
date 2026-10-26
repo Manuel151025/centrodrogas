@@ -32,6 +32,8 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="APP_TIMEZONE" value="America/Bogota"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <!-- Clave fija solo para pruebas; la real va en el .env de cada máquina. -->
+        <env name="IDENTIDAD_CLAVE_HUELLA" value="clave-de-huella-solo-para-pruebas-0123456789"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <!-- Las pruebas de integración corren en MySQL, como producción: SQLite compara

@@ -4,12 +4,16 @@ namespace App\Modules\Identidad\Models;
 
 use App\Modules\Identidad\Database\Factories\UserFactory;
 use App\Modules\Identidad\Enums\TipoDocumento;
+use App\Modules\Identidad\Exceptions\DocumentoIncompleto;
 use App\Modules\Identidad\Exceptions\DocumentoNoAdmitidoParaTitular;
+use App\Modules\Identidad\Exceptions\MayoriaDeEdadNoDeclarada;
 use App\Modules\Identidad\Models\Concerns\ExigeRegistroSanitario;
+use App\Modules\Identidad\Seguridad\HuellaDocumento;
 use App\Support\Tenancy\AmbitoDrogueria;
 use App\Support\Tenancy\Drogueria;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,7 +27,13 @@ use Spatie\Permission\Traits\HasRoles;
  * `drogueria_id` nulo; el personal pertenece a una droguería.
  *
  * `drogueria_id` no es asignable en masa: cambiarlo es mover a una persona de
- * droguería, y eso no puede colarse por un formulario.
+ * droguería, y eso no puede colarse por un formulario. Tampoco
+ * `mayoria_edad_declarada_at`: la pone el registro cuando la persona marca la
+ * casilla, no una fecha que llegue en la petición.
+ *
+ * `numero_documento` se guarda cifrado (APP_KEY; APP_PREVIOUS_KEYS al rotarla)
+ * y se busca por su huella (HuellaDocumento), que es única: un documento no
+ * abre dos cuentas. La supresión debe vaciar los dos.
  */
 #[UseFactory(UserFactory::class)]
 class User extends Authenticatable
@@ -53,7 +63,8 @@ class User extends Authenticatable
         'nombre', 'apellidos', 'tipo_documento', 'numero_documento', 'email', 'telefono', 'password',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    /** El documento no sale al serializar: ni cifrado, ni descifrado, ni su huella. */
+    protected $hidden = ['password', 'remember_token', 'numero_documento', 'numero_documento_hash'];
 
     protected static function booted(): void
     {
@@ -69,13 +80,53 @@ class User extends Authenticatable
             if ($tipo !== null && ! in_array($tipo, self::DOCUMENTOS_DE_TITULAR, true)) {
                 throw DocumentoNoAdmitidoParaTitular::para($tipo);
             }
+
+            if ($usuario->isDirty(['tipo_documento', 'numero_documento'])) {
+                $usuario->sellarDocumento();
+            }
         });
+
+        // Un cliente se registra solo: declara su mayoría de edad. Al personal
+        // lo da de alta un administrador (RF01-08).
+        static::creating(function (User $usuario): void {
+            if ($usuario->drogueria_id === null && $usuario->mayoria_edad_declarada_at === null) {
+                throw MayoriaDeEdadNoDeclarada::alRegistrarse();
+            }
+        });
+    }
+
+    /**
+     * Busca por documento sin descifrar nada: compara huellas. Acepta el número
+     * como lo escriba la persona ("1.117.500.123").
+     */
+    public function scopeConDocumento(Builder $consulta, TipoDocumento $tipo, string $numero): void
+    {
+        $consulta->where('numero_documento_hash', app(HuellaDocumento::class)->de($tipo, $numero));
+    }
+
+    /** Guarda el número normalizado y recalcula su huella; sin número, sin huella. */
+    private function sellarDocumento(): void
+    {
+        $numero = $this->numero_documento;
+
+        if ($numero === null) {
+            $this->numero_documento_hash = null;
+
+            return;
+        }
+
+        $tipo = $this->tipo_documento ?? throw DocumentoIncompleto::sinTipo();
+
+        $this->numero_documento = HuellaDocumento::normalizar($numero);
+        $this->numero_documento_hash = app(HuellaDocumento::class)->de($tipo, $numero);
     }
 
     protected function casts(): array
     {
         return [
             'tipo_documento' => TipoDocumento::class,
+            'numero_documento' => 'encrypted',
+            'mayoria_edad_declarada_at' => 'immutable_datetime',
             'email_verified_at' => 'immutable_datetime',
             'telefono_verificado_at' => 'immutable_datetime',
             'ultimo_acceso_at' => 'immutable_datetime',

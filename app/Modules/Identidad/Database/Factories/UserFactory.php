@@ -29,6 +29,7 @@ class UserFactory extends Factory
             'telefono' => fake()->unique()->numerify('3#########'),
             'password' => static::$password ??= Hash::make('password'),
             'email_verified_at' => now(),
+            'mayoria_edad_declarada_at' => now(),
             'activo' => true,
             'remember_token' => Str::random(10),
         ];

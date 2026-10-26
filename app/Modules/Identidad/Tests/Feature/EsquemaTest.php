@@ -13,7 +13,8 @@ it('crea la tabla con las columnas exactas del doc 03 §6.3', function (string $
 })->with([
     'users' => ['users', [
         'id', 'drogueria_id', 'nombre', 'apellidos', 'tipo_documento', 'numero_documento',
-        'email', 'telefono', 'password', 'email_verified_at', 'telefono_verificado_at',
+        'numero_documento_hash', 'email', 'telefono', 'password', 'email_verified_at', 'telefono_verificado_at',
+        'mayoria_edad_declarada_at',
         'activo', 'ultimo_acceso_at', 'remember_token', 'created_at', 'updated_at', 'deleted_at',
     ]],
     'personal_sanitario' => ['personal_sanitario', [

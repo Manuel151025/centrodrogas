@@ -435,8 +435,9 @@ auditoria                              -- INMUTABLE
 ```sql
 users
   id, drogueria_id(null para clientes), nombre, apellidos,
-  tipo_documento, numero_documento, email(unique), telefono,
-  password, email_verified_at, telefono_verificado_at,
+  tipo_documento, numero_documento(cifrado), numero_documento_hash(unique),
+  email(unique), telefono,
+  password, email_verified_at, telefono_verificado_at, mayoria_edad_declarada_at,
   activo, ultimo_acceso_at, remember_token, timestamps, deleted_at
 
 -- tablas de spatie/laravel-permission
@@ -457,6 +458,10 @@ consentimientos
 ```
 
 **Documento del titular** *(v2.2)*. `tipo_documento` admite `cedula_ciudadania`, `cedula_extranjeria`, `tarjeta_identidad`, `pasaporte` y `permiso_proteccion_temporal`. El titular de una cuenta, sea cliente o personal, solo puede tener CC, CE, pasaporte o PPT: la lista es `User::DOCUMENTOS_DE_TITULAR` y se verifica al guardar, por cualquier camino de Eloquent. La tarjeta de identidad es de menores: está en el enum porque aparecerá como documento del paciente en una fórmula, nunca como titular. El documento sigue siendo opcional al registrarse (RF01-01).
+
+**Documento cifrado y buscable** *(v2.4)*. `numero_documento` se guarda cifrado con el cast `encrypted` (AES-256 con `APP_KEY`; al rotarla, la anterior va a `APP_PREVIOUS_KEYS` y lo viejo se sigue leyendo). Para buscar sin descifrar se guarda `numero_documento_hash`: HMAC-SHA256 de `tipo:número normalizado` (sin espacios, puntos ni guiones, en mayúsculas) con una clave propia, `IDENTIDAD_CLAVE_HUELLA`. No es `APP_KEY`, para que rotarla no rompa el índice, y es secreta porque un documento tiene pocos dígitos: un SHA-256 sin clave se revierte probando todos los números. La huella es única, así que un documento no abre dos cuentas. Ni el número ni la huella salen al serializar el usuario, y sin clave configurada no se guarda ningún documento. Un número sin tipo se rechaza. La supresión (anonimización) tendrá que vaciar los dos campos: mientras exista la fila con su huella, ese documento no puede abrir otra cuenta.
+
+**Mayoría de edad** *(v2.4)*. Excluir la tarjeta de identidad no garantiza un titular adulto: pasaporte, PPT y cédula de extranjería también los tienen menores. Un cliente declara al registrarse que es mayor de 18 años; `mayoria_edad_declarada_at` es obligatoria para crear un cliente y no es asignable en masa: la pone el registro cuando se marca la casilla. Al personal lo da de alta un administrador (RF01-08) y no la necesita.
 
 **Los textos legales son archivos versionados, no una tabla** *(v2.2)*. Cada versión vive en `Identidad/Resources/legal/<tipo>/<version>.md`, y git guarda su historia. `consentimientos` guarda `version_documento` y `hash_texto` (SHA-256 del texto aceptado, con fin de línea canónico). Con eso se reconstruye el texto exacto que aceptó cada usuario aunque después se publique otra versión, y se detecta si alguien editó una versión ya aceptada (`DocumentoLegalAlterado`). La evidencia no se modifica ni se borra; solo se registra la revocación. Mientras no haya textos redactados, registrar un consentimiento lanza `DocumentoLegalNoEncontrado`.
 
