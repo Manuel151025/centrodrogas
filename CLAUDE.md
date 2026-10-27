@@ -29,13 +29,13 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 
 ## Reglas normativas — lo más importante del proyecto
 
-Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Todas estas reglas viven en `app/Modules/Dispensacion/MotorReglasDispensacion.php` y cada una tiene prueba unitaria con caso positivo y negativo.**
+Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Las reglas que deciden si algo se permite viven en `app/Modules/Dispensacion/MotorReglasDispensacion.php` y cada una tiene prueba unitaria con caso positivo y negativo.** Las que dependen del estado del inventario viven en Inventario: R12 (FEFO y lote vencido) y el cálculo de lo disponible que R06 compara (`Lote::scopeVendiblesEn`).
 
 | Regla | Qué obliga |
 |---|---|
 | R01 | Los medicamentos de **control especial nunca** se publican ni entran al carrito web. Bloqueo en el dominio, no en la vista |
 | R02 | Un producto **bajo fórmula** solo queda en un pedido si hay fórmula **validada** que lo respalde |
-| R03 | Los medicamentos bajo fórmula **no se exhiben**: ni portada, ni categorías navegables, ni destacados, ni promociones. Solo aparecen si el usuario los busca escribiendo |
+| R03 | Los medicamentos bajo fórmula **no se exhiben**: ni portada, ni categorías navegables, ni destacados, ni promociones. Solo aparecen si el usuario los busca escribiendo. *El motor lo aplica a todo medicamento, también de venta libre (decisión del propietario y lado seguro hasta la revisión legal de su publicidad)* |
 | R04 | La ficha pública de un medicamento solo puede mostrar: foto de la cara principal, principio activo, concentración, forma farmacéutica, marca, presentación, registro sanitario y precio. **Prohibido decir para qué sirve** |
 | R05 | El precio no puede superar `precio_maximo_regulado` |
 | R06 | No se vende por encima de `stock - stock_reservado` |
@@ -281,8 +281,9 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ✅ |
 | 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ✅ |
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ✅ |
-| 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ⏳ en revisión |
-| 1 | Seeder de roles, permisos y administrador | ◻ |
+| 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ✅ |
+| 1 | Seeder de roles, permisos y administrador | ◻ siguiente |
+| 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ◻ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
