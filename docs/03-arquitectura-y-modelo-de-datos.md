@@ -124,7 +124,7 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 **Decisión:** B, aprobada por el propietario. `productos` nació sin esas columnas; la tabla de Inventario se diseña en el paso 5.
 **Consecuencias:** el descuento, la reserva y la alerta de mínimo quedan en un módulo y en una transacción. La tienda (M06) arma la disponibilidad juntando dos contratos en vez de leer una columna. R06 sigue diciendo `stock - stock_reservado`: con B, ese "disponible" lo define Inventario. Si se elige A, el cambio es agregar cinco columnas a `productos`.
 
-### ADR-12 · Lo vendible se calcula; la reserva son filas; un lote por entrada — **Propuesta** *(v2.5)*
+### ADR-12 · Lo vendible se calcula; la reserva son filas; un lote por entrada — **Aceptada** *(v2.5)*
 **Contexto:** ADR-11 dejó el stock en Inventario sin decir cómo se representa.
 **Decisión:**
 1. **Lo vendible no se guarda:** es la suma de `cantidad_actual` de los lotes disponibles que vencen después de hoy (`Lote::scopeVendiblesEn`). Un contador `stock` sería una segunda fuente de verdad y no se vence solo: un lote que vence a medianoche exigiría un job que lo descuente, y si el job falla, se vende vencido.
@@ -596,12 +596,12 @@ importaciones
 
 | # | Pendiente | Cuándo | Quién decide |
 |---|---|---|---|
-| 1 | Vida útil mínima para dispensar: ¿se vende un lote que vence antes de que el paciente termine el tratamiento? | Paso 6 (motor) | Regente |
+| 1 | ✅ *Decidido por el regente:* un mínimo fijo de días de vida útil para dispensar (el número de días, por fijar). Reemplaza la frontera "vence después de hoy" | Paso 6 (motor) | Regente |
 | 2 | Registro diario de temperatura y humedad del área y de la nevera (Res. 1403 de 2007) | Sprint 2 | Regente |
 | 3 | Ajustes de inventario (RF04-06) con motivo y responsable; sobre control especial, solo el regente | Sprint 2 · M16 | Regente |
 | 4 | Retiro por alerta sanitaria: además de bloquear, saber a quién se vendió el lote. Se deriva de los movimientos (lote → documento de venta); un `pedido_items.lote_id` sería una segunda fuente | Sprint 5 | — |
 | 5 | Baja por vencimiento y disposición final con gestor autorizado: el movimiento lleva el acta como documento | Sprint 2 | Regente |
-| 6 | Inventario inicial (la primera carga del local) no tiene proveedor ni factura, y hoy `RegistrarEntrada` los exige | M05 | Propietario |
+| 6 | ✅ *Decidido:* la primera carga entra con un tipo de movimiento propio, `inventario_inicial`, con el acta de conteo como documento y su responsable; no como ajuste positivo | M05 | Propietario |
 | 7 | **Dos usuarios de MySQL en producción.** Con `log_bin` activo (por defecto en 8.4), crear un trigger sin el privilegio SUPER falla (error 1419): lo comprobó la revisión. Uno de migración (DDL, con `log_bin_trust_function_creators=1` o el privilegio que corresponda), que solo usa el despliegue; otro de ejecución, solo DML y sin `TRUNCATE`/`DROP` sobre `movimientos_inventario`. Sin esto, `migrate --force` falla o alguien termina usando `root` | Runbook · antes del primer despliegue | — |
 | 8 | `correlation_id` queda nulo hasta que exista el middleware que lo genera (regla 15) | Primera ruta | — |
 | 9 | La "recepción técnica" de hoy registra producto, lote, vencimiento, cantidad, costo, proveedor, factura y quién recibe. Le falta lo que la norma también pide verificar: temperatura de llegada (cadena de frío), estado del empaque, registro INVIMA vigente al recibir, proveedor autorizado y el rechazo documentado. Tampoco hay convención para vencimientos impresos solo con mes y año (se tomaría el último día del mes) | Sprint 2 | Regente |
