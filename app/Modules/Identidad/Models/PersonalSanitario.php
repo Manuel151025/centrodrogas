@@ -3,6 +3,7 @@
 namespace App\Modules\Identidad\Models;
 
 use App\Modules\Identidad\Database\Factories\PersonalSanitarioFactory;
+use App\Modules\Identidad\Enums\PermisoBase;
 use App\Modules\Identidad\Enums\TipoPersonalSanitario;
 use App\Modules\Identidad\Exceptions\RegistroSanitarioRequerido;
 use DateTimeInterface;
@@ -19,7 +20,7 @@ class PersonalSanitario extends Model
     use HasFactory;
 
     /** El único permiso que exige registro sanitario vigente, al asignarse y en cada uso (RF02-04, R09). */
-    public const PERMISO_EXCLUSIVO = 'formulas.validar';
+    public const PERMISO_EXCLUSIVO = PermisoBase::FormulasValidar->value;
 
     protected $table = 'personal_sanitario';
 

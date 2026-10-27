@@ -16,7 +16,7 @@ return new class extends Migration
             $table->id();
             $table->string('nombre', 150);
             $table->string('razon_social', 200);
-            $table->string('nit', 20);
+            $table->string('nit', 20)->unique();
             $table->string('direccion', 255)->nullable();
             $table->string('telefono', 20)->nullable();
             $table->string('whatsapp', 20)->nullable();

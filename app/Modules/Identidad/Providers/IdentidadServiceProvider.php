@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identidad\Providers;
 
+use App\Modules\Identidad\Console\ComandoCrearAdministrador;
 use App\Modules\Identidad\Consultas\ConsultaPersonalSanitarioEloquent;
 use App\Modules\Identidad\Consultas\DocumentosLegales;
 use App\Modules\Identidad\Contracts\ConsultaPersonalSanitario;
@@ -20,5 +21,12 @@ class IdentidadServiceProvider extends ModuleServiceProvider
         $this->app->singleton(HuellaDocumento::class, fn () => new HuellaDocumento(config('identidad.clave_huella_documento')));
 
         $this->app->singleton(DocumentosLegales::class, fn () => new DocumentosLegales($this->rutaDelModulo('Resources/legal')));
+    }
+
+    protected function arrancar(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([ComandoCrearAdministrador::class]);
+        }
     }
 }

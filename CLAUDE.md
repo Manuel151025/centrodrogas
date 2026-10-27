@@ -282,7 +282,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ✅ |
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ✅ |
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ✅ |
-| 1 | Seeder de roles, permisos y administrador | ◻ siguiente |
+| 1 | Seeder de roles, permisos y administrador | ⏳ en revisión |
 | 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ◻ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
@@ -293,7 +293,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 
 **Deuda conocida**
 
-- En multi-droguería, los clientes quedarían visibles entre droguerías. Cuando llegue ese momento hace falta un pivote `cliente_drogueria`: la cuenta global, la visibilidad no.
+- En multi-droguería, los clientes quedarían visibles entre droguerías. Cuando llegue ese momento hace falta un pivote `cliente_drogueria`: la cuenta global, la visibilidad no. Además, los roles de spatie son globales (`teams` apagado): un director técnico de una droguería con el registro vencido podría frenar el seeder de todas.
 - Cuando llegue R09, la definición de "registro vigente" quedará en dos lugares. Ese segundo caso justifica moverla a un value object en `Shared`.
 
 ---
@@ -301,7 +301,9 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 ## Comandos frecuentes
 
 ```bash
-php artisan migrate:fresh --seed     # reconstruir BD de desarrollo
+php artisan migrate:fresh --seed     # reconstruir BD de desarrollo (exige DROGUERIA_NOMBRE, _RAZON_SOCIAL y _NIT en el .env)
+php artisan db:seed --force          # en cada despliegue: droguería inicial y roles base, idempotente
+php artisan identidad:crear-administrador  # una vez, en terminal interactiva: la cuenta del administrador
 php artisan test                     # suite completa, en MySQL (base centrodrogas_testing)
 # una sola vez por máquina: CREATE DATABASE centrodrogas_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 php artisan test --filter=Motor      # reglas de dispensación
