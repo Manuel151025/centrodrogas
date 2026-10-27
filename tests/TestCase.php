@@ -28,9 +28,10 @@ abstract class TestCase extends BaseTestCase
 
         $base = (string) $app['db']->connection()->getDatabaseName();
 
-        if (! str_ends_with($base, '_testing')) {
+        // `str_contains` y no `str_ends_with`: con --parallel las bases son *_testing_test_N.
+        if (! str_contains($base, '_testing')) {
             throw new RuntimeException(
-                "Las pruebas borran la base de datos y «{$base}» no es una base de pruebas (su nombre no termina en _testing). "
+                "Las pruebas borran la base de datos y «{$base}» no es una base de pruebas (su nombre no contiene _testing). "
                 .'Revisa phpunit.xml y corre php artisan config:clear.'
             );
         }

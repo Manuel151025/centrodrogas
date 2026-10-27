@@ -18,6 +18,10 @@
         <testsuite name="Modulos">
             <directory suffix="Test.php">app/Modules</directory>
         </testsuite>
+        <!-- Al final: deja la base truncada, no en una transacción. -->
+        <testsuite name="Concurrencia">
+            <directory suffix="Test.php">tests/Concurrencia</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

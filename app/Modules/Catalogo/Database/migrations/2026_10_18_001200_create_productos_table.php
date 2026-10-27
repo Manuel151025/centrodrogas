@@ -44,6 +44,8 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->unique(['drogueria_id', 'slug']);
+            // Para que lotes y movimientos de Inventario apunten a un producto de su misma droguería.
+            $table->unique(['drogueria_id', 'id']);
             $table->index(['drogueria_id', 'publicado', 'categoria_id']);
             $table->foreign(['drogueria_id', 'categoria_id'])->references(['drogueria_id', 'id'])->on('categorias')->restrictOnDelete();
         });

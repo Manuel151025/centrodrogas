@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.4 · **Fecha:** 26 de octubre de 2026 · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.5 · **Fecha:** 26 de octubre de 2026 · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -123,6 +123,16 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 **Alternativas:** *(A)* stock copiado en `productos`. Cada venta tendría que bloquear el lote y además actualizar `productos.stock`, y las tres maneras de hacerlo rompen algo: Inventario escribe en la tabla de otro módulo (§3.4, regla 2), Catalogo expone una orden de "ajustar stock" (regla 3), o se actualiza por evento después del commit y R06 lee un stock viejo, de modo que con 3 cajas se vende la misma última unidad. Además quedan dos fuentes de verdad que pueden divergir. *(B)* el stock es de Inventario: lo vendible sale de los lotes, el resto de esas columnas va a una tabla de Inventario y la disponibilidad se publica por un contrato `ConsultaInventario` que acepta varios productos a la vez para los listados.
 **Decisión:** B, aprobada por el propietario. `productos` nació sin esas columnas; la tabla de Inventario se diseña en el paso 5.
 **Consecuencias:** el descuento, la reserva y la alerta de mínimo quedan en un módulo y en una transacción. La tienda (M06) arma la disponibilidad juntando dos contratos en vez de leer una columna. R06 sigue diciendo `stock - stock_reservado`: con B, ese "disponible" lo define Inventario. Si se elige A, el cambio es agregar cinco columnas a `productos`.
+
+### ADR-12 · Lo vendible se calcula; la reserva son filas; un lote por entrada — **Propuesta** *(v2.5)*
+**Contexto:** ADR-11 dejó el stock en Inventario sin decir cómo se representa.
+**Decisión:**
+1. **Lo vendible no se guarda:** es la suma de `cantidad_actual` de los lotes disponibles que vencen después de hoy (`Lote::scopeVendiblesEn`). Un contador `stock` sería una segunda fuente de verdad y no se vence solo: un lote que vence a medianoche exigiría un job que lo descuente, y si el job falla, se vende vencido.
+2. **La reserva de pedidos web son filas** (`reservas`, una por pedido y producto, única), no un contador: un contador se desfasa con un reintento; una fila única es idempotente y auditable. "Reservado" es la suma de las activas. Nace con Pedidos (sprint 5).
+3. **Una fila de lote por entrada:** el mismo número de lote en dos facturas son dos filas, cada una con su proveedor, costo y fecha de ingreso, que es lo que piden la recepción técnica y la devolución al proveedor. El retiro por alerta sanitaria bloquea todas las filas de ese número.
+4. **`existencias` nace con su primer uso** (`stock_minimo` y `ubicacion_fisica` con las alertas del sprint 2). El costo promedio se calcula de los lotes.
+**Alternativas:** contador `stock` en `existencias`, actualizado en la misma transacción que el lote (más rápido de leer, pero dos verdades y dependiente de un job para los vencimientos); reserva como contador; un lote por número (pierde costo y proveedor por factura).
+**Consecuencias:** la disponibilidad es una consulta agrupada por producto con índice `(drogueria_id, producto_id, estado, fecha_vencimiento)`; con 3.000 productos no pesa.
 
 ---
 
@@ -539,11 +549,13 @@ proveedores
   id, drogueria_id, nombre, nit, contacto, telefono, email,
   formato_lista(excel|csv|pdf|ninguno), dias_entrega, activo, timestamps
 
-lotes
-  id, producto_id, proveedor_id, numero_lote, fecha_vencimiento,
+lotes                                  -- una fila por entrada (ADR-12)
+  id, drogueria_id, producto_id, proveedor_id, numero_lote, fecha_vencimiento,
   cantidad_inicial, cantidad_actual, costo_unitario, version(int),
-  fecha_ingreso, estado(disponible|agotado|vencido|bloqueado), timestamps
-  INDEX(producto_id, fecha_vencimiento, estado)    -- FEFO (R12)
+  fecha_ingreso, estado(disponible|agotado|vencido|bloqueado),
+  motivo_bloqueo, bloqueado_at, bloqueado_por, timestamps
+  INDEX(drogueria_id, producto_id, estado, fecha_vencimiento)    -- FEFO (R12)
+  CHECK(cantidad_actual >= 0), CHECK(cantidad_inicial > 0)
   -- `version` habilita el bloqueo optimista (§10)
 
 movimientos_inventario                 -- INMUTABLE
@@ -556,6 +568,7 @@ movimientos_inventario                 -- INMUTABLE
   cantidad, saldo_anterior, saldo_nuevo, motivo,
   documento_tipo, documento_id, user_id, correlation_id, created_at
   INDEX(producto_id, created_at), INDEX(drogueria_id, created_at)
+  -- triggers BEFORE UPDATE y BEFORE DELETE que fallan: inmutable en la base
 
 plantillas_importacion
   id, drogueria_id, proveedor_id, nombre, mapeo_json,
@@ -567,6 +580,36 @@ importaciones
   total_filas, procesadas, creadas, actualizadas, con_error,
   reporte_errores_ruta, user_id, started_at, finished_at, timestamps
 ```
+
+**Cómo quedó en el paso 5** *(v2.5)*. Existen `proveedores`, `lotes` y `movimientos_inventario`; las acciones `RegistrarEntrada` (recepción técnica), `DescontarPorFefo` y `BloquearLote` (retiro por alerta sanitaria); y el contrato `ConsultaInventario::disponibles(ids, hoy)`. Decisiones:
+
+- **`drogueria_id` en `lotes`**, que la v2.4 no traía, con claves compuestas hacia `productos` y `proveedores`: un lote solo puede ser de un producto y de un proveedor de su droguería. `productos` gana `UNIQUE(drogueria_id, id)` para eso.
+- **Lo vendible se decide por fecha, no por estado:** un lote `disponible` cuya fecha ya pasó no se vende aunque ningún job lo haya marcado `vencido`. **El día del vencimiento ya no se vende**, y no se recibe un producto que vence hoy.
+- **La base hace cumplir lo crítico:** movimientos inmutables por triggers (no solo por el modelo); `cantidad_actual` con signo y `CHECK >= 0`, porque sin modo estricto una columna sin signo recorta un negativo a 0 en silencio (se demostró); y cada movimiento verifica su propia aritmética al crearse.
+- **El número de lote se normaliza** (sin espacios a los lados, en mayúsculas) al recibir y al bloquear.
+- **Bloquear no deja movimiento** (no mueve unidades): deja quién, cuándo y por qué en el lote, y conserva el primer motivo.
+- **Un documento de venta se descuenta entero o no se descuenta** (`DescontarPorFefo` recibe todas sus líneas), y **una sola vez**: repetirlo devuelve lo que se descontó entonces, y la base lo respalda con `UNIQUE(drogueria_id, documento_tipo, documento_id, tipo, lote_id)` (regla 10).
+- **Un movimiento no puede decir otro producto que su lote**: la clave hacia el lote es compuesta `(drogueria_id, producto_id, lote_id)`. Y `CHECK (estado <> 'agotado' OR cantidad_actual = 0)` impide que "agotado" y la cantidad se contradigan.
+- **El "hoy" se lee en hora de Colombia** venga en la zona que venga (`Lote::dia`), y la sesión de MySQL corre en `-05:00` (`DB_TIMEZONE`), para que lo que la base escriba por su cuenta coincida con Laravel aunque el servidor esté en UTC.
+
+**Pendientes del compliance del paso 5** *(v2.5)*:
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Vida útil mínima para dispensar: ¿se vende un lote que vence antes de que el paciente termine el tratamiento? | Paso 6 (motor) | Regente |
+| 2 | Registro diario de temperatura y humedad del área y de la nevera (Res. 1403 de 2007) | Sprint 2 | Regente |
+| 3 | Ajustes de inventario (RF04-06) con motivo y responsable; sobre control especial, solo el regente | Sprint 2 · M16 | Regente |
+| 4 | Retiro por alerta sanitaria: además de bloquear, saber a quién se vendió el lote. Se deriva de los movimientos (lote → documento de venta); un `pedido_items.lote_id` sería una segunda fuente | Sprint 5 | — |
+| 5 | Baja por vencimiento y disposición final con gestor autorizado: el movimiento lleva el acta como documento | Sprint 2 | Regente |
+| 6 | Inventario inicial (la primera carga del local) no tiene proveedor ni factura, y hoy `RegistrarEntrada` los exige | M05 | Propietario |
+| 7 | **Dos usuarios de MySQL en producción.** Con `log_bin` activo (por defecto en 8.4), crear un trigger sin el privilegio SUPER falla (error 1419): lo comprobó la revisión. Uno de migración (DDL, con `log_bin_trust_function_creators=1` o el privilegio que corresponda), que solo usa el despliegue; otro de ejecución, solo DML y sin `TRUNCATE`/`DROP` sobre `movimientos_inventario`. Sin esto, `migrate --force` falla o alguien termina usando `root` | Runbook · antes del primer despliegue | — |
+| 8 | `correlation_id` queda nulo hasta que exista el middleware que lo genera (regla 15) | Primera ruta | — |
+| 9 | La "recepción técnica" de hoy registra producto, lote, vencimiento, cantidad, costo, proveedor, factura y quién recibe. Le falta lo que la norma también pide verificar: temperatura de llegada (cadena de frío), estado del empaque, registro INVIMA vigente al recibir, proveedor autorizado y el rechazo documentado. Tampoco hay convención para vencimientos impresos solo con mes y año (se tomaría el último día del mes) | Sprint 2 | Regente |
+| 10 | Cada alerta sanitaria, también la segunda sobre un lote ya bloqueado, queda en una bitácora inmutable: hoy solo queda el primer motivo en el lote | Con `auditoria` (RF02-05) | — |
+| 11 | La aritmética del movimiento (saldo nuevo = anterior ± cantidad) la verifica el modelo, no la base: un INSERT escrito a mano la salta. Un CHECK por tipo duplicaría `TipoMovimiento::signo()` en SQL | Si aparece un camino que escriba sin el modelo | — |
+| 12 | Cuando existan las reservas (ADR-12), se descuentan en dos lugares: en `ConsultaInventario` y en `DescontarPorFefo`. Que salgan de un solo scope | Sprint 5 | — |
+| 13 | "El día del vencimiento ya no se vende" está en `Lote::scopeVendiblesEn` (SQL) y en `RegistrarEntrada` (PHP). Cuando llegue la vida útil mínima (pendiente 1), un solo predicado | Paso 6 | — |
+| 14 | Quién recibe una entrada (`recibidoPor`) no se valida contra el personal de la droguería: hace falta un contrato de Identidad | Sprint 2 | — |
 
 ### 6.6 Módulo Formulas
 
@@ -725,18 +768,29 @@ Esta sección es la diferencia entre un sistema que aguanta y uno que corrompe d
 Hay **3 cajas vendiendo al mismo tiempo** sobre la misma base *[S13]*, más la tienda web. Dos cajas no pueden vender la misma última unidad.
 
 ```php
-DB::transaction(function () use ($producto, $cantidad) {
-    $lote = Lote::where('producto_id', $producto->id)
-        ->where('estado', 'disponible')
-        ->where('cantidad_actual', '>=', $cantidad)
-        ->orderBy('fecha_vencimiento')       // FEFO
-        ->lockForUpdate()                     // bloqueo pesimista: la caja espera
-        ->firstOrFail();
+// DescontarPorFefo: un documento de venta entero (ticket o pedido), todo o nada.
+DB::transaction(function () use ($lineas, $hoy) {          // [producto_id => unidades]
+    // 0) Idempotencia: si este documento ya se descontó, se devuelve lo de entonces.
+    // 1) Candidatos de TODOS los productos del documento, sin bloquear.
+    $ids = Lote::whereIn('producto_id', array_keys($lineas))->vendiblesEn($hoy)->pluck('id');
 
-    $lote->decrement('cantidad_actual', $cantidad);
-    MovimientoInventario::create([...]);      // saldo_anterior y saldo_nuevo
-});
+    // 2) Bloqueo forzado por clave primaria: recorrido en orden de id, solo record
+    //    locks, y la condición de vendible se reevalúa con la última versión.
+    $lotes = Lote::forceIndex('PRIMARY')->whereKey($ids)->vendiblesEn($hoy)
+        ->enOrdenFefo()->lockForUpdate()->get()->groupBy('producto_id');
+
+    // 3) Si a una sola línea no le alcanza, no se descuenta nada.
+    // 4) Por producto, FEFO a través de varios lotes; un movimiento por lote.
+}, 3);  // red de seguridad si InnoDB declara un deadlock
 ```
+
+**Por qué así (v2.5): el patrón de la v2.4 se bloqueaba mutuamente.**
+
+- **El deadlock.** La prueba con 8 procesos reales lo mostró: 5 de 8 cajas murieron. Bloquear directamente con la consulta FEFO recorre el índice `(producto, estado, fecha)` con *gap locks*; al marcar un lote `agotado`, la caja que ganó mueve su entrada en ese índice y choca con los gap locks de las que esperan.
+- **Por qué hace falta `FORCE INDEX`.** Separar el paso de candidatos del de bloqueo no basta: el global scope de la droguería agrega `drogueria_id = ?`, y con estadísticas al día MySQL deja de usar PRIMARY y vuelve a recorrer un índice secundario con next-key locks. Lo encontró la revisión con contexto limpio, que midió deadlocks absorbidos en silencio por el reintento y, dentro de una transacción externa (donde Laravel no reintenta), 6 de 8 cajas caídas. Una primera versión de esta sección decía que bastaba bloquear por clave primaria; era falso: se había comprobado con un solo lote, cuyo plan va siempre por PRIMARY.
+- **Lo que se comprueba ahora.** `tests/Concurrencia` mide en `performance_schema.data_locks` que una venta solo toma *record locks* sobre los lotes de su producto. Sin `FORCE INDEX`, MySQL bloquea los lotes de toda la droguería: no hay deadlock, pero cada venta haría esperar a las otras cajas aunque vendieran otra cosa.
+- **Varias líneas en una transacción.** Un ticket o pedido de varias líneas se bloquea en una sola consulta ordenada por id, así que dos tickets con los mismos productos en orden inverso no se cruzan. El reintento vive en el nivel del documento.
+- **Un lote, no varios.** La v2.4 tomaba un solo lote con `cantidad_actual >= cantidad`, y rechazaba la venta aunque entre dos lotes sí alcanzara.
 
 Bloqueo **pesimista** en el descuento (la operación dura milisegundos y la corrección importa más que la espera). Bloqueo **optimista** con la columna `version` en las ediciones de inventario desde el panel, donde un usuario puede tener el formulario abierto minutos.
 
@@ -812,6 +866,14 @@ Cada petición genera un `correlation_id` que viaja por logs, jobs, movimientos 
 - **La suite no arranca contra una base cuyo nombre no termine en `_testing`** (`tests/TestCase.php`). `RefreshDatabase` borra la base entera, y una variable del shell gana sobre `phpunit.xml`: sin la guarda, `DB_DATABASE=centrodrogas php artisan test` o un `DB_URL` que apunte a otra base borran la base de desarrollo. La guarda pregunta a la conexión, no a la configuración, porque Laravel aplica `DB_URL` al conectarse sin reescribir la clave `database`. Los dos caminos se demostraron con una base de sacrificio.
 - **La suite corre en MySQL 8.4, no en el MariaDB de XAMPP** (`tests/Feature/Support/MotorDeBaseDeDatosTest.php`).
 - **Toda clave foránea dice qué pasa al borrar** (`tests/Feature/Support/ClavesForaneasTest.php`): MySQL reporta `NO ACTION` cuando la migración no lo dijo. Que la decisión sea la correcta lo prueba cada módulo (por ejemplo, que no se borre una categoría con productos).
+
+**Concurrencia con procesos reales** *(v2.5)*, `tests/Concurrencia/`, con procesos PHP que tienen cada uno su conexión:
+
+- **Ocho cajas, dos productos de tres lotes cada uno**, tickets con los dos productos en orden inverso. Exactamente tres tickets completos, cinco "sin stock", ninguno a medias. MySQL reporta **cero deadlocks** y **sí hubo esperas por bloqueo**, porque sin esperas las cajas no compitieron y la prueba no mediría nada.
+- **Una venta solo bloquea los lotes de su producto**, medido en `performance_schema.data_locks`.
+- **Un lote que se bloquea mientras una caja espera no se vende**: la caja lo vuelve a mirar con el bloqueo puesto.
+
+Corre `ANALYZE TABLE` antes de medir, porque con estadísticas al día MySQL elige el plan que tendrá producción. Como los otros procesos solo ven datos confirmados, la suite usa `DatabaseTruncation` en vez de `RefreshDatabase`, corre al final y limpia al terminar. Mutaciones que detecta: sin `lockForUpdate` (sobreventa), sin `FORCE INDEX` (bloquea de más), el patrón de la v2.4 y sin volver a exigir "vendible" en el paso 2.
 
 En CI, el job de pruebas necesita un servicio `mysql:8.4` con esa base.
 

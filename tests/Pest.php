@@ -2,6 +2,7 @@
 
 use App\Support\Tenancy\Drogueria;
 use App\Support\Tenancy\DrogueriaActual;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -20,6 +21,12 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature', '../app/Modules/*/Tests/Feature');
+
+// La concurrencia se prueba con procesos reales, que solo ven datos
+// confirmados: aquí no hay transacción que revertir, se trunca.
+pest()->extend(TestCase::class)
+    ->use(DatabaseTruncation::class)
+    ->in('Concurrencia');
 
 /*
 |--------------------------------------------------------------------------

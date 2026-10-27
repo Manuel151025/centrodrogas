@@ -59,6 +59,10 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // La sesión en hora de Colombia (sin horario de verano): lo que MySQL
+            // escriba por su cuenta, como un DEFAULT CURRENT_TIMESTAMP, coincide
+            // con lo que escribe Laravel, aunque el servidor esté en UTC.
+            'timezone' => env('DB_TIMEZONE', '-05:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

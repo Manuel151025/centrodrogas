@@ -279,8 +279,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Pruebas de arquitectura (`FronterasTest.php`) | ✅ |
 | 1 | Módulo `Identidad` + consentimientos versionados | ✅ |
 | 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ✅ |
-| 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ⏳ en revisión |
-| 1 | Módulo `Inventario` (FEFO, concurrencia) | ◻ |
+| 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ✅ |
+| 1 | Módulo `Inventario` (FEFO, concurrencia) | ⏳ en revisión (ADR-12 propuesta) |
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ◻ |
 | 1 | Seeder de roles, permisos y administrador | ◻ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
@@ -305,6 +305,7 @@ php artisan test                     # suite completa, en MySQL (base centrodrog
 # una sola vez por máquina: CREATE DATABASE centrodrogas_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 php artisan test --filter=Motor      # reglas de dispensación
 php artisan test tests/Arquitectura  # fronteras entre módulos
+php artisan test tests/Concurrencia  # cajas concurrentes con procesos reales (~15 s)
 php artisan queue:work               # worker de colas
 php artisan pail                     # logs en vivo
 ./vendor/bin/pint                    # formateo

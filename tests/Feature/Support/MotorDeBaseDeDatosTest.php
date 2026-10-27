@@ -16,3 +16,7 @@ it('corre en MySQL 8.4, no en el MariaDB de XAMPP', function () {
         ->and($conexion->isMaria())->toBeFalse()
         ->and($conexion->getServerVersion())->toStartWith('8.4.');
 });
+
+it('la sesión de MySQL está en hora de Colombia, aunque el servidor esté en UTC', function () {
+    expect(DB::selectOne('select @@session.time_zone as zona')->zona)->toBe('-05:00');
+});
