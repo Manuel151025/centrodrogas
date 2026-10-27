@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.5 · **Fecha:** 26 de octubre de 2026 · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.6 · **Fecha:** 27 de octubre de 2026 · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -371,7 +371,7 @@ El componente más importante del sistema. Es la traducción del marco legal a c
 |---|---|---|---|
 | **R01** | Un producto con `condicion_venta = control_especial` nunca puede publicarse ni agregarse al carrito web | Res. 1478/2006 | Al publicar, al agregar al carrito, al crear pedido |
 | **R02** | Un producto `bajo_formula` solo puede quedar en un pedido si existe una fórmula **validada** que lo respalde | Res. 1896/2023 art. 25; Res. 1403/2007 | Al confirmar pedido |
-| **R03** | Los productos `bajo_formula` no aparecen en listados navegables, destacados, promociones ni home. Solo como resultado de búsqueda explícita | Res. 1896/2023 art. 25 | Consultas del catálogo público |
+| **R03** | Los productos `bajo_formula` no aparecen en listados navegables, destacados, promociones ni home. Solo como resultado de búsqueda explícita. *(v2.6: el motor lo aplica a todo medicamento; ver abajo)* | Res. 1896/2023 art. 25 | Consultas del catálogo público |
 | **R04** | La ficha pública solo puede mostrar: foto de la cara principal, principio activo, concentración, forma farmacéutica, marca, presentación, registro sanitario y precio en COP. **Prohibido indicar para qué sirve** | Res. 1896/2023 arts. 25–26, art. 17 | Renderizado de ficha y validación al guardar |
 | **R05** | El precio publicado no puede superar `precio_maximo_regulado` cuando exista | Comisión Nacional de Precios | Al guardar precio |
 | **R06** | No se vende por encima de `stock - stock_reservado` | Operativa | Carrito y confirmación |
@@ -385,20 +385,42 @@ El componente más importante del sistema. Es la traducción del marco legal a c
 ```php
 namespace App\Modules\Dispensacion;
 
-use DateTimeImmutable;
-
-final class MotorReglasDispensacion
+final class MotorReglasDispensacion          // v2.6: así quedó tras el paso 6
 {
-    public function puedePublicarse(DatosProducto $p): Veredicto;
-    public function puedeAgregarseAlCarrito(DatosProducto $p, int $cant, ?DatosCarrito $c): Veredicto;
-    public function puedeConfirmarsePedido(DatosPedido $pedido, DateTimeImmutable $ahora): Veredicto;
-    public function puedeValidarFormula(DatosValidador $u, DatosFormula $f, DateTimeImmutable $ahora): Veredicto;
-    public function puedeDespacharseADomicilio(DatosProducto $p, DatosZona $z): Veredicto;
-    public function camposPublicosPermitidos(DatosProducto $p): array;
+    public const VERSION = '2026.10-r01-r06';
+
+    public function puedePublicarse(DatosProducto $p): Veredicto;                        // R01, R05
+    public function precioPermitido(DatosProducto $p): Veredicto;                        // R05
+    public function puedeExhibirseEn(DatosProducto $p, Vitrina $v): Veredicto;           // R01, R03
+    public function camposPublicosPermitidos(DatosProducto $p): array;                   // R04
+    public function puedeAgregarseAlCarrito(DatosProducto $p, int $cant, int $disponible): Veredicto;  // R01, R05, R06
+    public function puedeConfirmarsePedido(DatosPedido $pedido, DateTimeImmutable $ahora): Veredicto;  // R01, R02, R05, R06, R08 (vigencia)
+    // Llegan con sus módulos: puedeValidarFormula (R07, R09), puedeDespacharseADomicilio (R10).
 }
 ```
 
-`Veredicto` devuelve `permitido: bool`, `codigoRegla: string` y `mensaje: string`. Recibe **DTOs, no modelos** — así el motor no depende de la base de datos y se prueba con datos inventados en microsegundos.
+`Veredicto` (en `Dispensacion/Contracts`, porque cruza la frontera) devuelve `permitido: bool`, `codigoRegla: ?string` (nulo si se permite) y `mensaje: string`, que se puede mostrar al cliente. Recibe **DTOs, no modelos** —`DatosProducto`, `DatosLineaPedido`, `DatosPedido`, `DatosFormula`, `Vitrina`, todos en `Contracts/`—, así que el motor no depende de la base de datos y se prueba con datos inventados en milisegundos. El dinero entra como `Shared\Valores\Pesos`, en centavos enteros.
+
+**Cómo quedó cada regla** *(v2.6)*. Todas fallan del lado seguro:
+
+- **R01** niega publicar, exhibir en cualquier vitrina, mostrar ficha, agregar al carrito y confirmar, aun con fórmula. Su mensaje no anuncia que la droguería maneja controlados.
+- **R02** exige UNA fórmula del pedido que esté validada, vigente y que incluya ese producto; no basta con que haya alguna validada ni con que el producto aparezca en otra. Usa `requiereFormula()` del enum, no una comparación con un caso.
+- **R03 es más estricta que la norma, a propósito:** ningún medicamento, ni de venta libre, aparece fuera de la búsqueda (portada, categorías, destacados, promociones, recomendados, equivalentes). Las categorías, por decisión del propietario; lo demás, hasta que la publicidad de medicamentos de venta libre tenga revisión legal. `Busqueda` es solo el resultado de un término escrito: un listado con filtros y sin término se pregunta como categoría.
+- **R04** es una lista blanca de campos que salen del maestro INVIMA (`nombre_comercial`, `presentacion_comercial`…), nunca de las columnas de texto libre de `productos`.
+- **R05** se revisa al publicar, al agregar al carrito y al confirmar: si el maestro baja el máximo, lo ya publicado deja de venderse por encima.
+- **R06** se mide por producto, sumando líneas repetidas, contra el menor disponible informado. El disponible lo da Inventario (lotes vendibles por fecha, ADR-12); el motor solo compara.
+- **R08**, en su parte de vigencia: una fórmula validada cuya `venceAt` ya pasó no respalda nada, aunque ningún job la haya marcado vencida. Es la misma trampa que ADR-12 evitó en los lotes.
+- **Un producto no farmacéutico es siempre de venta libre:** `DatosProducto` rechaza la combinación contraria, para que ninguna regla lo trate como medicamento y otra no.
+
+**Pendientes del motor** *(v2.6)*, que la v2.5 asignaba "al paso 6" y siguen abiertos:
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Vender con registro INVIMA no vigente (§6.4 #5): falta saber qué estados de `estado_registro` permiten vender; entonces `DatosProducto` trae el estado y el motor lo niega | Cuando responda la asesoría legal | Asesoría legal |
+| 2 | Unidad y canal del precio máximo (§6.4 #6): R05 compara precio y máximo de la misma presentación que se vende; vender fraccionado (tabletas sueltas) exigiría otra comparación. Mientras no haya venta fraccionada, no hay riesgo | Antes de vender fraccionado | Asesoría legal |
+| 3 | `precio_anterior` (§6.4 #8): un medicamento no aparece en promociones (R03), pero una tarjeta de resultado de búsqueda podría mostrar el precio tachado. Va en la lista de campos de M06 | M06 | Asesoría legal |
+| 4 | Vida útil mínima para dispensar (§6.5 #1, decidido): falta el número de días; con él, "vendible" queda en un solo predicado (§6.5 #13) | Cuando el regente fije los días | Regente |
+| 5 | R07 (cantidad aprobada y ya dispensada por fórmula) y titular de la fórmula: hoy una fórmula validada respalda cualquier cantidad y cualquier pedido | M10 | — |
 
 **El reloj entra por parámetro** *(v2.1)*. El motor no consulta la hora: el "ahora" llega en la firma —o dentro del DTO— como cualquier otro dato. Todas sus fechas son `DateTimeImmutable`; nunca Carbon ni `now()`, que la regla de pureza tampoco deja pasar. Así R08 es una comparación pura entre `vence_at` y `$ahora`, R09 compara la vigencia del registro sanitario con `$ahora`, y cada regla se prueba en cualquier fecha sin congelar el tiempo ni simular nada. Lo verifica la prueba de arquitectura *el motor nunca consulta el reloj* (§3.5).
 

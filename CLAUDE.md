@@ -281,7 +281,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Módulo `Catalogo` + contrato `ConsultaCatalogo` | ✅ |
 | 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ✅ |
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ✅ |
-| 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ◻ siguiente |
+| 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ⏳ en revisión |
 | 1 | Seeder de roles, permisos y administrador | ◻ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |

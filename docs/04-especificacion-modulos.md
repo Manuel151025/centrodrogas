@@ -160,7 +160,7 @@
 
 > **Estrategia del catálogo público (ver doc. 03 §1.4).** La droguería vende pañales, aseo, cosméticos, dispositivos médicos y bebidas *[S15]*, y sobre ese surtido **no pesa ninguna restricción de exhibición**. La tienda se construye entonces como una tienda de cuidado personal y bebé, con la droguería detrás: portada, categorías, promociones y SEO se apoyan en lo no farmacéutico; los medicamentos viven en la capa del buscador. Así se cumple la Resolución 1896 sin dejar el sitio sin cara comercial.
 
-- **RF06-01** Página de inicio con categorías navegables **que contengan únicamente productos de venta libre y no farmacéuticos** (R03): pañales y bebé, aseo personal, cosméticos, dispositivos médicos, bebidas.
+- **RF06-01** Página de inicio con categorías navegables **que contengan únicamente productos no farmacéuticos** (R03; *decisión del propietario, oct. 2026: ningún medicamento, ni de venta libre, va en una categoría navegable*): pañales y bebé, aseo personal, cosméticos, dispositivos médicos, bebidas.
 - **RF06-02** Los productos bajo fórmula **no aparecen** en inicio, categorías, destacados, promociones ni recomendados. Solo como resultado de una búsqueda escrita por el usuario (R03).
 - **RF06-03** Buscador por nombre comercial, principio activo y marca. **No busca por síntoma ni por indicación.**
 - **RF06-04** Ficha de producto limitada a los campos permitidos (R04): foto de la cara principal, principio activo, concentración, forma farmacéutica, marca, presentación aprobada, número de registro sanitario y precio en pesos. **Sin descripción de para qué sirve.**
