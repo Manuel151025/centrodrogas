@@ -282,8 +282,9 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Identidad: `numero_documento` cifrado y declaración de mayoría de edad | ✅ |
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ✅ |
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ✅ |
-| 1 | Seeder de roles, permisos y administrador | ⏳ en revisión |
-| 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ◻ |
+| 1 | Seeder de roles, permisos y administrador | ✅ |
+| 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ◻ siguiente |
+| 1 | Cierre del sprint: deuda técnica, README y diagramas | ◻ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
