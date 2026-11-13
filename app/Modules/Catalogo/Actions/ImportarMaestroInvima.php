@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\DB;
  *   a *por clasificar*: lo que el regente decidió era para otro producto.
  *   Si era de control especial, lo sigue siendo.
  * - Una sola importación a la vez, tanto en la cola como en la terminal: dos
- *   simultáneas se cruzaban en un deadlock a mitad de camino.
+ *   simultáneas se cruzaban en un deadlock a mitad de camino. Con el regente,
+ *   que clasifica a la vez, se ordena con el bloqueo de filas y `version`.
  * - Por bloques, cada uno en su transacción y con su entrada en la bitácora
  *   dentro de ella: si la importación falla a mitad, todo lo escrito quedó
  *   auditado, y nada auditado quedó sin escribir.
@@ -141,10 +142,15 @@ final class ImportarMaestroInvima
      */
     private function escribir(array $bloque): array
     {
-        // Sin lockForUpdate: el candado ya garantiza un solo importador, y las
-        // columnas que escribe no las escribe nadie más.
+        // Con lockForUpdate: el regente puede estar clasificando una de estas
+        // filas. Sin bloquear, si confirma entre esta lectura y la escritura,
+        // el importador decide con la fila vieja («por clasificar») y no
+        // devuelve a clasificar lo que el regente acaba de decidir sobre datos
+        // que ya cambiaron. Cada escritura sube `version`: la ficha del regente
+        // que se abrió antes ya no puede guardar.
         $existentes = CatalogoMaestro::query()
             ->whereIn('cum', array_keys($bloque))
+            ->lockForUpdate()
             ->get(['id', 'cum', 'condicion_venta', 'clasificado_at', ...self::COLUMNAS_INVIMA])
             ->keyBy('cum');
 
@@ -188,7 +194,7 @@ final class ImportarMaestroInvima
                 $vuelven++;
             }
 
-            CatalogoMaestro::query()->whereKey($actual->id)->update([...$cambios, 'updated_at' => $ahora]);
+            CatalogoMaestro::query()->whereKey($actual->id)->update([...$cambios, 'updated_at' => $ahora, 'version' => DB::raw('version + 1')]);
             $cambiadas++;
         }
 

@@ -117,7 +117,7 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 
 1. **Dado** un usuario sin el permiso `maestro.clasificar` (solo el regente lo tiene, con registro vigente, como `formulas.validar`), **cuando** intenta clasificar, **entonces** recibe 403 y el intento queda en auditoría.
 2. **Dado** un medicamento *por clasificar*, **cuando** el regente elige la condición de venta y la cadena de frío, **entonces** deja de estar *por clasificar*, y la clasificación queda en auditoría con quién y cuándo.
-3. **Dado** un principio activo que figura en el listado de control especial (Resolución 1478 de 2006), **cuando** el regente intenta marcarlo como `venta_libre` o `bajo_formula`, **entonces** el sistema lo advierte y exige confirmación explícita con motivo.
+3. **Dado** un principio activo que figura en el listado de control especial (Resolución 1478 de 2006), **cuando** el regente intenta marcarlo como `venta_libre` o `bajo_formula`, **entonces** el sistema lo advierte y exige confirmación explícita con motivo. *(Decisión del propietario: el listado lo mantiene el regente en el panel, porque el INVIMA no marca el control especial y el listado oficial no está en datos abiertos.)*
 4. **Dada** la cola *por clasificar*, **entonces** muestra primero los medicamentos que la droguería ya activó, y no obliga a revisar todo el maestro.
 5. **Dado** un precio máximo regulado, **cuando** el regente lo captura, **entonces** R05 lo aplica desde ese momento a todo precio que se guarde.
 

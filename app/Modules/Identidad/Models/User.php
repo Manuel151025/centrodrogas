@@ -75,6 +75,7 @@ class User extends Authenticatable
         PermisoBase::UsuariosGestionar,
         PermisoBase::PreciosEditar,
         PermisoBase::FormulasValidar,
+        PermisoBase::MaestroClasificar,
     ];
 
     /** No salen al serializar: el documento (cifrado, descifrado o su huella) ni los secretos de los dos pasos. */
@@ -250,9 +251,10 @@ class User extends Authenticatable
     // --- RF02-04 en cada uso ---------------------------------------------------
 
     /**
-     * Tener formulas.validar asignado no basta: el registro sanitario tiene
-     * que estar vigente hoy. Por aquí pasan can(), @can, el middleware de
-     * permisos de spatie y hasAnyPermission().
+     * Tener asignado un permiso exclusivo (validar fórmulas, clasificar el
+     * maestro) no basta: el registro sanitario tiene que estar vigente hoy.
+     * Por aquí pasan can(), @can, el middleware de permisos de spatie y
+     * hasAnyPermission().
      */
     public function hasPermissionTo($permission, $guardName = null): bool
     {
@@ -260,7 +262,7 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->filterPermission($permission, $guardName)->name !== PersonalSanitario::PERMISO_EXCLUSIVO
+        return ! PersonalSanitario::esExclusivo($this->filterPermission($permission, $guardName)->name)
             || $this->tieneRegistroSanitarioVigente();
     }
 

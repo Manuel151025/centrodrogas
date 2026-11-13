@@ -21,7 +21,7 @@ it('crea la tabla con las columnas exactas del doc 03 §6.4', function (string $
         'concentracion', 'forma_farmaceutica', 'via_administracion',
         'presentacion_comercial', 'laboratorio', 'titular_registro', 'condicion_venta', 'codigo_atc',
         'requiere_cadena_frio', 'precio_maximo_regulado', 'estado_registro', 'vence_registro',
-        'estado_cum', 'clasificado_at', 'clasificado_por',
+        'estado_cum', 'clasificado_at', 'clasificado_por', 'version',
         'created_at', 'updated_at',
     ]],
     'categorias' => ['categorias', [

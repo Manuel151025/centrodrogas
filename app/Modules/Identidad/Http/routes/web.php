@@ -1,7 +1,6 @@
 <?php
 
 use App\Modules\Identidad\Http\Controllers\PanelController;
-use App\Modules\Identidad\Http\Middleware\ExigirDosPasos;
 use App\Modules\Identidad\Http\Middleware\SoloPersonalActivo;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
@@ -17,10 +16,11 @@ use Laravel\Fortify\Http\Controllers\ConfirmablePasswordController;
 
 Route::middleware(['auth', 'auth.session', SoloPersonalActivo::class])->prefix('panel')->name('panel.')->group(function () {
     Route::get('/seguridad', [PanelController::class, 'seguridad'])->name('seguridad');
+});
 
-    Route::middleware(ExigirDosPasos::class)->group(function () {
-        Route::get('/', [PanelController::class, 'inicio'])->name('inicio');
-    });
+// El grupo `panel` (IdentidadServiceProvider) suma ExigirDosPasos a lo de arriba.
+Route::middleware('panel')->prefix('panel')->name('panel.')->group(function () {
+    Route::get('/', [PanelController::class, 'inicio'])->name('inicio');
 });
 
 /*

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Catalogo\Actions\ImportarMaestroInvima;
+use App\Modules\Catalogo\Consultas\ColaPorClasificar;
 use App\Modules\Catalogo\Exceptions\ArchivoInvimaInvalido;
 use App\Modules\Catalogo\Exceptions\ImportacionEnCurso;
 use App\Modules\Catalogo\Jobs\ImportarMaestroInvimaJob;
@@ -419,4 +420,14 @@ it('con el archivo real del INVIMA, si se indica en CUM_INVIMA_REAL', function (
     $segunda = ($this->importar)((string) getenv('CUM_INVIMA_REAL'));
 
     expect($segunda->creadas + $segunda->actualizadas)->toBe(0);
+
+    // La cola del regente (HU-03.2) sobre el maestro entero: una página y su conteo.
+    $cola = app(ColaPorClasificar::class);
+    $inicio = microtime(true);
+    $cola->activados();
+    $pagina = $cola->resto(pagina: 40);
+    $milisegundos = (microtime(true) - $inicio) * 1000;
+    fwrite(STDERR, sprintf("  cola: %d por clasificar, página 40 en %.0f ms\n", $pagina->total(), $milisegundos));
+
+    expect($milisegundos)->toBeLessThan(300);
 })->skip(fn () => ! is_readable((string) getenv('CUM_INVIMA_REAL')), 'Sin CUM_INVIMA_REAL: es una medición manual con el archivo de datos.gov.co');

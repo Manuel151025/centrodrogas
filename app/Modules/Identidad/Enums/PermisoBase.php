@@ -12,6 +12,7 @@ namespace App\Modules\Identidad\Enums;
  */
 enum PermisoBase: string
 {
+    case MaestroClasificar = 'maestro.clasificar';
     case ProductosVer = 'productos.ver';
     case ProductosCrear = 'productos.crear';
     case ProductosEditar = 'productos.editar';

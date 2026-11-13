@@ -19,8 +19,20 @@ class PersonalSanitario extends Model
 {
     use HasFactory;
 
-    /** El único permiso que exige registro sanitario vigente, al asignarse y en cada uso (RF02-04, R09). */
-    public const PERMISO_EXCLUSIVO = PermisoBase::FormulasValidar->value;
+    /**
+     * Los permisos que exigen registro sanitario vigente, al asignarse y en
+     * cada uso (RF02-04, R09): son decisiones sanitarias. Validar fórmulas y
+     * clasificar el maestro (condición de venta, cadena de frío, HU-03.2).
+     */
+    public const PERMISOS_EXCLUSIVOS = [
+        PermisoBase::FormulasValidar->value,
+        PermisoBase::MaestroClasificar->value,
+    ];
+
+    public static function esExclusivo(string $permiso): bool
+    {
+        return in_array($permiso, self::PERMISOS_EXCLUSIVOS, true);
+    }
 
     protected $table = 'personal_sanitario';
 

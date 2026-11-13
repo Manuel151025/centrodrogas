@@ -7,7 +7,8 @@ use Spatie\Permission\Models\Permission;
 
 /**
  * Permiso de spatie/permission con la guarda de RF02-04 por el camino
- * inverso: `formulas.validar` asignado a un rol llega a todos sus miembros.
+ * inverso: un permiso exclusivo (`formulas.validar`, `maestro.clasificar`)
+ * asignado a un rol llega a todos sus miembros.
  */
 class Permiso extends Permission
 {
@@ -29,7 +30,7 @@ class Permiso extends Permission
     /** @param  array<int, mixed>  $roles */
     private function exigirRegistroALosMiembrosDe(array $roles): void
     {
-        if ($this->name !== PersonalSanitario::PERMISO_EXCLUSIVO) {
+        if (! PersonalSanitario::esExclusivo($this->name)) {
             return;
         }
 

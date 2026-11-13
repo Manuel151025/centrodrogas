@@ -36,6 +36,9 @@ class CatalogoMaestro extends Model
      */
     protected $hidden = ['codigo_atc'];
 
+    /** El valor por defecto de la columna, también en un modelo recién creado (bloqueo optimista). */
+    protected $attributes = ['version' => 0];
+
     protected $fillable = [
         'cum', 'registro_sanitario', 'expediente_invima', 'nombre_comercial', 'principio_activo',
         'concentracion', 'forma_farmaceutica', 'via_administracion',
@@ -51,6 +54,7 @@ class CatalogoMaestro extends Model
             'precio_maximo_regulado' => 'decimal:2',
             'vence_registro' => 'immutable_date',
             'clasificado_at' => 'immutable_datetime',
+            'version' => 'integer',
         ];
     }
 

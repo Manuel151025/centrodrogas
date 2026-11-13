@@ -20,6 +20,12 @@
             <x-marca.nombre class="fs-5 d-none d-sm-inline" />
         </a>
 
+        <nav aria-label="Panel" class="d-flex align-items-center gap-3 ms-3">
+            @can('maestro.clasificar')
+                <a href="{{ route('panel.maestro.cola') }}" class="fw-bold">Por clasificar</a>
+            @endcan
+        </nav>
+
         <div class="ms-auto d-flex align-items-center gap-3">
             <span class="text-secondary d-none d-md-inline">{{ auth()->user()->nombre }} {{ auth()->user()->apellidos }}</span>
             <a href="{{ route('panel.seguridad') }}" class="fw-bold">Seguridad</a>

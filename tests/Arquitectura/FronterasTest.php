@@ -267,6 +267,27 @@ foreach (['Http/Controllers' => 'los controladores', 'Livewire' => 'los componen
     })->skip($namespaces === [], "Ningún módulo tiene {$carpeta} todavía");
 }
 
+// La regla anterior solo ve lo que se importa de Illuminate\Database; un
+// componente que hace `Modelo::query()->…` no importa nada de ahí y se le
+// pasaba (la revisión de HU-03.2 lo encontró). Las consultas van en Consultas/
+// o en Actions/: aquí se recorre el árbol buscando consultas estáticas a modelos.
+test('los componentes Livewire no consultan modelos: delegan en Consultas o Actions', function () {
+    $metodosDeConsulta = ['query', 'where', 'find', 'findorfail', 'all', 'create', 'firstwhere', 'wherein', 'orderby', 'latest', 'count'];
+    $hallazgos = [];
+
+    foreach (archivosPhp(...array_map(fn (string $m): string => APP."/Modules/{$m}/Livewire", modulos())) as $archivo) {
+        foreach ((new NodeFinder)->findInstanceOf(arbol($archivo), Node\Expr\StaticCall::class) as $llamada) {
+            if ($llamada->name instanceof Node\Identifier && $llamada->class instanceof Node\Name
+                && in_array(strtolower($llamada->name->toString()), $metodosDeConsulta, true)
+                && str_contains($llamada->class->toString(), '\\Models\\')) {
+                $hallazgos[] = ubicacion($archivo, $llamada).' llama a '.$llamada->class->toString().'::'.$llamada->name->toString().'()';
+            }
+        }
+    }
+
+    expect($hallazgos)->toBe([], "Un componente Livewire consulta un modelo directamente:\n".implode("\n", $hallazgos));
+})->group('arch');
+
 // Livewire 4 crea por defecto componentes de archivo único, con el PHP dentro
 // de la vista, y `make:livewire --class` deja la clase en app/Livewire. En
 // ninguno de los dos lugares los vería la regla anterior.

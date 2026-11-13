@@ -41,7 +41,7 @@ final class RolesYPermisosSeeder extends Seeder
             RolBase::DirectorTecnico->value => [
                 PermisoBase::ProductosVer, PermisoBase::InventarioVer, PermisoBase::InventarioAjustar,
                 PermisoBase::InventarioBloquearLote, PermisoBase::PedidosVer, PermisoBase::FormulasVer,
-                PermisoBase::FormulasValidar,
+                PermisoBase::FormulasValidar, PermisoBase::MaestroClasificar,
             ],
             RolBase::Domiciliario->value => [PermisoBase::EntregasPropias],
             RolBase::Administrador->value => [

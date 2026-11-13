@@ -6,6 +6,9 @@ use App\Modules\Identidad\Console\ComandoCrearAdministrador;
 use App\Modules\Identidad\Consultas\ConsultaPersonalSanitarioEloquent;
 use App\Modules\Identidad\Consultas\DocumentosLegales;
 use App\Modules\Identidad\Contracts\ConsultaPersonalSanitario;
+use App\Modules\Identidad\Http\Middleware\ExigirDosPasos;
+use App\Modules\Identidad\Http\Middleware\ExigirPermiso;
+use App\Modules\Identidad\Http\Middleware\SoloPersonalActivo;
 use App\Modules\Identidad\Listeners\AuditarAcceso;
 use App\Modules\Identidad\Models\User;
 use App\Modules\Identidad\Seguridad\HuellaDocumento;
@@ -16,6 +19,7 @@ use App\Support\ModuleServiceProvider;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -27,6 +31,7 @@ use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Fortify\Fortify;
+use Livewire\Livewire;
 
 /**
  * Usuarios, roles y permisos, personal sanitario, direcciones, consentimientos
@@ -80,6 +85,30 @@ class IdentidadServiceProvider extends ModuleServiceProvider
 
         $this->configurarIngreso();
         $this->configurarLimites();
+        $this->configurarPanel();
+    }
+
+    /**
+     * La pila de seguridad del panel, en un solo lugar, para que cada módulo
+     * monte sus pantallas con `Route::middleware(['panel', 'permiso:…'])`.
+     *
+     * Livewire vuelve a aplicar en cada acción (/livewire/update) solo los
+     * middlewares de su lista: los de aquí se agregan, o una acción de un
+     * componente se saltaría lo que exige la ruta que lo mostró.
+     */
+    private function configurarPanel(): void
+    {
+        $router = $this->app['router'];
+
+        $router->middlewareGroup('panel', ['auth', 'auth.session', SoloPersonalActivo::class, ExigirDosPasos::class]);
+        $router->aliasMiddleware('permiso', ExigirPermiso::class);
+
+        Livewire::addPersistentMiddleware([
+            AuthenticateSession::class,
+            SoloPersonalActivo::class,
+            ExigirDosPasos::class,
+            ExigirPermiso::class,
+        ]);
     }
 
     private function configurarIngreso(): void

@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.11 · **Fecha:** 13 de noviembre de 2026 · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.12 · **Fecha:** 13 de noviembre de 2026 · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -634,6 +634,35 @@ busquedas
 | 5 | **Unas 157 presentaciones dicen para qué sirven en el propio nombre comercial** («… CONTRA LOS SÍNTOMAS DE LA GRIPA», «… MIGRAÑA»). R04 permite mostrar la marca; si el nombre registrado puede publicarse tal cual es pregunta legal antes de M06 | Antes de M06 | Asesoría legal |
 | 6 | En producción el worker debe ver la misma carpeta `storage/app/private/invima` que el comando que descarga (mismo volumen) | Runbook | — |
 | 7 | En el mostrador (M13), ¿un medicamento sin clasificar se puede vender en persona? Hoy el motor solo decide la venta en línea | M13 | Regente |
+
+**Cómo quedó la clasificación del regente (HU-03.2)** *(v2.12, sprint 2)*. La primera pantalla del panel: `/panel/maestro` (cola), `/panel/maestro/{id}` (ficha) y `/panel/maestro/control-especial` (lista).
+
+```sql
+principios_control_especial            -- de todas las droguerías, como el maestro
+  id, nombre(unique, mayúsculas sin tildes), agregado_por, timestamps
+```
+
+- **`maestro.clasificar` es un permiso exclusivo, como `formulas.validar`:** solo el director técnico, y solo con registro sanitario vigente, al asignarse y en cada uso (`PersonalSanitario::PERMISOS_EXCLUSIVOS`). El administrador no lo tiene aunque sea la misma persona (decisión del propietario).
+- **La pila del panel vive en un solo lugar:** el grupo de middleware `panel` (sesión, `auth.session`, personal activo, dos pasos) y el alias `permiso:…`, que deja en la bitácora cada intento sin permiso. Los middlewares propios se registran como persistentes en Livewire: si no, una acción de un componente (otra petición, a `/livewire/update`) se saltaría lo que exige la ruta. Cada componente verifica el permiso también en `mount` y en cada acción.
+- **La lista de control especial la mantiene el regente** (decisión del propietario: el INVIMA no marca el control especial y el listado oficial no está en datos abiertos). Solo advierte: si el principio activo contiene uno de la lista y se clasifica de otra forma, hace falta un motivo, que queda en la bitácora. Mientras la lista esté vacía no hay advertencias, pero nada sin clasificar se vende.
+- **El precio máximo se valida y se guarda como texto** (hasta 10 enteros y 2 decimales, mayor que cero), nunca como float.
+- **La cola** separa lo que la droguería ya activó (pocos, siempre arriba) del resto, paginado por nombre con el índice `(clasificado_at, nombre_comercial)`: con el maestro real, una página tarda 16 ms (mezclados y ordenados por «activado», 480 ms). Busca con LIKE por nombre, principio activo o CUM, con los comodines escapados; la búsqueda tolerante a errores es HU-03.3.
+
+**Lo que agregó la revisión de contexto limpio (v2.12):**
+- **Bloqueo optimista con `version`** (regla 9): el regente solo guarda si la fila sigue siendo la que vio. La importación sube `version` y bloquea las filas que lee (`lockForUpdate`): sin eso, si el INVIMA cambiaba una tableta por un inyectable mientras el regente tenía la ficha abierta, quedaba clasificado el inyectable, y una clasificación hecha entre la lectura y la escritura del importador se salvaba de volver a revisión.
+- **Lo que era control especial** y volvió a *por clasificar* se marca en la cola y en la ficha, y sacarlo de control especial exige motivo, esté o no en la lista.
+- **La lista llega tarde:** cada principio muestra cuántos medicamentos ya clasificados fuera de control especial lo contienen, con enlace para revisarlos.
+- **La advertencia compara por palabra completa** y normaliza el texto pegado de un PDF (espacios duros, de ancho cero, tildes descompuestas). No reconoce sinónimos: si el INVIMA usa otro nombre, va también en la lista.
+- **La acción misma exige el permiso** a quien firma (por el proveedor de autenticación, sin importar el modelo de Identidad), no solo la ruta. Cada componente lo revisa en `boot()`, en cada petición.
+- **El precio lo valida `Shared\Valores\Pesos`** (una sola regla de formato) y acepta la coma decimal del teclado en español. Si el máximo nuevo deja productos activos por encima, se le avisa al regente: R05 los deja de vender.
+- **Una regla de arquitectura nueva:** los componentes Livewire no consultan modelos (`Modelo::query()`…); la anterior solo veía importaciones de `Illuminate\Database` y se le pasaba.
+
+**Pendientes de HU-03.2:**
+
+| # | Pendiente | Cuándo |
+|---|---|---|
+| 1 | La carrera importación–regente está resuelta por el bloqueo de filas y `version`, razonado y probado por partes, no con dos procesos reales a la vez (como `tests/Concurrencia`) | Si aparece un caso |
+| 2 | En el mostrador (M13), si un medicamento sin clasificar se vende en persona lo decide el regente; hoy el motor solo niega la venta en línea | M13 |
 
 **Pendientes del compliance del paso 4** *(v2.3)*. Ninguno bloquea este paso; cada uno tiene dueño y momento:
 

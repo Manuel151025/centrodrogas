@@ -295,7 +295,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-03.1 · importar el maestro del INVIMA (lo sin clasificar no se vende) | ✅ |
 | 2 | Sistema de diseño antes de la primera pantalla (doc 10) | ✅ |
 | 2 | HU-00b · ingreso del personal con Fortify y dos pasos obligatorios (ADR-13) | ✅ |
-| 2 | HU-03.2 · clasificar un medicamento (primera pantalla del panel) | ⏳ |
+| 2 | HU-03.2 · clasificar un medicamento (primera pantalla del panel) | ✅ |
+| 2 | HU-03.3 · buscar en el maestro, tolerante a errores | ⏳ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |

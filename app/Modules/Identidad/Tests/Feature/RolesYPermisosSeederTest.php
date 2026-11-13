@@ -3,6 +3,7 @@
 use App\Modules\Identidad\Database\Seeders\RolesYPermisosSeeder;
 use App\Modules\Identidad\Enums\PermisoBase;
 use App\Modules\Identidad\Enums\RolBase;
+use App\Modules\Identidad\Exceptions\RegistroSanitarioRequerido;
 use App\Modules\Identidad\Models\Permiso;
 use App\Modules\Identidad\Models\PersonalSanitario;
 use App\Modules\Identidad\Models\Rol;
@@ -48,6 +49,7 @@ it('cada rol tiene exactamente sus permisos', function (RolBase $rol, array $per
     ]],
     'director técnico' => [RolBase::DirectorTecnico, [
         'productos.ver', 'inventario.ver', 'inventario.ajustar', 'inventario.bloquear_lote', 'pedidos.ver', 'formulas.ver', 'formulas.validar',
+        'maestro.clasificar',
     ]],
     'administrador' => [RolBase::Administrador, [
         'productos.ver', 'productos.crear', 'productos.editar', 'precios.editar', 'inventario.ver', 'inventario.registrar_entrada',
@@ -56,13 +58,30 @@ it('cada rol tiene exactamente sus permisos', function (RolBase $rol, array $per
     ]],
 ]);
 
-it('solo el director técnico valida fórmulas, y la guarda de RF02-04 vigila ese mismo permiso', function () {
+it('solo el director técnico tiene :dataset, y la guarda de RF02-04 vigila ese mismo permiso', function (string $permiso) {
     sembrarRolesYPermisos();
 
-    $conValidar = collect(RolBase::cases())->filter(fn (RolBase $r): bool => in_array('formulas.validar', permisosDelRol($r), true));
+    $conElPermiso = collect(RolBase::cases())->filter(fn (RolBase $r): bool => in_array($permiso, permisosDelRol($r), true));
 
-    expect($conValidar->map->value->values()->all())->toBe(['director_tecnico'])
-        ->and(PersonalSanitario::PERMISO_EXCLUSIVO)->toBe(PermisoBase::FormulasValidar->value);
+    expect($conElPermiso->map->value->values()->all())->toBe(['director_tecnico'])
+        ->and(PersonalSanitario::esExclusivo($permiso))->toBeTrue();
+})->with(['formulas.validar', 'maestro.clasificar']);
+
+it('ningún otro permiso exige registro sanitario: se asignan y se usan sin él', function () {
+    sembrarRolesYPermisos();
+    $sinRegistro = User::factory()->deDrogueria(enDrogueria())->create();
+    $otros = array_values(array_filter(
+        array_map(fn (PermisoBase $p): string => $p->value, PermisoBase::cases()),
+        fn (string $permiso): bool => ! in_array($permiso, ['formulas.validar', 'maestro.clasificar'], true),
+    ));
+
+    $sinRegistro->givePermissionTo($otros);
+
+    foreach ($otros as $permiso) {
+        expect($sinRegistro->fresh()->can($permiso))->toBeTrue("{$permiso} no debería exigir registro sanitario");
+    }
+
+    expect(fn () => $sinRegistro->givePermissionTo('maestro.clasificar'))->toThrow(RegistroSanitarioRequerido::class);
 });
 
 it('correrlo dos veces no duplica nada', function () {

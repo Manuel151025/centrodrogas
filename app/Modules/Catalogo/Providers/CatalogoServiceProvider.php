@@ -5,7 +5,11 @@ namespace App\Modules\Catalogo\Providers;
 use App\Modules\Catalogo\Console\ComandoImportarMaestro;
 use App\Modules\Catalogo\Consultas\ConsultaCatalogoEloquent;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
+use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
+use App\Modules\Catalogo\Livewire\ColaPorClasificar;
+use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Support\ModuleServiceProvider;
+use Livewire\Livewire;
 
 /**
  * Maestro INVIMA, productos, categorías y códigos de barras.
@@ -22,5 +26,10 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([ComandoImportarMaestro::class]);
         }
+
+        // Fuera de App\Livewire, Livewire necesita saber cómo se llaman.
+        Livewire::component('catalogo.cola-por-clasificar', ColaPorClasificar::class);
+        Livewire::component('catalogo.clasificar-medicamento', ClasificarMedicamento::class);
+        Livewire::component('catalogo.lista-control-especial', ListaControlEspecial::class);
     }
 }
