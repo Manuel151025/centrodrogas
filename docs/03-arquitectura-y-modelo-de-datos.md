@@ -928,7 +928,7 @@ Internet
    └── redis:7    · cache, sesiones, colas
 ```
 
-**CI en cada push** (GitHub Actions): `pint --test` → `pest` (incluye pruebas de arquitectura) → build. **Si la suite no pasa, no se despliega.**
+**CI en cada push** (GitHub Actions): `pint --test` → `pest` (incluye pruebas de arquitectura) → build. **Si la suite no pasa, no se despliega.** *(v2.8: `.github/workflows/ci.yml`, con un `mysql:8.4` real y un job aparte de `composer audit`; doc 07, deuda #1.)*
 
 **Despliegue:** merge a `main` → build → `migrate --force` → `optimize` → reinicio del worker. Rollback por etiqueta de imagen.
 

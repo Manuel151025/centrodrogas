@@ -1,0 +1,104 @@
+# Integración continua (doc 03 §12, doc 07 deuda #1).
+#
+# En cada push y cada pull request: formato, suite completa en MySQL 8.4 (con
+# las pruebas de arquitectura y de concurrencia) y auditoría de dependencias.
+# Si algo falla, no se despliega.
+#
+# Las pruebas corren contra un mysql:8.4 real, como en local y en producción:
+# SQLite compara fechas como texto y no tiene triggers ni CHECK como MySQL.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Formato y pruebas (MySQL 8.4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          # El nombre tiene que contener _testing: tests/TestCase.php se niega
+          # a arrancar contra cualquier otra base.
+          MYSQL_DATABASE: centrodrogas_testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    # Las variables del entorno ganan sobre el .env, también en los procesos
+    # que lanza tests/Concurrencia, que las heredan.
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Caché de Composer
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+
+      - name: Dependencias
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Formato
+        run: ./vendor/bin/pint --test
+
+      - name: Suite completa
+        run: php artisan test
+
+  dependencias:
+    name: Avisos de seguridad en dependencias
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer:v2
+
+      - name: composer validate
+        run: composer validate --strict --no-check-publish
+
+      # Va aparte de las pruebas: un aviso nuevo pone el build en rojo sin
+      # ocultar si la suite pasa. Así se detectaron tarde, a mano, los nueve
+      # avisos de noviembre de 2026.
+      - name: composer audit
+        run: composer audit --locked --no-interaction
