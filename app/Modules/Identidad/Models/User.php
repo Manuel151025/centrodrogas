@@ -3,11 +3,13 @@
 namespace App\Modules\Identidad\Models;
 
 use App\Modules\Identidad\Database\Factories\UserFactory;
+use App\Modules\Identidad\Enums\PermisoBase;
 use App\Modules\Identidad\Enums\TipoDocumento;
 use App\Modules\Identidad\Exceptions\DocumentoIncompleto;
 use App\Modules\Identidad\Exceptions\DocumentoNoAdmitidoParaTitular;
 use App\Modules\Identidad\Exceptions\MayoriaDeEdadNoDeclarada;
 use App\Modules\Identidad\Models\Concerns\ExigeRegistroSanitario;
+use App\Modules\Identidad\Notifications\EnlaceParaCambiarClave;
 use App\Modules\Identidad\Seguridad\HuellaDocumento;
 use App\Support\Tenancy\AmbitoDrogueria;
 use App\Support\Tenancy\Drogueria;
@@ -20,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -38,7 +41,7 @@ use Spatie\Permission\Traits\HasRoles;
 #[UseFactory(UserFactory::class)]
 class User extends Authenticatable
 {
-    use ExigeRegistroSanitario, HasFactory, Notifiable, SoftDeletes;
+    use ExigeRegistroSanitario, HasFactory, Notifiable, SoftDeletes, TwoFactorAuthenticatable;
     use HasRoles {
         givePermissionTo as private otorgarPermisoSinVerificar;
         syncPermissions as private sincronizarPermisosSinVerificar;
@@ -63,8 +66,22 @@ class User extends Authenticatable
         'nombre', 'apellidos', 'tipo_documento', 'numero_documento', 'email', 'telefono', 'password',
     ];
 
-    /** El documento no sale al serializar: ni cifrado, ni descifrado, ni su huella. */
-    protected $hidden = ['password', 'remember_token', 'numero_documento', 'numero_documento_hash'];
+    /**
+     * Quien puede hacer esto entra con verificación en dos pasos (ADR-13): una
+     * contraseña robada no basta para cambiar precios, gestionar personal o
+     * firmar una decisión sanitaria. Hoy: administrador y regente.
+     */
+    public const PERMISOS_QUE_EXIGEN_DOS_PASOS = [
+        PermisoBase::UsuariosGestionar,
+        PermisoBase::PreciosEditar,
+        PermisoBase::FormulasValidar,
+    ];
+
+    /** No salen al serializar: el documento (cifrado, descifrado o su huella) ni los secretos de los dos pasos. */
+    protected $hidden = [
+        'password', 'remember_token', 'numero_documento', 'numero_documento_hash',
+        'two_factor_secret', 'two_factor_recovery_codes',
+    ];
 
     protected static function booted(): void
     {
@@ -131,6 +148,7 @@ class User extends Authenticatable
             'telefono_verificado_at' => 'immutable_datetime',
             'ultimo_acceso_at' => 'immutable_datetime',
             'activo' => 'boolean',
+            'two_factor_confirmed_at' => 'immutable_datetime',
             'password' => 'hashed',
         ];
     }
@@ -153,6 +171,40 @@ class User extends Authenticatable
     public function consentimientos(): HasMany
     {
         return $this->hasMany(Consentimiento::class);
+    }
+
+    /**
+     * Puede usar el panel: es personal (tiene droguería) y está activo. Lo
+     * revisan el ingreso y, en cada petición, el middleware del panel: una
+     * cuenta desactivada con la sesión abierta sale en la petición siguiente.
+     */
+    public function puedeEntrarAlPanel(): bool
+    {
+        return $this->drogueria_id !== null && $this->activo;
+    }
+
+    /**
+     * El enlace para cambiar la contraseña solo le llega a quien puede usar el
+     * panel, y sale por la cola: enviarlo dentro de la petición tardaría, y
+     * tardaría solo cuando el correo existe (eso también revela quién tiene cuenta).
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        if ($this->puedeEntrarAlPanel()) {
+            $this->notify(new EnlaceParaCambiarClave($token));
+        }
+    }
+
+    /**
+     * Debe entrar con dos pasos. Se pregunta por los permisos asignados, no por
+     * el registro sanitario: un regente con el registro vencido no puede validar
+     * fórmulas, pero su cuenta sigue siendo una cuenta que decide.
+     */
+    public function debeUsarDosPasos(): bool
+    {
+        $exigidos = array_map(fn (PermisoBase $permiso): string => $permiso->value, self::PERMISOS_QUE_EXIGEN_DOS_PASOS);
+
+        return $this->getAllPermissions()->pluck('name')->intersect($exigidos)->isNotEmpty();
     }
 
     /** Tiene un registro sanitario activo que cubre la fecha dada; hoy, si no se indica. */

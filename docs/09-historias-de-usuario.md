@@ -29,6 +29,7 @@ Primero lo que habilita (la bitácora va antes de cualquier pantalla que cambie 
 | Orden | Historia | Tamaño |
 |---|---|---|
 | 1 | HU-00 · Rastro de quién hizo qué | M |
+| 1b | HU-00b · El personal inicia sesión en el panel *(agregada)* | M |
 | 2 | HU-03.1 · Importar el maestro del INVIMA | L |
 | 3 | HU-03.2 · Clasificar un medicamento | M |
 | 4 | HU-03.3 · Buscar en el maestro | M |
@@ -64,6 +65,25 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 5. **Dado** un cambio que se revierte (la transacción falla), **entonces** no queda auditoría de algo que no ocurrió.
 
 **Notas:** la auditoría **nunca** guarda el contenido de una fórmula ni el número de documento en claro (CLAUDE.md, «Seguridad»). Sin esta historia no se construye ninguna pantalla de M04.
+
+---
+
+### HU-00b · El personal inicia sesión en el panel
+
+*Agregada al empezar HU-03.2: la primera pantalla del panel necesitaba un ingreso que ninguna historia cubría.*
+
+**Como** vendedor, regente o administrador, **quiero** entrar al panel con mi correo y mi contraseña, **para** hacer mi trabajo sin que nadie más pueda hacerlo en mi nombre.
+
+**Traza:** RF01-03, RF01-04, RF01-08, RF01-10 · ADR-13 · doc 07 #9 · ADR-04 (tenancy que falla cerrada).
+
+**Criterios de aceptación**
+
+1. **Dado** personal activo de la droguería, **cuando** entra con su correo y su contraseña, **entonces** llega al panel con la sesión regenerada.
+2. **Dados** una contraseña equivocada, un correo que no existe, una cuenta de cliente, una cuenta desactivada o personal de otra droguería, **entonces** no entra, y el mensaje es el mismo en todos los casos.
+3. **Dado** el sexto intento fallido en un minuto con el mismo correo e IP, **entonces** tiene que esperar.
+4. **Dado** quien puede gestionar usuarios, editar precios o validar fórmulas (administrador, regente), **entonces** no usa el panel sin la verificación en dos pasos confirmada: solo llega a la pantalla donde se configura. Activarla o desactivarla queda en la bitácora.
+5. **Dado** que alguien pide el enlace para cambiar la contraseña, **entonces** la respuesta es la misma exista o no el correo; el enlace sirve una vez y vence en 60 minutos; la contraseña nueva tiene al menos 12 caracteres.
+6. **Dado** un sitio sin droguería activa, o con más de una, **entonces** falla cerrado en vez de adivinar.
 
 ---
 

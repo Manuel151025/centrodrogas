@@ -35,6 +35,7 @@
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="APP_TIMEZONE" value="America/Bogota"/>
+        <env name="APP_LOCALE" value="es"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <!-- Clave fija solo para pruebas; la real va en el .env de cada máquina. -->
         <env name="IDENTIDAD_CLAVE_HUELLA" value="clave-de-huella-solo-para-pruebas-0123456789"/>

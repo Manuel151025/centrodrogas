@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.10 · **Fecha:** 13 de noviembre de 2026 · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.11 · **Fecha:** 13 de noviembre de 2026 · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -133,6 +133,27 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 4. **`existencias` nace con su primer uso** (`stock_minimo` y `ubicacion_fisica` con las alertas del sprint 2). El costo promedio se calcula de los lotes.
 **Alternativas:** contador `stock` en `existencias`, actualizado en la misma transacción que el lote (más rápido de leer, pero dos verdades y dependiente de un job para los vencimientos); reserva como contador; un lote por número (pierde costo y proveedor por factura).
 **Consecuencias:** la disponibilidad es una consulta agrupada por producto con índice `(drogueria_id, producto_id, estado, fecha_vencimiento)`; con 3.000 productos no pesa.
+
+### ADR-13 · El personal entra con Laravel Fortify y, quien decide, con dos pasos — **Aceptada** *(v2.11, decisión del propietario)*
+**Contexto:** la primera pantalla del panel (HU-03.2) necesita que el personal inicie sesión, y no existía ningún ingreso. Requisitos: correo y contraseña (RF01-03), recuperación por enlace de un solo uso de 60 minutos (RF01-04), sin auto-registro de personal (RF01-08) y bloqueo tras 5 intentos en un minuto (RF01-10). La tenancy falla cerrada: el proveedor de usuarios consulta `users` con su ámbito, así que la droguería tiene que estar establecida antes de buscar al usuario. Los starter kits (Breeze, Jetstream) traen vistas en Tailwind, que el proyecto no usa. Los clientes tendrán su propio ingreso con M01.
+**Decisión:** Laravel Fortify, sin vistas propias: las pantallas se hacen con el sistema de diseño (doc 10). Se activan solo el ingreso, la recuperación de contraseña y la verificación en dos pasos (TOTP con confirmación y con contraseña confirmada). No se activa el registro. La verificación en dos pasos es **obligatoria** para quien puede gestionar usuarios, editar precios, clasificar el maestro o validar fórmulas (hoy: administrador y regente); sin ella, el panel solo deja configurarla. Un middleware del grupo `web` establece la droguería del sitio en cada petición, antes de cualquier consulta.
+**Alternativas:** controlador propio con `Auth::attempt` (menos dependencias, pero la recuperación, el límite de intentos y los dos pasos habría que construirlos y probarlos); Jetstream (trae Tailwind, equipos y perfil, que no se usan); Breeze (vistas Tailwind que habría que reescribir enteras).
+**Consecuencias:** las rutas y sus protecciones las mantiene Laravel; nosotros, las vistas y las reglas propias (solo personal activo de la droguería, límite de intentos, dos pasos obligatorios). La tabla `users` gana las columnas de Fortify, en una migración de Identidad. El ingreso de los clientes (M01) se decide entonces: Fortify admite un segundo guard o un `authenticateUsing` que distinga.
+
+**Lo que Fortify no trae y se agregó** (la revisión de contexto limpio lo encontró, y cada punto tiene su prueba):
+- **Solo el correo exacto.** La columna compara sin tildes (`utf8mb4_unicode_ci`): «vendédor@» encontraba la cuenta y, como el limitador cuenta por lo escrito, cada variante tenía sus propios cinco intentos.
+- **Límites:** 5 por minuto por correo e IP, 20 por cuenta desde cualquier IP, 5 para el código de dos pasos, 5 para confirmar la contraseña (Fortify no lo limita), y 30 por persona o IP en todas las rutas de acceso.
+- **Siempre se verifica una contraseña**, exista o no la cuenta (contra un hash de relleno): sin eso, el tiempo de respuesta (3 ms frente a 200 ms) decía qué correos eran de personal.
+- **Respuestas iguales** al pedir el enlace y al usarlo, exista o no el correo. El enlace solo le llega a personal activo, y sale por la cola.
+- **En cada petición del panel**, no solo al ingresar: personal activo (`SoloPersonalActivo`) y `auth.session`, que cierra las demás sesiones al cambiar la contraseña.
+- **Sin «recordarme»**: Fortify lo aceptaba si llegaba en la petición, con una cookie de 400 días que se saltaba los dos pasos.
+- **Los códigos de recuperación y el secreto se muestran una vez**: se anulan las rutas JSON de Fortify que los devolvían durante tres horas.
+- **`trustProxies`** con la red de Traefik (`PROXIES_DE_CONFIANZA`), nunca `*`: sin eso, la IP de todos es la del proxy y el límite por IP bloquea a todo el mundo a la vez.
+- **Páginas de error en español** (403, 404, 419, 429, 500, 503).
+
+**Riesgo aceptado:** mientras el administrador no configure los dos pasos, quien tenga su contraseña podría registrar su propio celular. Se mitiga con el procedimiento: la cuenta la crea el propietario en la terminal del servidor (`identidad:crear-administrador`) y él mismo hace el primer ingreso y la configuración.
+
+**No se audita el intento fallido:** Fortify no dice de quién era sin revelar si el correo existe, y guardar el correo escrito sería guardar datos personales de cualquiera que se equivoque. Lo frena el límite de intentos.
 
 ---
 
@@ -497,7 +518,8 @@ users
   id, drogueria_id(null para clientes), nombre, apellidos,
   tipo_documento, numero_documento(cifrado), numero_documento_hash(unique),
   email(unique), telefono,
-  password, email_verified_at, telefono_verificado_at, mayoria_edad_declarada_at,
+  password, two_factor_secret, two_factor_recovery_codes, two_factor_confirmed_at,  -- Fortify (ADR-13)
+  email_verified_at, telefono_verificado_at, mayoria_edad_declarada_at,
   activo, ultimo_acceso_at, remember_token, timestamps, deleted_at
 
 -- tablas de spatie/laravel-permission

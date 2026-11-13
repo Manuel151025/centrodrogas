@@ -1,19 +1,14 @@
 <?php
 
-namespace Tests\Feature;
+use App\Support\Tenancy\Drogueria;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
+/*
+ * La página de inicio responde cuando el sitio tiene su droguería: el grupo
+ * web la establece en cada petición y, sin ella, falla cerrado (ADR-13).
+ */
 
-class ExampleTest extends TestCase
-{
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
-    {
-        $response = $this->get('/');
+it('la aplicación responde con la droguería del sitio establecida', function () {
+    Drogueria::factory()->create(['activa' => true]);
 
-        $response->assertStatus(200);
-    }
-}
+    $this->get('/')->assertOk();
+});

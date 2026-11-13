@@ -7,6 +7,14 @@ use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Las vistas usan @vite, y la integración continua no compila los assets: las pruebas no los piden. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+    }
+
     /**
      * RefreshDatabase borra la base entera antes de migrar. Con la
      * configuración en caché o una variable de entorno equivocada, correr la
