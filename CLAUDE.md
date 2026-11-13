@@ -14,6 +14,7 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 | `07-deuda-tecnica.md` | Deuda técnica priorizada; se actualiza al cerrar cada sprint |
 | `08-diagramas.md` | Modelo de datos, venta FEFO, estados del pedido, arquitectura y despliegue (Mermaid) |
 | `09-historias-de-usuario.md` | Historias de usuario por sprint, con criterios Dado/Cuando/Entonces y trazabilidad a RF, reglas y deuda |
+| `10-sistema-de-diseno.md` | Tokens (color con contraste medido, tipografía, espacio), componentes y patrones que la norma condiciona. Código en `resources/css/` |
 
 ---
 
@@ -292,7 +293,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | Apertura del sprint: riesgos (doc 01 §13.2) e historias de usuario de M03 y M04 (doc 09) | ✅ |
 | 2 | HU-00 · bitácora `auditoria` y `correlation_id` (doc 07 #4 y #8) | ✅ |
 | 2 | HU-03.1 · importar el maestro del INVIMA (lo sin clasificar no se vende) | ✅ |
-| 2 | Sistema de diseño (antes de la primera pantalla) y HU-03.2 · clasificar un medicamento | ⏳ |
+| 2 | Sistema de diseño antes de la primera pantalla (doc 10) | ✅ |
+| 2 | HU-03.2 · clasificar un medicamento (primera pantalla del panel) | ⏳ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |

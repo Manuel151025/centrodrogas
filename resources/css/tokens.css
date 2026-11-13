@@ -1,0 +1,100 @@
+/*
+ * Centrodrogas · tokens del sistema de diseño (docs/10-sistema-de-diseno.md)
+ *
+ * Dirección: «la droguería de la esquina, renovada». Cercana, confiable y
+ * sanitaria; cálida sin ser infantil. Sale del letrero que el barrio ya
+ * conoce (logo B): verde de la marca, lima de la figura, amarillo de DROGAS.
+ *
+ * Elemento memorable: el sello redondo (el emblema y el sello del regente)
+ * y el amarillo que solo aparece para lo que hay que ver: el foco del
+ * teclado, la cuenta del carrito, el enlace a la Secretaría de Salud.
+ *
+ * Reglas:
+ * - Ningún valor suelto en los componentes: todo sale de aquí.
+ * - Los contrastes están medidos (WCAG 2.1): texto normal ≥ 4,5:1, texto
+ *   grande y bordes de controles ≥ 3:1. El número va al lado de cada color.
+ * - El lima y el naranja son de la marca, no del texto: sobre blanco no
+ *   alcanzan 3:1. Solo en el logo y en ilustración.
+ */
+
+:root {
+    /* --- Color: marca ------------------------------------------------------- */
+    --cd-verde: #0E7C3A;            /* sobre blanco 5,3:1 · texto, botones, enlaces */
+    --cd-verde-oscuro: #0A5E2C;     /* sobre blanco 7,9:1 · hover y presionado */
+    --cd-verde-tinte: #E7F4EA;      /* fondo suave; verde encima 4,7:1 */
+    --cd-lima: #8CC63F;             /* solo logo e ilustración (2,1:1 sobre blanco) */
+    --cd-amarillo: #F7B500;         /* acento: foco, contador, enlaces sobre fondo oscuro; tinta encima 7,7:1 */
+    --cd-naranja: #EE8A00;          /* solo «DROGAS» en el logo sobre blanco (2,5:1) */
+
+    /* --- Color: neutros (con temperatura verde, nunca gris puro) ------------ */
+    --cd-tinta: #17312B;            /* texto principal · sobre blanco 13,9:1 */
+    --cd-tinta-suave: #4A615B;      /* texto secundario · sobre blanco 6,7:1, sobre fondo 6,1:1 */
+    --cd-borde-control: #6B8A7F;    /* borde de campos y botones secundarios · 3,8:1 */
+    --cd-borde: #D6E6E0;            /* divisores y tarjetas (decorativo, no delimita un control) */
+    --cd-fondo: #F4F6F3;            /* fondo del panel y de las secciones */
+    --cd-superficie: #FFFFFF;
+    --cd-pie: #17312B;              /* pie de la tienda; amarillo encima 7,7:1 */
+
+    /* --- Color: estados ----------------------------------------------------- */
+    --cd-peligro: #B42318;          /* sobre blanco 6,6:1 · blanco encima 6,6:1 */
+    --cd-peligro-tinte: #FDECEA;    /* peligro encima 5,8:1 */
+    --cd-frio: #1D4A7A;             /* cadena de frío · sobre su tinte 7,8:1 */
+    --cd-frio-tinte: #E6EEF8;
+    --cd-atencion: #7A5300;         /* «por clasificar», pendientes · sobre su tinte 6,1:1 */
+    --cd-atencion-tinte: #FDF1D2;
+
+    /* --- Tipografía --------------------------------------------------------- */
+    /* Títulos: Archivo, la letra del logo (sin itálica fuera del logo).
+       Texto: Atkinson Hyperlegible, diseñada para baja visión: clientela de
+       adultos mayores. Las dos se sirven desde el propio sitio. */
+    --cd-letra-titulo: "Archivo", system-ui, sans-serif;
+    --cd-letra-texto: "Atkinson Hyperlegible", system-ui, sans-serif;
+
+    /* Escala 1,25 desde 17 px: el texto base nunca baja de 16 px */
+    --cd-texto-sm: 1rem;            /* 16 px · lo más pequeño que se usa */
+    --cd-texto-base: 1.0625rem;     /* 17 px */
+    --cd-texto-lg: 1.3125rem;       /* 21 px */
+    --cd-texto-xl: 1.625rem;        /* 26 px */
+    --cd-texto-2xl: 2.0625rem;      /* 33 px */
+    --cd-texto-3xl: 2.5625rem;      /* 41 px */
+    --cd-interlineado: 1.5;
+    --cd-interlineado-titulo: 1.12;
+
+    /* --- Espaciado (base 4) ------------------------------------------------- */
+    --cd-esp-1: 0.25rem;
+    --cd-esp-2: 0.5rem;
+    --cd-esp-3: 0.75rem;
+    --cd-esp-4: 1rem;
+    --cd-esp-5: 1.25rem;            /* margen lateral en el celular */
+    --cd-esp-6: 1.5rem;
+    --cd-esp-8: 2rem;
+    --cd-esp-12: 3rem;
+
+    /* --- Forma -------------------------------------------------------------- */
+    --cd-radio-sm: 0.5rem;          /* etiquetas */
+    --cd-radio: 0.875rem;           /* botones y campos */
+    --cd-radio-lg: 1.25rem;         /* tarjetas y avisos */
+    --cd-radio-redondo: 999px;      /* filtros, sellos */
+    --cd-borde-ancho: 2px;          /* los bordes de los controles se ven */
+
+    /* --- Tamaños mínimos (adultos mayores) ---------------------------------- */
+    --cd-toque: 3rem;               /* 48 px: alto mínimo de botones y campos (≥ 44 px) */
+    --cd-toque-principal: 3.5rem;   /* 56 px: la acción principal de una pantalla */
+
+    /* --- Elevación (poca: plano y limpio, no glassmorphism) ----------------- */
+    --cd-sombra-1: 0 1px 2px rgb(23 49 43 / 0.06), 0 2px 8px rgb(23 49 43 / 0.05);
+    --cd-sombra-2: 0 4px 16px rgb(23 49 43 / 0.10);
+
+    /* --- Movimiento --------------------------------------------------------- */
+    --cd-duracion: 180ms;
+    --cd-curva: cubic-bezier(0.2, 0, 0, 1);
+
+    /* --- Foco ---------------------------------------------------------------- */
+    --cd-foco: 0 0 0 3px var(--cd-superficie), 0 0 0 6px var(--cd-amarillo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --cd-duracion: 0ms;
+    }
+}

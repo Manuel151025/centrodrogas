@@ -1,11 +1,332 @@
-@import 'tailwindcss';
+/*
+ * Centrodrogas · hoja de estilos de la aplicación (docs/10-sistema-de-diseno.md)
+ *
+ * Bootstrap 5 pone la grilla y las utilidades; la cara es nuestra. Ningún
+ * componente queda con el aspecto por defecto: lo que Bootstrap trae con
+ * colores fijos (botones, foco de los campos) se reescribe aquí con tokens.
+ */
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
+/* Letras servidas desde el propio sitio: pedirlas a Google le mandaría la IP
+   de cada cliente a un tercero (Ley 1581 de 2012). Solo los pesos que se usan. */
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+@import "@fontsource/archivo/700.css";
+@import "@fontsource/archivo/800.css";
+@import "@fontsource/archivo/900-italic.css";
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+@import "bootstrap/dist/css/bootstrap.min.css";
+@import "./tokens.css";
+
+/* --- Bootstrap, apuntado a los tokens --------------------------------------- */
+
+:root {
+    --bs-primary: var(--cd-verde);
+    --bs-primary-rgb: 14, 124, 58;
+    --bs-secondary-color: var(--cd-tinta-suave);
+    --bs-danger: var(--cd-peligro);
+    --bs-danger-rgb: 180, 35, 24;
+
+    --bs-body-font-family: var(--cd-letra-texto);
+    --bs-body-font-size: var(--cd-texto-base);
+    --bs-body-line-height: var(--cd-interlineado);
+    --bs-body-color: var(--cd-tinta);
+    --bs-body-bg: var(--cd-superficie);
+    --bs-emphasis-color: var(--cd-tinta);
+
+    --bs-border-color: var(--cd-borde);
+    --bs-border-radius: var(--cd-radio);
+    --bs-border-radius-sm: var(--cd-radio-sm);
+    --bs-border-radius-lg: var(--cd-radio-lg);
+
+    --bs-link-color: var(--cd-verde);
+    --bs-link-color-rgb: 14, 124, 58;
+    --bs-link-hover-color: var(--cd-verde-oscuro);
+    --bs-link-hover-color-rgb: 10, 94, 44;
+}
+
+/* --- Base ------------------------------------------------------------------- */
+
+body {
+    background: var(--cd-superficie);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .cd-titulo {
+    font-family: var(--cd-letra-titulo);
+    font-weight: 800;
+    line-height: var(--cd-interlineado-titulo);
+    letter-spacing: -0.01em;
+    color: var(--cd-tinta);
+}
+
+h1 { font-size: var(--cd-texto-2xl); }
+h2 { font-size: var(--cd-texto-xl); }
+h3 { font-size: var(--cd-texto-lg); }
+
+small, .small { font-size: var(--cd-texto-sm); }   /* nunca menos de 16 px */
+.text-secondary, .text-body-secondary { color: var(--cd-tinta-suave) !important; }
+
+a { text-underline-offset: 0.18em; }
+
+/* El foco se ve siempre, en todo lo que se puede usar con teclado. */
+:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+    outline: none;
+    box-shadow: var(--cd-foco);
+}
+
+/* --- Botones ---------------------------------------------------------------- */
+
+.btn {
+    --bs-btn-font-family: var(--cd-letra-texto);
+    --bs-btn-font-size: var(--cd-texto-base);
+    --bs-btn-font-weight: 700;
+    --bs-btn-padding-x: var(--cd-esp-5);
+    --bs-btn-border-width: var(--cd-borde-ancho);
+    --bs-btn-border-radius: var(--cd-radio);
+    --bs-btn-focus-box-shadow: var(--cd-foco);
+    min-height: var(--cd-toque);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cd-esp-2);
+    transition: background-color var(--cd-duracion) var(--cd-curva), border-color var(--cd-duracion) var(--cd-curva), color var(--cd-duracion) var(--cd-curva);
+}
+
+.btn-lg {
+    --bs-btn-font-size: var(--cd-texto-lg);
+    min-height: var(--cd-toque-principal);
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--cd-verde);
+    --bs-btn-border-color: var(--cd-verde);
+    --bs-btn-color: #fff;
+    --bs-btn-hover-bg: var(--cd-verde-oscuro);
+    --bs-btn-hover-border-color: var(--cd-verde-oscuro);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: var(--cd-verde-oscuro);
+    --bs-btn-active-border-color: var(--cd-verde-oscuro);
+    --bs-btn-active-color: #fff;
+    --bs-btn-disabled-bg: var(--cd-borde-control);
+    --bs-btn-disabled-border-color: var(--cd-borde-control);
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-opacity: 1;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--cd-verde);
+    --bs-btn-bg: var(--cd-superficie);
+    --bs-btn-border-color: var(--cd-verde);
+    --bs-btn-hover-bg: var(--cd-verde-tinte);
+    --bs-btn-hover-border-color: var(--cd-verde-oscuro);
+    --bs-btn-hover-color: var(--cd-verde-oscuro);
+    --bs-btn-active-bg: var(--cd-verde-tinte);
+    --bs-btn-active-border-color: var(--cd-verde-oscuro);
+    --bs-btn-active-color: var(--cd-verde-oscuro);
+    --bs-btn-disabled-color: var(--cd-tinta-suave);
+    --bs-btn-disabled-border-color: var(--cd-borde-control);
+    --bs-btn-disabled-opacity: 1;
+}
+
+.btn-danger {
+    --bs-btn-bg: var(--cd-peligro);
+    --bs-btn-border-color: var(--cd-peligro);
+    --bs-btn-hover-bg: #8F1C13;
+    --bs-btn-hover-border-color: #8F1C13;
+    --bs-btn-active-bg: #8F1C13;
+}
+
+/* Botón de ícono solo (volver, carrito): cuadrado de 48 px con nombre accesible. */
+.cd-boton-icono {
+    width: var(--cd-toque);
+    min-height: var(--cd-toque);
+    padding: 0;
+    border-radius: var(--cd-radio);
+    background: var(--cd-verde-tinte);
+    color: var(--cd-verde);
+    border: 0;
+}
+
+/* --- Campos ----------------------------------------------------------------- */
+
+.form-label {
+    font-weight: 700;
+    margin-bottom: var(--cd-esp-2);
+}
+
+.form-control,
+.form-select {
+    min-height: var(--cd-toque);
+    font-size: var(--cd-texto-base);   /* ≥ 16 px: iOS no hace zoom al escribir */
+    color: var(--cd-tinta);
+    border: var(--cd-borde-ancho) solid var(--cd-borde-control);
+    border-radius: var(--cd-radio);
+    padding-inline: var(--cd-esp-4);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--cd-verde);
+    box-shadow: var(--cd-foco);
+}
+
+.form-control.is-invalid,
+.form-select.is-invalid {
+    border-color: var(--cd-peligro);
+}
+
+.invalid-feedback {
+    color: var(--cd-peligro);
+    font-size: var(--cd-texto-sm);
+    font-weight: 700;
+}
+
+.form-text {
+    color: var(--cd-tinta-suave);
+    font-size: var(--cd-texto-sm);
+}
+
+.form-check-input {
+    width: 1.375rem;
+    height: 1.375rem;
+    border: var(--cd-borde-ancho) solid var(--cd-borde-control);
+}
+
+.form-check-input:checked {
+    background-color: var(--cd-verde);
+    border-color: var(--cd-verde);
+}
+
+/* --- Etiquetas (estado de un producto) -------------------------------------- */
+/* Nunca solo color: el texto dice el estado. */
+
+.cd-etiqueta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cd-esp-1);
+    padding: 0.125rem var(--cd-esp-3);
+    border-radius: var(--cd-radio-sm);
+    font-size: var(--cd-texto-sm);
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.cd-etiqueta--formula   { background: var(--cd-verde-tinte);    color: var(--cd-verde); }
+.cd-etiqueta--frio      { background: var(--cd-frio-tinte);     color: var(--cd-frio); }
+.cd-etiqueta--atencion  { background: var(--cd-atencion-tinte); color: var(--cd-atencion); }
+.cd-etiqueta--peligro   { background: var(--cd-peligro-tinte);  color: var(--cd-peligro); }
+
+/* --- Avisos ----------------------------------------------------------------- */
+/* El aviso de fórmula lleva el borde punteado del sello del regente: es el
+   mismo aviso en la ficha, el carrito y el pedido (RF06-05). */
+
+.cd-aviso {
+    display: flex;
+    gap: var(--cd-esp-4);
+    align-items: flex-start;
+    padding: var(--cd-esp-4) var(--cd-esp-5);
+    border-radius: var(--cd-radio-lg);
+    background: var(--cd-superficie);
+}
+
+.cd-aviso__titulo {
+    margin: 0;
+    font-weight: 700;
+}
+
+.cd-aviso p:last-child { margin-bottom: 0; }
+
+.cd-aviso--formula  { border: var(--cd-borde-ancho) dashed var(--cd-verde); }
+.cd-aviso--frio     { background: var(--cd-frio-tinte); }
+.cd-aviso--atencion { background: var(--cd-atencion-tinte); }
+.cd-aviso--peligro  { background: var(--cd-peligro-tinte); }
+
+/* --- Tarjetas --------------------------------------------------------------- */
+
+.cd-tarjeta {
+    background: var(--cd-superficie);
+    border: var(--cd-borde-ancho) solid var(--cd-borde);
+    border-radius: var(--cd-radio-lg);
+    padding: var(--cd-esp-4);
+}
+
+/* --- Tablas del panel ------------------------------------------------------- */
+
+.table {
+    --bs-table-color: var(--cd-tinta);
+    --bs-table-border-color: var(--cd-borde);
+    --bs-table-hover-bg: var(--cd-verde-tinte);
+    font-size: var(--cd-texto-base);
+}
+
+.table > thead th {
+    font-family: var(--cd-letra-texto);
+    font-weight: 700;
+    color: var(--cd-tinta-suave);
+    border-bottom-width: var(--cd-borde-ancho);
+    white-space: nowrap;
+}
+
+.table > tbody td {
+    padding-block: var(--cd-esp-3);
+    vertical-align: middle;
+}
+
+/* --- Panel interno ---------------------------------------------------------- */
+
+.cd-panel {
+    min-height: 100vh;
+    background: var(--cd-fondo);
+}
+
+.cd-panel__barra {
+    background: var(--cd-superficie);
+    border-bottom: var(--cd-borde-ancho) solid var(--cd-borde);
+    padding: var(--cd-esp-3) var(--cd-esp-5);
+}
+
+.cd-panel__contenido {
+    padding: var(--cd-esp-6) var(--cd-esp-5);
+    max-width: 80rem;
+    margin-inline: auto;
+}
+
+/* --- Marca ------------------------------------------------------------------ */
+/* El nombre en la letra del logo: CENTRO verde, DROGAS naranja (sobre blanco)
+   o amarillo (sobre verde). Es logotipo: WCAG no le exige contraste, y por eso
+   el naranja y el amarillo no se usan en ningún otro texto. */
+
+.cd-marca {
+    font-family: var(--cd-letra-titulo);
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1;
+}
+
+.cd-marca__centro  { color: var(--cd-verde); }
+.cd-marca__drogas  { color: var(--cd-naranja); }
+.cd-marca--sobre-verde .cd-marca__centro { color: #fff; }
+.cd-marca--sobre-verde .cd-marca__drogas { color: var(--cd-amarillo); }
+
+/* --- Pie de la tienda (R11) ------------------------------------------------- */
+
+.cd-pie {
+    background: var(--cd-pie);
+    color: #E9F1EE;
+    padding: var(--cd-esp-6) var(--cd-esp-5) var(--cd-esp-8);
+    font-size: var(--cd-texto-sm);
+}
+
+.cd-pie a {
+    color: var(--cd-amarillo);
+    font-weight: 700;
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
 }
