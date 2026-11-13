@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalogo\Models;
 
+use App\Modules\Catalogo\Consultas\IndiceDePalabras;
 use App\Modules\Catalogo\Database\Factories\CatalogoMaestroFactory;
 use App\Modules\Shared\Enums\CondicionVenta;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -45,6 +46,19 @@ class CatalogoMaestro extends Model
         'presentacion_comercial', 'laboratorio', 'titular_registro', 'codigo_atc',
         'estado_registro', 'vence_registro', 'estado_cum',
     ];
+
+    /**
+     * El índice de palabras del buscador sigue al texto (HU-03.3). La
+     * importación del INVIMA escribe sin eventos y lo reconstruye ella misma.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (CatalogoMaestro $maestro): void {
+            if ($maestro->wasRecentlyCreated || $maestro->wasChanged(IndiceDePalabras::CAMPOS)) {
+                app(IndiceDePalabras::class)->reconstruir([$maestro->id]);
+            }
+        });
+    }
 
     protected function casts(): array
     {

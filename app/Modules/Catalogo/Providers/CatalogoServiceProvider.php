@@ -3,6 +3,7 @@
 namespace App\Modules\Catalogo\Providers;
 
 use App\Modules\Catalogo\Console\ComandoImportarMaestro;
+use App\Modules\Catalogo\Console\ComandoReindexarMaestro;
 use App\Modules\Catalogo\Consultas\ConsultaCatalogoEloquent;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
@@ -24,7 +25,7 @@ class CatalogoServiceProvider extends ModuleServiceProvider
     protected function arrancar(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([ComandoImportarMaestro::class]);
+            $this->commands([ComandoImportarMaestro::class, ComandoReindexarMaestro::class]);
         }
 
         // Fuera de App\Livewire, Livewire necesita saber cómo se llaman.

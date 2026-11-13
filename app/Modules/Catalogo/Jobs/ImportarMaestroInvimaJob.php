@@ -17,9 +17,10 @@ use Illuminate\Support\Facades\Log;
  *   `failed_jobs` con el motivo.
  * - No se reintenta sola: la acción es idempotente, así que basta con volver a
  *   lanzarla, pero un archivo malo fallaría igual cada vez.
- * - `timeout` por debajo del `retry_after` de la cola (90 s): si no, la cola
- *   la daría por perdida y la marcaría fallida mientras sigue corriendo. Con
- *   el archivo real tarda unos 8 s.
+ * - `timeout` por debajo del `retry_after` de la cola (300 s, config/queue.php):
+ *   si no, la cola la daría por perdida y la marcaría fallida mientras sigue
+ *   corriendo. Con el archivo real y el índice del buscador tarda unos 25 s en
+ *   un computador de escritorio; en el VPS, más.
  * - La droguería va en el job porque la bitácora es de una droguería, aunque el
  *   maestro sea de todas.
  * - Si el archivo lo descargó el comando, se borra al terminar bien; uno que
@@ -31,7 +32,7 @@ final class ImportarMaestroInvimaJob implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 85;
+    public int $timeout = 280;
 
     public function __construct(
         public readonly string $ruta,

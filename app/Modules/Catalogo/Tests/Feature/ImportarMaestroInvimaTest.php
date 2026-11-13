@@ -353,6 +353,10 @@ it('el código ATC dice para qué sirve: no sale en ninguna serialización del m
         ->and(CatalogoMaestro::sole()->toJson())->not->toContain('C09CA01');
 });
 
+it('el job termina antes de que la cola lo dé por perdido', function (string $conexion) {
+    expect((new ImportarMaestroInvimaJob('x', 1, null))->timeout)->toBeLessThan(config("queue.connections.{$conexion}.retry_after"));
+})->with(['database', 'redis']);
+
 it('el job importa en nombre de la droguería que lo lanzó', function () {
     app()->forgetInstance(DrogueriaActual::class);
 

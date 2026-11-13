@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalogo\Actions;
 
+use App\Modules\Catalogo\Consultas\IndiceDePalabras;
 use App\Modules\Catalogo\Data\ResultadoImportacionMaestro;
 use App\Modules\Catalogo\Exceptions\ImportacionEnCurso;
 use App\Modules\Catalogo\Importacion\LectorCumInvima;
@@ -55,12 +56,15 @@ final class ImportarMaestroInvima
     public function __construct(
         private readonly LectorCumInvima $lector,
         private readonly Bitacora $bitacora,
+        private readonly IndiceDePalabras $indice,
     ) {}
 
     /** @param  (Closure(int $procesadas, int $total): void)|null  $avance */
     public function handle(string $ruta, ?int $userId, ?Closure $avance = null): ResultadoImportacionMaestro
     {
-        $candado = Cache::lock(self::CANDADO, 3600);
+        // Más que el tope del job (280 s), pero no una hora: si un despliegue
+        // corta la importación, el `finally` no corre y el candado queda tomado.
+        $candado = Cache::lock(self::CANDADO, 600);
 
         if (! $candado->get()) {
             throw new ImportacionEnCurso;
@@ -155,7 +159,7 @@ final class ImportarMaestroInvima
             ->keyBy('cum');
 
         $ahora = now();
-        $nuevas = [];
+        $nuevas = $paraIndexar = [];
         $cambiadas = $vuelven = 0;
 
         foreach ($bloque as $cum => $datos) {
@@ -196,11 +200,23 @@ final class ImportarMaestroInvima
 
             CatalogoMaestro::query()->whereKey($actual->id)->update([...$cambios, 'updated_at' => $ahora, 'version' => DB::raw('version + 1')]);
             $cambiadas++;
+
+            if (array_intersect_key($cambios, array_flip(IndiceDePalabras::CAMPOS)) !== []) {
+                $paraIndexar[] = $actual->id;
+            }
         }
 
         if ($nuevas !== []) {
             CatalogoMaestro::query()->insert($nuevas);
+            array_push($paraIndexar, ...CatalogoMaestro::query()->whereIn('cum', array_column($nuevas, 'cum'))->pluck('id')->all());
         }
+
+        // Sin eventos de Eloquent: el índice del buscador se reconstruye aquí,
+        // en la misma transacción. También lo que siga sin palabras aunque no
+        // haya cambiado (lo cargado antes de que existiera el buscador):
+        // reimportar repara el índice.
+        $paraIndexar = array_merge($paraIndexar, $this->indice->sinIndexar($existentes->pluck('id')->all()));
+        $this->indice->reconstruir(array_values(array_unique($paraIndexar)));
 
         return [count($nuevas), $cambiadas, $vuelven];
     }

@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.12 · **Fecha:** 13 de noviembre de 2026 · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.13 · **Fecha:** 13 de noviembre de 2026 · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -663,6 +663,34 @@ principios_control_especial            -- de todas las droguerías, como el maes
 |---|---|---|
 | 1 | La carrera importación–regente está resuelta por el bloqueo de filas y `version`, razonado y probado por partes, no con dos procesos reales a la vez (como `tests/Concurrencia`) | Si aparece un caso |
 | 2 | En el mostrador (M13), si un medicamento sin clasificar se vende en persona lo decide el regente; hoy el motor solo niega la venta en línea | M13 |
+
+**Cómo quedó el buscador del maestro (HU-03.3)** *(v2.13, sprint 2)*. `Catalogo\Consultas\BuscarEnMaestro`: el personal encuentra un medicamento por nombre comercial, principio activo o CUM, aunque lo escriba con errores. Lo usarán la activación (HU-04.1) y la recepción (HU-04.3); la cola del regente sigue con su LIKE, que también busca por pedazos del CUM.
+
+```sql
+maestro_palabras                       -- índice derivado del buscador
+  catalogo_maestro_id, palabra(60), en_nombre(bool)
+  PRIMARY(catalogo_maestro_id, palabra), INDEX(palabra)
+```
+
+- **Un índice de palabras propio, no FULLTEXT.** Se probó FULLTEXT con n-gramas y se midió con el maestro real: cualquier búsqueda coincidía con 36.000 de las 37.000 presentaciones y ordenarlas tardaba hasta un segundo; además, InnoDB no ve en un índice FULLTEXT lo que no está confirmado. Con el índice de palabras, 20–65 ms.
+- **Qué se indexa:** las palabras de nombre comercial, principio activo, concentración, forma farmacéutica y laboratorio, normalizadas (`TextoDeBusqueda`: sin tildes, números separados de las letras, y los trozos cortos que mezclan letras y números también enteros: «B12», «Q10»), de tres letras o más, o números. **Nunca el código ATC ni la vía.**
+- **Cómo compara:** cada palabra escrita tiene que parecerse a una palabra de la presentación: igual, que la empiece («acetam») o, si tiene cinco letras o más, a Levenshtein con parecido de 0,75 («losartn», «lsoartan»). Solo se comparan las palabras del índice con la misma primera letra: **un error en la primera letra no se tolera**. Los números, solo iguales: 50 mg no es 500 mg. **Si una palabra escrita no está en ningún producto, no hay resultados**: ignorarla hacía que «dolor de cabeza» trajera DOLORAN (medido con el maestro real).
+- **Orden:** por parecido; a igual parecido, primero lo que lo tiene en el nombre comercial (lo que se ve en la caja). Si hay más de 500 candidatos, entran primero los que tienen la palabra en el nombre.
+- **CUM:** completo (también con espacios: «20048021 - 41») o el comienzo del expediente.
+- **Quién lo mantiene:** el modelo al guardarse (si cambió el texto), la importación del INVIMA en cada bloque (y repara lo que esté sin indexar, aunque no haya cambiado) y `php artisan catalogo:reindexar`, con la misma función (`IndiceDePalabras::reconstruir`, todo o nada).
+- **Ojo con los síntomas:** el INVIMA registra nombres comerciales que dicen la indicación («… CONTRA LOS SÍNTOMAS DE LA GRIPA», «NORAVER TOS»): «gripa» o «tos» encuentran esos productos por su nombre. En el panel es encontrar un producto por su nombre registrado. **En la tienda pública sería recomendar medicamentos para un síntoma: este buscador no se reutiliza allí sin decidirlo antes** (pendiente de M06).
+- **Riesgo de nombre parecido:** «olsartan» encuentra OLMESARTAN. Al activar o recibir (HU-04.1, HU-04.3), la pantalla tiene que mostrar el principio activo y la concentración junto a cada resultado.
+- **Costo:** la importación del maestro completo pasa de ~9 s a ~24 s. El `retry_after` de las colas sube a 300 s y el job a 280 s de tope.
+- **Trampa encontrada al medir:** PHP convierte en entero la clave «500» de un arreglo, y MySQL, al comparar la columna de texto con un número, deja el índice: la búsqueda pasaba de 30 ms a casi 2 s. Las palabras se pasan siempre como texto.
+
+**Pendientes de HU-03.3:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | **El buscador de la tienda pública** (R03: un medicamento solo aparece si se busca). Con nombres registrados que dicen la indicación, buscar «gripa» devolvería medicamentos: ¿se excluyen las palabras de indicación, se exige coincidir con el principio activo o la marca, o se acepta? | Antes de M06 | Propietario y asesoría legal |
+| 2 | En una base que ya tenía el maestro antes del buscador: correr `php artisan catalogo:reindexar` una vez (o reimportar) | Al desplegar este paso | — |
+| 3 | `DB_QUEUE_RETRY_AFTER` / `REDIS_QUEUE_RETRY_AFTER` en producción no pueden quedar en 90: el job de importación tiene 280 s de tope. Va al checklist de despliegue | Primer despliegue | — |
+| 4 | Una actualización masiva del maestro con `query()->update()` sobre los campos buscables (HU-03.5) se salta el índice: tiene que llamar a `reconstruir` | HU-03.5 | — |
 
 **Pendientes del compliance del paso 4** *(v2.3)*. Ninguno bloquea este paso; cada uno tiene dueño y momento:
 
