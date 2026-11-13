@@ -19,9 +19,9 @@ use App\Modules\Shared\Valores\Pesos;
 
 const AHORA_DEL_MOTOR = '2026-10-27 10:00';
 
-function datosDelProducto(CondicionVenta $condicion = CondicionVenta::VentaLibre, bool $esMedicamento = true, string $precio = '10000.00', ?string $maximo = null, int $id = 1): DatosProducto
+function datosDelProducto(CondicionVenta $condicion = CondicionVenta::VentaLibre, bool $esMedicamento = true, string $precio = '10000.00', ?string $maximo = null, int $id = 1, bool $clasificado = true): DatosProducto
 {
-    return new DatosProducto($id, $esMedicamento, $condicion, Pesos::desde($precio), $maximo === null ? null : Pesos::desde($maximo));
+    return new DatosProducto($id, $esMedicamento, $condicion, $clasificado, Pesos::desde($precio), $maximo === null ? null : Pesos::desde($maximo));
 }
 
 function datosNoFarmaceutico(int $id = 2): DatosProducto
@@ -58,6 +58,35 @@ expect()->extend('toNegarPor', function (string $regla) {
 it('no acepta un producto que no es medicamento pero dice requerir fórmula o ser de control especial', function (CondicionVenta $condicion) {
     expect(fn () => datosDelProducto($condicion, esMedicamento: false))->toThrow(InvalidArgumentException::class);
 })->with([CondicionVenta::BajoFormula, CondicionVenta::ControlEspecial]);
+
+it('no acepta un producto que no es medicamento pero dice estar sin clasificar', function () {
+    expect(fn () => datosDelProducto(CondicionVenta::VentaLibre, esMedicamento: false, clasificado: false))->toThrow(InvalidArgumentException::class);
+});
+
+// --- Sin clasificar ---------------------------------------------------------
+
+describe('un medicamento que el regente no ha clasificado no se vende ni se publica por la web', function () {
+    it('niega publicar, exhibir en cualquier vitrina, agregar al carrito, confirmar y mostrar ficha', function () {
+        $sinClasificar = datosDelProducto(CondicionVenta::BajoFormula, clasificado: false);
+
+        expect(motorDeReglas()->puedePublicarse($sinClasificar))->toNegarPor('SIN_CLASIFICAR')
+            ->and(motorDeReglas()->puedeAgregarseAlCarrito($sinClasificar, 1, 50))->toNegarPor('SIN_CLASIFICAR')
+            ->and(confirmar(new DatosPedido([new DatosLineaPedido($sinClasificar, 1, 50)], [formulaValidada([$sinClasificar->productoId])])))->toNegarPor('SIN_CLASIFICAR')
+            ->and(motorDeReglas()->camposPublicosPermitidos($sinClasificar))->toBe([]);
+
+        foreach (Vitrina::cases() as $vitrina) {
+            expect(motorDeReglas()->puedeExhibirseEn($sinClasificar, $vitrina))->toNegarPor('SIN_CLASIFICAR');
+        }
+    });
+
+    it('el mismo medicamento, ya clasificado, sí se publica y se vende con su fórmula', function () {
+        $clasificado = datosDelProducto(CondicionVenta::BajoFormula);
+
+        expect(motorDeReglas()->puedePublicarse($clasificado))->toPermitir()
+            ->and(confirmar(new DatosPedido([new DatosLineaPedido($clasificado, 1, 50)], [formulaValidada([$clasificado->productoId])])))->toPermitir()
+            ->and(motorDeReglas()->camposPublicosPermitidos($clasificado))->not->toBe([]);
+    });
+});
 
 // --- R01 · control especial -------------------------------------------------
 

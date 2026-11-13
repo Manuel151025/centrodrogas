@@ -18,9 +18,10 @@ it('crea la tabla con las columnas exactas del doc 03 §6.4', function (string $
 })->with([
     'catalogo_maestro' => ['catalogo_maestro', [
         'id', 'cum', 'registro_sanitario', 'expediente_invima', 'nombre_comercial', 'principio_activo',
-        'concentracion', 'unidad_medida', 'forma_farmaceutica', 'via_administracion',
+        'concentracion', 'forma_farmaceutica', 'via_administracion',
         'presentacion_comercial', 'laboratorio', 'titular_registro', 'condicion_venta', 'codigo_atc',
         'requiere_cadena_frio', 'precio_maximo_regulado', 'estado_registro', 'vence_registro',
+        'estado_cum', 'clasificado_at', 'clasificado_por',
         'created_at', 'updated_at',
     ]],
     'categorias' => ['categorias', [

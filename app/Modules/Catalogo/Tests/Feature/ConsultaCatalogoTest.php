@@ -33,6 +33,7 @@ it('un medicamento trae su condición de venta, su cadena de frío y su precio m
         nombre: 'Insulina glargina',
         esMedicamento: true,
         condicionVenta: CondicionVenta::BajoFormula,
+        clasificado: true,
         requiereCadenaFrio: true,
         precio: '79900.00',
         precioMaximoRegulado: '85000.00',
@@ -48,11 +49,18 @@ it('un producto no farmacéutico es de venta libre, sin cadena de frío ni preci
         nombre: 'Pañales etapa 3',
         esMedicamento: false,
         condicionVenta: CondicionVenta::VentaLibre,
+        clasificado: true,
         requiereCadenaFrio: false,
         precio: '45900.00',
         precioMaximoRegulado: null,
         publicado: false,
     ));
+});
+
+it('un medicamento que llegó del INVIMA y nadie ha clasificado se reporta sin clasificar', function () {
+    $producto = Producto::factory()->deMaestro(CatalogoMaestro::factory()->porClasificar()->create())->create();
+
+    expect(consultarProducto($producto->id)->clasificado)->toBeFalse();
 });
 
 it('el precio conserva sus dos decimales: viaja como texto, no como float', function () {

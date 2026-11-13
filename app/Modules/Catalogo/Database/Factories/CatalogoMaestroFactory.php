@@ -7,8 +7,8 @@ use App\Modules\Shared\Enums\CondicionVenta;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Sin estados, un medicamento de venta libre sin cadena de frío ni precio
- * regulado, con el registro vigente.
+ * Sin estados, un medicamento ya clasificado por el regente: venta libre, sin
+ * cadena de frío ni precio regulado, con el registro vigente.
  *
  * @extends Factory<CatalogoMaestro>
  */
@@ -27,7 +27,6 @@ class CatalogoMaestroFactory extends Factory
             'nombre_comercial' => $principio.' '.fake()->randomElement(['MK', 'GENFAR', 'LA SANTE', 'TECNOQUIMICAS']),
             'principio_activo' => $principio,
             'concentracion' => fake()->randomElement(['500 mg', '400 mg', '10 mg', '50 mg', '850 mg', '20 mg']),
-            'unidad_medida' => 'mg',
             'forma_farmaceutica' => 'TABLETA',
             'via_administracion' => 'ORAL',
             'presentacion_comercial' => 'CAJA X '.fake()->randomElement([10, 20, 30]).' TABLETAS',
@@ -39,7 +38,19 @@ class CatalogoMaestroFactory extends Factory
             'precio_maximo_regulado' => null,
             'estado_registro' => 'Vigente',
             'vence_registro' => now()->addYears(3)->toDateString(),
+            'estado_cum' => 'Activo',
+            'clasificado_at' => now(),
         ];
+    }
+
+    /** Como lo deja la importación del INVIMA: bajo fórmula, con frío, sin clasificar. */
+    public function porClasificar(): static
+    {
+        return $this->state([
+            'condicion_venta' => CondicionVenta::BajoFormula,
+            'requiere_cadena_frio' => true,
+            'clasificado_at' => null,
+        ]);
     }
 
     public function condicion(CondicionVenta $condicion): static

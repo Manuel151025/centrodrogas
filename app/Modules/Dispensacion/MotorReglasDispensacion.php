@@ -18,13 +18,13 @@ use DateTimeImmutable;
  * base de datos, ni HTTP, ni el reloj: el "ahora" entra por parámetro.
  *
  * Cada regla está formulada para fallar del lado seguro: en la duda, prohíbe.
- * Hoy cubre R01–R06, la vigencia de R08 y la vida útil mínima de R12; las
- * demás llegan con sus módulos.
+ * Hoy cubre R01–R06, la vigencia de R08, la vida útil mínima de R12 y que un
+ * medicamento sin clasificar no se vende; las demás llegan con sus módulos.
  */
 final class MotorReglasDispensacion
 {
     /** Cada fórmula validada y cada pedido guardan con qué versión de las reglas se decidieron. */
-    public const VERSION = '2026.11-r01-r06-vida-util';
+    public const VERSION = '2026.11-r01-r06-vida-util-sin-clasificar';
 
     /** Decisión del regente (nov. 2026): a un medicamento le deben quedar 30 días para venderse. */
     private const DIAS_VIDA_UTIL_MEDICAMENTO = 30;
@@ -61,10 +61,10 @@ final class MotorReglasDispensacion
         return $esMedicamento ? self::DIAS_VIDA_UTIL_MEDICAMENTO : self::DIAS_VIDA_UTIL_NO_FARMACEUTICO;
     }
 
-    /** R01 y R05: un producto se puede publicar en la tienda. */
+    /** R01, sin clasificar y R05: un producto se puede publicar en la tienda. */
     public function puedePublicarse(DatosProducto $producto): Veredicto
     {
-        return $this->r01($producto) ?? $this->precioPermitido($producto);
+        return $this->fueraDeLaVentaEnLinea($producto) ?? $this->precioPermitido($producto);
     }
 
     /**
@@ -95,7 +95,7 @@ final class MotorReglasDispensacion
      */
     public function puedeExhibirseEn(DatosProducto $producto, Vitrina $vitrina): Veredicto
     {
-        if ($negado = $this->r01($producto)) {
+        if ($negado = $this->fueraDeLaVentaEnLinea($producto)) {
             return $negado;
         }
 
@@ -108,30 +108,30 @@ final class MotorReglasDispensacion
 
     /**
      * R04: los campos que la ficha pública de este producto puede mostrar. Un
-     * producto de control especial no tiene ficha pública (R01).
+     * producto de control especial (R01) o sin clasificar no tiene ficha pública.
      *
      * @return list<string>
      */
     public function camposPublicosPermitidos(DatosProducto $producto): array
     {
-        if ($producto->condicionVenta->esControlEspecial()) {
+        if ($this->fueraDeLaVentaEnLinea($producto) !== null) {
             return [];
         }
 
         return $producto->esMedicamento ? self::CAMPOS_FICHA_MEDICAMENTO : self::CAMPOS_FICHA_NO_FARMACEUTICO;
     }
 
-    /** R01, R05 y R06: se pueden agregar estas unidades al carrito web. */
+    /** R01, sin clasificar, R05 y R06: se pueden agregar estas unidades al carrito web. */
     public function puedeAgregarseAlCarrito(DatosProducto $producto, int $cantidad, int $disponible): Veredicto
     {
-        return $this->r01($producto)
+        return $this->fueraDeLaVentaEnLinea($producto)
             ?? $this->negacion($this->precioPermitido($producto))
             ?? $this->r06($cantidad, $disponible);
     }
 
     /**
-     * El pedido web se puede confirmar: R01, R02 (con la vigencia de R08) y
-     * R05 por línea, y R06 por producto, sumando las líneas repetidas. Si algo
+     * El pedido web se puede confirmar: R01, sin clasificar, R02 (con la
+     * vigencia de R08) y R05 por línea, y R06 por producto, sumando las líneas repetidas. Si algo
      * no pasa, el veredicto es el de la primera regla que falla.
      */
     public function puedeConfirmarsePedido(DatosPedido $pedido, DateTimeImmutable $ahora): Veredicto
@@ -141,7 +141,7 @@ final class MotorReglasDispensacion
         }
 
         foreach ($pedido->lineas as $linea) {
-            $negado = $this->r01($linea->producto)
+            $negado = $this->fueraDeLaVentaEnLinea($linea->producto)
                 ?? $this->r02($linea, $pedido, $ahora)
                 ?? $this->negacion($this->precioPermitido($linea->producto));
 
@@ -157,6 +157,30 @@ final class MotorReglasDispensacion
         }
 
         return Veredicto::permitir();
+    }
+
+    /**
+     * Lo que nunca se publica ni se vende por la web, sea cual sea el resto:
+     * control especial (R01) y lo que el regente todavía no ha clasificado.
+     */
+    private function fueraDeLaVentaEnLinea(DatosProducto $producto): ?Veredicto
+    {
+        return $this->r01($producto) ?? $this->sinClasificar($producto);
+    }
+
+    /**
+     * Decisión del propietario (HU-03.1): el maestro del INVIMA no dice qué es
+     * de control especial, así que lo que llega sin clasificar puede serlo
+     * (fentanilo, morfina, clonazepam…). Hasta que el regente lo clasifique,
+     * no se vende ni se publica, como si lo fuera.
+     */
+    private function sinClasificar(DatosProducto $producto): ?Veredicto
+    {
+        if (! $producto->clasificado) {
+            return Veredicto::negar('SIN_CLASIFICAR', 'Este producto todavía no está disponible para la venta en línea.');
+        }
+
+        return null;
     }
 
     /** R01: control especial nunca se publica ni se vende por el canal web (Res. 1478 de 2006). */

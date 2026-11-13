@@ -18,8 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * Fuera de `$fillable` queda lo que decide una regla para todas las
  * droguerías a la vez: `condicion_venta` (R01–R03), `requiere_cadena_frio`
- * (R10) y `precio_maximo_regulado` (R05). Solo los escribe la importación del
- * maestro, de forma explícita.
+ * (R10), `precio_maximo_regulado` (R05) y quién y cuándo los clasificó. La
+ * fuente pública no los trae: la importación deja lo nuevo *por clasificar*
+ * (bajo fórmula y con cadena de frío, y la base no admite otra cosa) y los
+ * decide el regente (HU-03.2).
  */
 #[UseFactory(CatalogoMaestroFactory::class)]
 class CatalogoMaestro extends Model
@@ -28,11 +30,17 @@ class CatalogoMaestro extends Model
 
     protected $table = 'catalogo_maestro';
 
+    /**
+     * El grupo terapéutico dice para qué sirve el medicamento: es interno y no
+     * sale en ninguna serialización (R04, HU-03.1 criterio 7).
+     */
+    protected $hidden = ['codigo_atc'];
+
     protected $fillable = [
         'cum', 'registro_sanitario', 'expediente_invima', 'nombre_comercial', 'principio_activo',
-        'concentracion', 'unidad_medida', 'forma_farmaceutica', 'via_administracion',
+        'concentracion', 'forma_farmaceutica', 'via_administracion',
         'presentacion_comercial', 'laboratorio', 'titular_registro', 'codigo_atc',
-        'estado_registro', 'vence_registro',
+        'estado_registro', 'vence_registro', 'estado_cum',
     ];
 
     protected function casts(): array
@@ -42,7 +50,13 @@ class CatalogoMaestro extends Model
             'requiere_cadena_frio' => 'boolean',
             'precio_maximo_regulado' => 'decimal:2',
             'vence_registro' => 'immutable_date',
+            'clasificado_at' => 'immutable_datetime',
         ];
+    }
+
+    public function porClasificar(): bool
+    {
+        return $this->clasificado_at === null;
     }
 
     public function productos(): HasMany

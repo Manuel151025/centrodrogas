@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.9 · **Fecha:** 13 de noviembre de 2026 · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.10 · **Fecha:** 13 de noviembre de 2026 · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -538,13 +538,16 @@ consentimientos
 ```sql
 catalogo_maestro                      -- compartido, sin drogueria_id
   id, cum, registro_sanitario, expediente_invima,
-  nombre_comercial, principio_activo, concentracion, unidad_medida,
+  nombre_comercial, principio_activo(text), concentracion(text),
   forma_farmaceutica, via_administracion, presentacion_comercial,
   laboratorio, titular_registro,
   condicion_venta(venta_libre|bajo_formula|control_especial),
   codigo_atc, requiere_cadena_frio, precio_maximo_regulado,
-  estado_registro, vence_registro, timestamps
-  UNIQUE(cum), INDEX(principio_activo), INDEX(nombre_comercial)
+  estado_registro, vence_registro, estado_cum,
+  clasificado_at, clasificado_por, timestamps
+  UNIQUE(cum), INDEX(nombre_comercial)
+  CHECK(clasificado_at IS NOT NULL OR
+        (condicion_venta = 'bajo_formula' AND requiere_cadena_frio))  -- v2.10
 
 codigos_barras
   id, catalogo_maestro_id, codigo(unique), tipo(ean13|ean8|interno), timestamps
@@ -581,6 +584,34 @@ busquedas
 - **`navegable` es vitrina, no cumplimiento.** R03 se decide sobre cada producto; una categoría marcada navegable no hace visible un producto bajo fórmula.
 - **`codigo_atc` es interno.** El grupo terapéutico dice para qué sirve el medicamento: nunca se publica ni se usa para navegar o buscar (R04).
 - **`productos` y `categorias` nacen en la droguería actual** (trait `PerteneceADrogueria`) y fallan cerrado sin ella. `created_by` admite nulo porque la factory del módulo no puede crear usuarios sin importar un modelo de Identidad; las acciones lo exigirán.
+
+**Cómo quedó la importación del INVIMA (HU-03.1)** *(v2.10, sprint 2)*. El comando `catalogo:importar-maestro` descarga el CSV «Código Único de Medicamentos Vigentes» de datos.gov.co (o usa `--archivo`), y `ImportarMaestroInvima` lo carga en la cola. Decisiones:
+
+- **El esquema se ajustó al archivo real, medido** (noviembre de 2026: 156.913 filas, 65.774 CUM). Una fila es CUM × principio activo × rol, y las filas de un CUM no vienen juntas. `principio_activo` y `concentracion` pasan a TEXT (una combinación junta hasta 29 principios, 1.206 caracteres); `unidad_medida` sale, porque cada principio trae la suya y van dentro de la concentración ("500 mg + 65 mg"). El índice de `principio_activo` sale: la búsqueda se diseña en HU-03.3.
+- **Solo lo que se vende** (decisiones del propietario): `estadocum = Activo`, sin muestras médicas y sin lo que diga «uso institucional» o «prohibida su venta» (empaques de hospital o de programas del gobierno). Con el archivo de noviembre de 2026: 37.069 presentaciones, 2.094 institucionales excluidas.
+- **Lo nuevo entra *por clasificar*** (`clasificado_at` nulo): bajo fórmula y con cadena de frío. La base lo hace cumplir con un CHECK (sin clasificar solo puede ser bajo fórmula o control especial, y con frío), así que ningún camino deja algo sin clasificar en venta libre o a domicilio. Lo clasifica el regente (HU-03.2).
+- **Lo que está por clasificar no se vende ni se publica** (decisión del propietario): el archivo no dice qué es de control especial, y trae unas 258 presentaciones que lo son (fentanilo, morfina, clonazepam…). El motor lo niega con `SIN_CLASIFICAR`, como a R01, y `ProductoCatalogo`/`DatosProducto` llevan `clasificado` sin valor por omisión.
+- **Reimportar solo toca las columnas del INVIMA, y solo si cambiaron**: nunca la condición de venta, la cadena de frío ni el precio máximo. Importar dos veces el mismo archivo no cambia nada, ni `updated_at`, tampoco con las filas en otro orden (verificado con el archivo real). **Si cambia un dato clínico de algo clasificado** (principio activo, concentración, forma, vía), vuelve a *por clasificar*: la decisión del regente era para otro producto; si era control especial, lo sigue siendo.
+- **Falla cerrado ante un archivo raro:** una fila cortada se omite (no se rellena con vacíos), un valor que el INVIMA no usa en `estadocum` o `muestramedica` rechaza el archivo entero, y un archivo sin nada vendible también.
+- **Una importación a la vez** (candado en la acción, que respeta también `--ahora`): dos simultáneas se cruzaban en un deadlock.
+- **Cada bloque se audita dentro de su transacción**, y al final queda un resumen: si falla a mitad, lo escrito quedó auditado.
+- **`codigo_atc` está oculto** en el modelo: dice para qué sirve el medicamento (R04).
+- **El laboratorio que se muestra es el titular sin la razón social** (decisión del propietario): "GENFAR S.A" y "GENFAR S.A." quedan como "Genfar"; el titular completo queda en `titular_registro`.
+- **Se limpia el relleno del INVIMA:** "SIN DATO" pegado en los textos, unidades escritas de muchas formas ("æg" es µg) y fechas de relleno (años 1000, 3000, 9999 → sin fecha).
+- **Dos pasadas por archivos temporales** para no pasar de 128 MB, el límite habitual de un worker: agrupar todo en memoria llegaba a 304 MB; así, 58 MB y 8 segundos con el archivo real.
+- **Una entrada en la bitácora** por importación, con los conteos.
+
+**Pendientes de HU-03.1:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Pantalla del administrador para lanzar la importación y ver su avance; hoy es un comando (con `--ahora` muestra el avance en la terminal) | Con las pantallas de M04 | — |
+| 2 | Lo que desaparece del archivo (una presentación que deja de comercializarse) | HU-03.5 | — |
+| 3 | Programar la importación mensual (`schedule`) | HU-03.5 | — |
+| 4 | El CHECK exige `clasificado_at` pero no `clasificado_por`: quién clasificó lo debe exigir la acción de HU-03.2 (y la factory no tiene usuario) | HU-03.2 | — |
+| 5 | **Unas 157 presentaciones dicen para qué sirven en el propio nombre comercial** («… CONTRA LOS SÍNTOMAS DE LA GRIPA», «… MIGRAÑA»). R04 permite mostrar la marca; si el nombre registrado puede publicarse tal cual es pregunta legal antes de M06 | Antes de M06 | Asesoría legal |
+| 6 | En producción el worker debe ver la misma carpeta `storage/app/private/invima` que el comando que descarga (mismo volumen) | Runbook | — |
+| 7 | En el mostrador (M13), ¿un medicamento sin clasificar se puede vender en persona? Hoy el motor solo decide la venta en línea | M13 | Regente |
 
 **Pendientes del compliance del paso 4** *(v2.3)*. Ninguno bloquea este paso; cada uno tiene dueño y momento:
 

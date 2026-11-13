@@ -291,7 +291,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | Integración continua con MySQL 8.4 y `composer audit` (doc 07, deuda #1) | ✅ |
 | 2 | Apertura del sprint: riesgos (doc 01 §13.2) e historias de usuario de M03 y M04 (doc 09) | ✅ |
 | 2 | HU-00 · bitácora `auditoria` y `correlation_id` (doc 07 #4 y #8) | ✅ |
-| 2 | HU-03.1 · importar el maestro del INVIMA | ⏳ |
+| 2 | HU-03.1 · importar el maestro del INVIMA (lo sin clasificar no se vende) | ✅ |
+| 2 | Sistema de diseño (antes de la primera pantalla) y HU-03.2 · clasificar un medicamento | ⏳ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
@@ -312,6 +313,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 php artisan migrate:fresh --seed     # reconstruir BD de desarrollo (exige DROGUERIA_NOMBRE, _RAZON_SOCIAL y _NIT en el .env)
 php artisan db:seed --force          # en cada despliegue: droguería inicial y roles base, idempotente
 php artisan identidad:crear-administrador  # una vez, en terminal interactiva: la cuenta del administrador
+php artisan catalogo:importar-maestro --ahora  # maestro de medicamentos desde el INVIMA (datos.gov.co); sin --ahora va a la cola
 php artisan test                     # suite completa, en MySQL (base centrodrogas_testing)
 # una sola vez por máquina: CREATE DATABASE centrodrogas_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 php artisan test --filter=Motor      # reglas de dispensación

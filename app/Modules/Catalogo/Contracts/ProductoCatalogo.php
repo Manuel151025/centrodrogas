@@ -12,9 +12,13 @@ use App\Modules\Shared\Enums\CondicionVenta;
  * El dinero viaja como texto decimal con dos cifras ('12500.00'), como sale
  * de la columna `decimal(12,2)`: nunca pasa por float.
  *
- * Un producto no farmacéutico no tiene maestro: su condición es venta libre y
- * no requiere cadena de frío. `esMedicamento` es lo que distingue a quién
- * aplica R04.
+ * Un producto no farmacéutico no tiene maestro: su condición es venta libre,
+ * no requiere cadena de frío y no hay nada que clasificar. `esMedicamento` es
+ * lo que distingue a quién aplica R04.
+ *
+ * `clasificado` dice si el regente ya decidió la condición de venta y la
+ * cadena de frío del medicamento. Lo que llega del INVIMA sin clasificar no
+ * se vende ni se publica (decisión del propietario): el motor lo niega.
  */
 final readonly class ProductoCatalogo
 {
@@ -23,6 +27,7 @@ final readonly class ProductoCatalogo
         public string $nombre,
         public bool $esMedicamento,
         public CondicionVenta $condicionVenta,
+        public bool $clasificado,
         public bool $requiereCadenaFrio,
         public string $precio,
         public ?string $precioMaximoRegulado,
