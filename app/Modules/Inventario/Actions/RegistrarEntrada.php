@@ -3,6 +3,7 @@
 namespace App\Modules\Inventario\Actions;
 
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
+use App\Modules\Inventario\Consultas\LotesVendibles;
 use App\Modules\Inventario\Data\EntradaDeLote;
 use App\Modules\Inventario\Enums\EstadoLote;
 use App\Modules\Inventario\Exceptions\EntradaRechazada;
@@ -16,14 +17,18 @@ use Illuminate\Support\Facades\DB;
  * Recepción técnica de un lote (Res. 1403 de 2007, RF04-03): crea la entrada
  * del lote y su movimiento `entrada_compra`, o no crea nada.
  *
- * No se recibe un producto vencido ni uno que vence hoy, ni de un producto o
- * un proveedor de otra droguería.
+ * No se recibe un lote que no se podría vender: le deben quedar los días de
+ * vida útil que exige el motor para su tipo de producto. Tampoco de un
+ * producto o un proveedor de otra droguería.
  */
 final class RegistrarEntrada
 {
     private const COSTO = '/^\d{1,10}(\.\d{1,2})?$/';
 
-    public function __construct(private readonly ConsultaCatalogo $catalogo) {}
+    public function __construct(
+        private readonly ConsultaCatalogo $catalogo,
+        private readonly LotesVendibles $vendibles,
+    ) {}
 
     public function handle(EntradaDeLote $entrada): Lote
     {
@@ -84,13 +89,14 @@ final class RegistrarEntrada
             throw EntradaRechazada::costo($entrada->costoUnitario);
         }
 
-        // La misma frontera que Lote::scopeVendiblesEn: lo que no se podría vender no se recibe.
-        if ($entrada->fechaVencimiento->format('Y-m-d') <= Lote::dia($entrada->hoy)) {
-            throw EntradaRechazada::vencido($numeroLote, $entrada->fechaVencimiento->format('Y-m-d'));
-        }
+        $producto = $this->catalogo->producto($entrada->productoId)
+            ?? throw EntradaRechazada::productoAjeno($entrada->productoId);
 
-        if ($this->catalogo->producto($entrada->productoId) === null) {
-            throw EntradaRechazada::productoAjeno($entrada->productoId);
+        // Lo que no se podría vender no se recibe: la misma frontera que la venta.
+        if (! $this->vendibles->alcanza($producto->esMedicamento, $entrada->fechaVencimiento, $entrada->hoy)) {
+            $minimo = $this->vendibles->vencimientoMinimo($producto->esMedicamento, $entrada->hoy);
+
+            throw EntradaRechazada::vidaUtilInsuficiente($numeroLote, $entrada->fechaVencimiento->format('Y-m-d'), $minimo);
         }
 
         if (! Proveedor::query()->where('activo', true)->whereKey($entrada->proveedorId)->exists()) {

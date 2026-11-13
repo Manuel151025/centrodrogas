@@ -16,4 +16,15 @@ interface ConsultaCatalogo
      * borrado. Sin droguería actual lanza SinDrogueriaActual: falla cerrado.
      */
     public function producto(int $productoId): ?ProductoCatalogo;
+
+    /**
+     * De los productos dados, los de la droguería actual que NO son
+     * medicamentos. Se pregunta por lo que no es y no por lo que sí, para que
+     * el que no aparezca —borrado, de otra droguería, inexistente— se trate
+     * como medicamento: en la duda, la regla más estricta.
+     *
+     * @param  list<int>  $productoIds
+     * @return list<int>
+     */
+    public function noFarmaceuticos(array $productoIds): array;
 }

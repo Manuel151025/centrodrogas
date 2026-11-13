@@ -90,6 +90,34 @@ it('el "hoy" se lee en hora de Colombia, venga en la zona que venga', function (
         ->toBe([$this->producto->id => [$venceManana->id => 1]]);
 });
 
+it('de un medicamento no vende el lote al que le quedan menos de 30 días, aunque venza primero', function () {
+    $medicamento = Producto::factory()->medicamento()->create();
+    $corto = ($this->lote)(10, '2026-11-24', $medicamento->id);
+    $justo = ($this->lote)(10, '2026-11-25', $medicamento->id);
+
+    expect(($this->venderTicket)([$medicamento->id => 3]))->toBe([$medicamento->id => [$justo->id => 3]])
+        ->and($corto->fresh()->cantidad_actual)->toBe(10);
+});
+
+it('si solo quedan lotes cortos de fecha, el medicamento no se vende y lo no farmacéutico sí', function () {
+    $medicamento = Producto::factory()->medicamento()->create();
+    ($this->lote)(10, '2026-11-24', $medicamento->id);
+    $gaseosa = ($this->lote)(10, '2026-11-24');
+
+    expect(fn () => ($this->venderTicket)([$medicamento->id => 1]))->toThrow(StockInsuficiente::class)
+        ->and(($this->vender)(1))->toBe([$gaseosa->id => 1]);
+});
+
+it('un producto que Catalogo no reconoce se trata como medicamento: en la duda, 30 días', function () {
+    $borrado = Producto::factory()->create();
+    $lote = ($this->lote)(10, '2026-11-24', $borrado->id);
+    $borrado->delete();
+
+    expect(fn () => ($this->venderTicket)([$borrado->id => 1]))->toThrow(StockInsuficiente::class);
+
+    expect($lote->fresh()->cantidad_actual)->toBe(10);
+});
+
 it('nunca vende un lote bloqueado', function () {
     $bloqueado = Lote::factory()->deProducto($this->producto->id, $this->drogueria->id)->venceEl('2027-01-31')->bloqueado()->create();
     $bueno = ($this->lote)(10, '2027-06-30');

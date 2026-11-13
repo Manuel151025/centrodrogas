@@ -43,21 +43,12 @@ class Lote extends Model
     }
 
     /**
-     * Lo único que se puede vender (R12): disponible, con unidades y con fecha
-     * de vencimiento DESPUÉS del día dado. El día del vencimiento ya no se
-     * vende, y un lote cuya fecha pasó no se vende aunque nadie haya cambiado
-     * su estado a `vencido`.
-     *
-     * `fecha_vencimiento` es una columna DATE, así que basta comparar el día
-     * con `where` (y el índice se usa); `whereDate` envolvería la columna en
-     * date(). El "hoy" se lee en la zona horaria de la aplicación, venga en la
-     * que venga el objeto.
+     * Disponible y con unidades. No basta para vender: falta la fecha, que
+     * depende del producto. "Vendible" lo define Consultas\LotesVendibles.
      */
-    public function scopeVendiblesEn(Builder $consulta, DateTimeInterface $hoy): void
+    public function scopeConUnidadesDisponibles(Builder $consulta): void
     {
-        $consulta->where('estado', EstadoLote::Disponible)
-            ->where('cantidad_actual', '>', 0)
-            ->where('fecha_vencimiento', '>', self::dia($hoy));
+        $consulta->where('estado', EstadoLote::Disponible)->where('cantidad_actual', '>', 0);
     }
 
     /** El día de una fecha en la zona horaria de la aplicación (America/Bogota). */

@@ -18,12 +18,19 @@ use DateTimeImmutable;
  * base de datos, ni HTTP, ni el reloj: el "ahora" entra por parámetro.
  *
  * Cada regla está formulada para fallar del lado seguro: en la duda, prohíbe.
- * Hoy cubre R01–R06 y la vigencia de R08; las demás llegan con sus módulos.
+ * Hoy cubre R01–R06, la vigencia de R08 y la vida útil mínima de R12; las
+ * demás llegan con sus módulos.
  */
 final class MotorReglasDispensacion
 {
     /** Cada fórmula validada y cada pedido guardan con qué versión de las reglas se decidieron. */
-    public const VERSION = '2026.10-r01-r06';
+    public const VERSION = '2026.11-r01-r06-vida-util';
+
+    /** Decisión del regente (nov. 2026): a un medicamento le deben quedar 30 días para venderse. */
+    private const DIAS_VIDA_UTIL_MEDICAMENTO = 30;
+
+    /** Lo demás se vende hasta la víspera: el día del vencimiento ya no. */
+    private const DIAS_VIDA_UTIL_NO_FARMACEUTICO = 1;
 
     /**
      * Los únicos campos que la ficha pública de un medicamento puede mostrar
@@ -41,6 +48,18 @@ final class MotorReglasDispensacion
     private const CAMPOS_FICHA_NO_FARMACEUTICO = [
         'imagen_principal', 'imagenes', 'nombre', 'marca', 'presentacion', 'descripcion', 'precio',
     ];
+
+    /**
+     * R12, vida útil mínima: cuántos días le deben quedar a un lote, contando
+     * desde el día de la venta hasta su vencimiento, para poder venderse o
+     * recibirse. A un medicamento, los que fijó el regente: que el paciente
+     * alcance a terminar su tratamiento. Inventario aplica el número; el
+     * motor lo decide.
+     */
+    public function diasMinimosDeVidaUtil(bool $esMedicamento): int
+    {
+        return $esMedicamento ? self::DIAS_VIDA_UTIL_MEDICAMENTO : self::DIAS_VIDA_UTIL_NO_FARMACEUTICO;
+    }
 
     /** R01 y R05: un producto se puede publicar en la tienda. */
     public function puedePublicarse(DatosProducto $producto): Veredicto

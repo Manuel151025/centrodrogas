@@ -95,23 +95,26 @@ it('ocho cajas, tickets de dos productos en orden inverso, por las últimas tres
     expect(MovimientoInventario::get()->groupBy('documento_id')->map->count()->unique()->values()->all())->toBe([2]);
 })->group('concurrencia');
 
-it('vender un producto solo bloquea los lotes de ese producto: las otras cajas siguen vendiendo lo demás', function () {
+it('vender solo bloquea los lotes vendibles de lo que se vende: ni los de otro producto ni los cortos de fecha', function () {
     $vendido = Producto::factory()->create();
     $otro = Producto::factory()->create();
-    foreach ([$vendido, $otro] as $producto) {
+    $medicamento = Producto::factory()->medicamento()->create();
+    foreach ([$vendido, $otro, $medicamento] as $producto) {
         foreach (range(1, 6) as $mes) {
             Lote::factory()->deProducto($producto->id, $this->drogueria->id)->conUnidades(5)->venceEl("2027-0{$mes}-15")->create();
         }
     }
+    // Al medicamento le quedan menos de 30 días en este lote: no es vendible y no debe bloquearse.
+    $corto = Lote::factory()->deProducto($medicamento->id, $this->drogueria->id)->conUnidades(5)->venceEl('2026-11-10')->create();
     DB::statement('ANALYZE TABLE lotes');
 
-    $idsDelOtro = Lote::where('producto_id', $otro->id)->pluck('id')->all();
+    $idsQueNoSeTocan = [...Lote::where('producto_id', $otro->id)->pluck('id')->all(), $corto->id];
 
     // La venta queda dentro de una transacción abierta para mirar sus bloqueos antes del commit.
     DB::beginTransaction();
     try {
         app(DescontarPorFefo::class)
-            ->handle([$vendido->id => 1], new DateTimeImmutable('2026-10-26'), $this->cajero->id, 'venta_mostrador', 'POS-LOCKS');
+            ->handle([$vendido->id => 1, $medicamento->id => 1], new DateTimeImmutable('2026-10-26'), $this->cajero->id, 'venta_mostrador', 'POS-LOCKS');
 
         $bloqueos = collect(DB::select(
             "select index_name, lock_mode, lock_data from performance_schema.data_locks
@@ -128,7 +131,7 @@ it('vender un producto solo bloquea los lotes de ese producto: las otras cajas s
     $filas = $bloqueos->map(fn (object $b): int => (int) last(explode(', ', $b->lock_data)));
 
     expect($bloqueos->reject(fn (object $b): bool => str_ends_with($b->lock_mode, 'REC_NOT_GAP'))->all())->toBe([])
-        ->and($filas->intersect($idsDelOtro)->values()->all())->toBe([])
+        ->and($filas->intersect($idsQueNoSeTocan)->values()->all())->toBe([])
         ->and($bloqueos->where('index_name', 'PRIMARY')->where('lock_mode', 'X,REC_NOT_GAP'))->not->toBeEmpty();
 })->group('concurrencia');
 

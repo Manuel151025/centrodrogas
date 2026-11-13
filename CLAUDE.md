@@ -29,7 +29,7 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 
 ## Reglas normativas — lo más importante del proyecto
 
-Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Las reglas que deciden si algo se permite viven en `app/Modules/Dispensacion/MotorReglasDispensacion.php` y cada una tiene prueba unitaria con caso positivo y negativo.** Las que dependen del estado del inventario viven en Inventario: R12 (FEFO y lote vencido) y el cálculo de lo disponible que R06 compara (`Lote::scopeVendiblesEn`).
+Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Las reglas que deciden si algo se permite viven en `app/Modules/Dispensacion/MotorReglasDispensacion.php` y cada una tiene prueba unitaria con caso positivo y negativo.** Las que dependen del estado del inventario las aplica Inventario: el orden FEFO de R12 y el cálculo de lo disponible que R06 compara, en un solo predicado (`Inventario/Consultas/LotesVendibles`). Cuántos días de vida útil exige R12 lo decide el motor.
 
 | Regla | Qué obliga |
 |---|---|
@@ -44,7 +44,7 @@ Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Las r
 | R09 | Solo un usuario con registro sanitario vigente puede aprobar fórmulas |
 | R10 | Los productos con cadena de frío no salen a domicilio (solo retiro en tienda) |
 | R11 | El sitio muestra datos del establecimiento y enlace a la Entidad Territorial de Salud |
-| R12 | FEFO: se despacha primero el lote que vence primero. Lote vencido no se despacha |
+| R12 | FEFO: se despacha primero el lote que vence primero. Lote vencido no se despacha. *A un medicamento le deben quedar 30 días (decisión del regente); lo demás, hasta la víspera. Lo que no se podría vender tampoco se recibe* |
 
 Normas de origen: Resolución 1896 de 2023, Resolución 1403 de 2007, Resolución 1478 de 2006, Ley 1581 de 2012.
 
@@ -96,7 +96,7 @@ Cada módulo crea sus carpetas (`Contracts/ Actions/ Models/ Data/ Events/ Liste
 3. **Ningún módulo llama a otro para que haga algo después.** Emite un evento. Pedidos no llama a Notificaciones: publica `PedidoConfirmado`.
 4. **`Dispensacion` es puro:** recibe DTOs, devuelve un veredicto. No toca base de datos, ni HTTP, ni el reloj.
 
-El DTO que un módulo expone va en `Contracts/`, no en `Data/`: es lo único que otro módulo puede importar.
+El DTO que un módulo expone va en `Contracts/`, no en `Data/`: es lo único que otro módulo puede importar. La excepción es el motor: cualquier módulo puede usar `MotorReglasDispensacion` directamente (doc 03 §3.4, regla 4).
 
 ### El motor no lee el reloj
 
@@ -283,7 +283,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Módulo `Inventario` (FEFO, concurrencia) | ✅ |
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ✅ |
 | 1 | Seeder de roles, permisos y administrador | ✅ |
-| 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ◻ siguiente |
+| 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ⏳ en revisión |
 | 1 | Cierre del sprint: deuda técnica, README y diagramas | ◻ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |

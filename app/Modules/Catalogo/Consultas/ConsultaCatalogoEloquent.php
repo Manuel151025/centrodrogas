@@ -10,6 +10,15 @@ use LogicException;
 
 final class ConsultaCatalogoEloquent implements ConsultaCatalogo
 {
+    public function noFarmaceuticos(array $productoIds): array
+    {
+        if ($productoIds === []) {
+            return [];
+        }
+
+        return Producto::query()->whereKey($productoIds)->noFarmaceuticos()->pluck('id')->all();
+    }
+
     public function producto(int $productoId): ?ProductoCatalogo
     {
         // El global scope deja solo la droguería actual; SoftDeletes, los vigentes.

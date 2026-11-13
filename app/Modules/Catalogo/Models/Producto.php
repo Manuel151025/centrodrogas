@@ -5,6 +5,7 @@ namespace App\Modules\Catalogo\Models;
 use App\Modules\Catalogo\Database\Factories\ProductoFactory;
 use App\Support\Tenancy\PerteneceADrogueria;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,9 +54,19 @@ class Producto extends Model
         return $this->belongsTo(Categoria::class);
     }
 
-    /** La única definición: es medicamento quien está enlazado al maestro INVIMA. */
+    /**
+     * La definición de "medicamento", en sus dos formas, juntas para que
+     * cambien juntas: es medicamento quien está enlazado al maestro INVIMA.
+     * esMedicamento() para un producto ya cargado; scopeNoFarmaceuticos()
+     * para preguntarle a la base.
+     */
     public function esMedicamento(): bool
     {
         return $this->catalogo_maestro_id !== null;
+    }
+
+    public function scopeNoFarmaceuticos(Builder $consulta): void
+    {
+        $consulta->whereNull('catalogo_maestro_id');
     }
 }

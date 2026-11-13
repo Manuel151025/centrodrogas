@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Schema;
  * su costo y su fecha de ingreso (ADR-12). Si el mismo número de lote llega en
  * dos facturas, son dos filas; un retiro por alerta sanitaria las bloquea todas.
  *
- * - Lo vendible no se guarda: es la suma de los lotes disponibles que vencen
- *   después de hoy (ADR-12). Por eso el índice va por producto, estado y fecha.
+ * - Lo vendible no se guarda: es la suma de los lotes disponibles con la vida
+ *   útil mínima de su producto (ADR-12, Consultas\LotesVendibles). Por eso el
+ *   índice va por producto, estado y fecha.
  * - `drogueria_id`, que el doc 03 v2.3 no traía, con claves compuestas: un lote
  *   solo puede ser de un producto y de un proveedor de su misma droguería.
  * - CHECK cantidad_actual >= 0: la última barrera contra el stock negativo, por

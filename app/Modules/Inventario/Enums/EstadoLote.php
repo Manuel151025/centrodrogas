@@ -7,7 +7,7 @@ namespace App\Modules\Inventario\Enums;
  *
  * El estado no basta para saber si un lote se puede vender: uno `disponible`
  * cuya fecha ya pasó sigue sin venderse. Lo vendible lo decide
- * Lote::scopeVendiblesEn() con la fecha, no este enum.
+ * Consultas\LotesVendibles con la fecha y el tipo de producto, no este enum.
  */
 enum EstadoLote: string
 {

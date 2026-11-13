@@ -2,6 +2,7 @@
 
 namespace App\Modules\Inventario\Actions;
 
+use App\Modules\Inventario\Consultas\LotesVendibles;
 use App\Modules\Inventario\Enums\EstadoLote;
 use App\Modules\Inventario\Exceptions\StockInsuficiente;
 use App\Modules\Inventario\Models\Lote;
@@ -37,6 +38,8 @@ final class DescontarPorFefo
 {
     private const INTENTOS_ANTE_DEADLOCK = 3;
 
+    public function __construct(private readonly LotesVendibles $vendibles) {}
+
     /**
      * @param  array<int, int>  $lineas  [producto_id => unidades]
      * @return array<int, array<int, int>> [producto_id => [lote_id => unidades]]
@@ -54,12 +57,14 @@ final class DescontarPorFefo
                 return $yaDescontado;
             }
 
-            $candidatos = Lote::query()->whereIn('producto_id', array_keys($lineas))->vendiblesEn($hoy)->pluck('id');
+            // "Vendible" se define una sola vez (LotesVendibles) y se exige dos:
+            // al elegir candidatos y otra vez con el bloqueo puesto.
+            $vendibles = $this->vendibles->de(array_keys($lineas), $hoy);
+            $candidatos = (clone $vendibles)->pluck('id');
 
-            $lotesPorProducto = Lote::query()
+            $lotesPorProducto = (clone $vendibles)
                 ->forceIndex('PRIMARY')
                 ->whereKey($candidatos)
-                ->vendiblesEn($hoy)
                 ->enOrdenFefo()
                 ->lockForUpdate()
                 ->get()

@@ -86,6 +86,20 @@ it('un medicamento cuyo maestro no carga falla cerrado en vez de reportarse como
     expect(fn () => consultarProducto($producto->id))->toThrow(LogicException::class);
 });
 
+it('de una lista de productos dice cuáles no son medicamentos, y calla sobre los que no reconoce', function () {
+    $panales = Producto::factory()->create();
+    $medicamento = Producto::factory()->medicamento()->create();
+    $deOtra = Producto::factory()->deDrogueria(Drogueria::factory()->create())->create();
+    $borrado = tap(Producto::factory()->create())->delete();
+    // No farmacéutico de la misma droguería, pero no preguntado: no debe aparecer.
+    Producto::factory()->create();
+
+    $ids = [$panales->id, $medicamento->id, $deOtra->id, $borrado->id, 999_999];
+
+    expect(app(ConsultaCatalogo::class)->noFarmaceuticos($ids))->toBe([$panales->id])
+        ->and(app(ConsultaCatalogo::class)->noFarmaceuticos([]))->toBe([]);
+});
+
 it('sin droguería actual no responde: falla cerrado', function () {
     $producto = Producto::factory()->create();
     app()->forgetScopedInstances();

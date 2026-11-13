@@ -57,13 +57,25 @@ it('registra el lote disponible y su entrada, con proveedor, factura y quién lo
         ->and($movimiento->lote_id)->toBe($lote->id);
 });
 
-it('no recibe un producto vencido ni uno que vence hoy; sí uno que vence mañana', function () {
+it('no recibe un medicamento al que le queden menos de 30 días; con 30 justos, sí', function () {
+    // Hoy es 2026-10-26: 29 días después es el 24 de noviembre; 30, el 25.
     expect(fn () => ($this->registrar)(['fechaVencimiento' => new DateTimeImmutable('2026-10-25')]))->toThrow(EntradaRechazada::class)
-        ->and(fn () => ($this->registrar)(['fechaVencimiento' => new DateTimeImmutable('2026-10-26')]))->toThrow(EntradaRechazada::class);
+        ->and(fn () => ($this->registrar)(['fechaVencimiento' => new DateTimeImmutable('2026-10-27')]))->toThrow(EntradaRechazada::class)
+        ->and(fn () => ($this->registrar)(['fechaVencimiento' => new DateTimeImmutable('2026-11-24')]))->toThrow(EntradaRechazada::class);
 
     expect(Lote::count())->toBe(0);
 
-    ($this->registrar)(['fechaVencimiento' => new DateTimeImmutable('2026-10-27')]);
+    ($this->registrar)(['fechaVencimiento' => new DateTimeImmutable('2026-11-25')]);
+    expect(Lote::count())->toBe(1);
+});
+
+it('lo no farmacéutico se recibe hasta la víspera de su vencimiento, no el día que vence', function () {
+    $gaseosa = Producto::factory()->create();
+
+    expect(fn () => ($this->registrar)(['productoId' => $gaseosa->id, 'fechaVencimiento' => new DateTimeImmutable('2026-10-26')]))
+        ->toThrow(EntradaRechazada::class);
+
+    ($this->registrar)(['productoId' => $gaseosa->id, 'fechaVencimiento' => new DateTimeImmutable('2026-10-27')]);
     expect(Lote::count())->toBe(1);
 });
 

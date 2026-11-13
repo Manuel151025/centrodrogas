@@ -13,7 +13,8 @@ interface ConsultaInventario
 {
     /**
      * Unidades vendibles de cada producto de la droguería actual en el día
-     * dado: lotes disponibles que vencen después de ese día (R12). Un producto
+     * dado: lotes disponibles con la vida útil mínima que exige el motor (R12,
+     * Consultas\LotesVendibles). Un producto
      * sin lotes, o de otra droguería, aparece con 0. Cuando existan las
      * reservas de Pedidos (ADR-12), se descontarán aquí (R06).
      *

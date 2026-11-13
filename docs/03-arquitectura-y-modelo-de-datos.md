@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.7 · **Fecha:** 27 de octubre de 2026 · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.8 · **Fecha:** 12 de noviembre de 2026 · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -127,7 +127,7 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 ### ADR-12 · Lo vendible se calcula; la reserva son filas; un lote por entrada — **Aceptada** *(v2.5)*
 **Contexto:** ADR-11 dejó el stock en Inventario sin decir cómo se representa.
 **Decisión:**
-1. **Lo vendible no se guarda:** es la suma de `cantidad_actual` de los lotes disponibles que vencen después de hoy (`Lote::scopeVendiblesEn`). Un contador `stock` sería una segunda fuente de verdad y no se vence solo: un lote que vence a medianoche exigiría un job que lo descuente, y si el job falla, se vende vencido.
+1. **Lo vendible no se guarda:** es la suma de `cantidad_actual` de los lotes disponibles cuya fecha alcanza la vida útil mínima de su producto (`Inventario/Consultas/LotesVendibles`, v2.8). Un contador `stock` sería una segunda fuente de verdad y no se vence solo: un lote que vence a medianoche exigiría un job que lo descuente, y si el job falla, se vende vencido.
 2. **La reserva de pedidos web son filas** (`reservas`, una por pedido y producto, única), no un contador: un contador se desfasa con un reintento; una fila única es idempotente y auditable. "Reservado" es la suma de las activas. Nace con Pedidos (sprint 5).
 3. **Una fila de lote por entrada:** el mismo número de lote en dos facturas son dos filas, cada una con su proveedor, costo y fecha de ingreso, que es lo que piden la recepción técnica y la devolución al proveedor. El retiro por alerta sanitaria bloquea todas las filas de ese número.
 4. **`existencias` nace con su primer uso** (`stock_minimo` y `ubicacion_fisica` con las alertas del sprint 2). El costo promedio se calcula de los lotes.
@@ -380,14 +380,16 @@ El componente más importante del sistema. Es la traducción del marco legal a c
 | **R09** | Solo un usuario con rol Director Técnico y registro sanitario vigente puede aprobar una fórmula | Res. 1403/2007; Res. 1896/2023 art. 23 | Acción de validar |
 | **R10** | Un producto `requiere_cadena_frio` no admite envío a domicilio *[S11]* | Res. 1896/2023 art. 23 | Checkout y asignación de entrega |
 | **R11** | El sitio debe exhibir datos de contacto del establecimiento y enlace a la Entidad Territorial de Salud | Res. 1896/2023 art. 24 | Pie de página y ficha |
-| **R12** | Un lote vencido no se despacha; el descuento usa FEFO | Res. 1403/2007 | Alistamiento |
+| **R12** | Un lote vencido no se despacha; el descuento usa FEFO. *(v2.8)* A un medicamento le deben quedar 30 días para venderse o recibirse; lo demás, hasta la víspera | Res. 1403/2007; decisión del regente | Alistamiento, venta, disponibilidad y recepción |
 
 ```php
 namespace App\Modules\Dispensacion;
 
 final class MotorReglasDispensacion          // v2.6: así quedó tras el paso 6
 {
-    public const VERSION = '2026.10-r01-r06';
+    public const VERSION = '2026.11-r01-r06-vida-util';
+
+    public function diasMinimosDeVidaUtil(bool $esMedicamento): int;                     // R12: 30 o 1 (v2.8)
 
     public function puedePublicarse(DatosProducto $p): Veredicto;                        // R01, R05
     public function precioPermitido(DatosProducto $p): Veredicto;                        // R05
@@ -419,7 +421,7 @@ final class MotorReglasDispensacion          // v2.6: así quedó tras el paso 6
 | 1 | Vender con registro INVIMA no vigente (§6.4 #5): falta saber qué estados de `estado_registro` permiten vender; entonces `DatosProducto` trae el estado y el motor lo niega | Cuando responda la asesoría legal | Asesoría legal |
 | 2 | Unidad y canal del precio máximo (§6.4 #6): R05 compara precio y máximo de la misma presentación que se vende; vender fraccionado (tabletas sueltas) exigiría otra comparación. Mientras no haya venta fraccionada, no hay riesgo | Antes de vender fraccionado | Asesoría legal |
 | 3 | `precio_anterior` (§6.4 #8): un medicamento no aparece en promociones (R03), pero una tarjeta de resultado de búsqueda podría mostrar el precio tachado. Va en la lista de campos de M06 | M06 | Asesoría legal |
-| 4 | ✅ *Decidido por el regente:* **30 días** de vida útil mínima para vender un lote (§6.5 #1). Con eso, "vendible" pasa a un solo predicado (§6.5 #13), usado por el FEFO, la disponibilidad y la recepción | Pieza corta tras el paso 7 | Regente |
+| 4 | ✅ *Hecho (v2.8):* **30 días** de vida útil mínima para vender o recibir un medicamento; lo demás, hasta la víspera. El número vive en el motor (`diasMinimosDeVidaUtil`) y "vendible" en un solo predicado (`LotesVendibles`) | — | Regente |
 | 5 | R07 (cantidad aprobada y ya dispensada por fórmula) y titular de la fórmula: hoy una fórmula validada respalda cualquier cantidad y cualquier pedido | M10 | — |
 
 **El reloj entra por parámetro** *(v2.1)*. El motor no consulta la hora: el "ahora" llega en la firma —o dentro del DTO— como cualquier otro dato. Todas sus fechas son `DateTimeImmutable`; nunca Carbon ni `now()`, que la regla de pureza tampoco deja pasar. Así R08 es una comparación pura entre `vence_at` y `$ahora`, R09 compara la vigencia del registro sanitario con `$ahora`, y cada regla se prueba en cualquier fecha sin congelar el tiempo ni simular nada. Lo verifica la prueba de arquitectura *el motor nunca consulta el reloj* (§3.5).
@@ -614,7 +616,7 @@ importaciones
 **Cómo quedó en el paso 5** *(v2.5)*. Existen `proveedores`, `lotes` y `movimientos_inventario`; las acciones `RegistrarEntrada` (recepción técnica), `DescontarPorFefo` y `BloquearLote` (retiro por alerta sanitaria); y el contrato `ConsultaInventario::disponibles(ids, hoy)`. Decisiones:
 
 - **`drogueria_id` en `lotes`**, que la v2.4 no traía, con claves compuestas hacia `productos` y `proveedores`: un lote solo puede ser de un producto y de un proveedor de su droguería. `productos` gana `UNIQUE(drogueria_id, id)` para eso.
-- **Lo vendible se decide por fecha, no por estado:** un lote `disponible` cuya fecha ya pasó no se vende aunque ningún job lo haya marcado `vencido`. **El día del vencimiento ya no se vende**, y no se recibe un producto que vence hoy.
+- **Lo vendible se decide por fecha, no por estado:** un lote `disponible` cuya fecha ya pasó no se vende aunque ningún job lo haya marcado `vencido`. *(v2.8)* A un medicamento le deben quedar 30 días; lo demás se vende hasta la víspera. Lo que no se podría vender tampoco se recibe.
 - **La base hace cumplir lo crítico:** movimientos inmutables por triggers (no solo por el modelo); `cantidad_actual` con signo y `CHECK >= 0`, porque sin modo estricto una columna sin signo recorta un negativo a 0 en silencio (se demostró); y cada movimiento verifica su propia aritmética al crearse.
 - **El número de lote se normaliza** (sin espacios a los lados, en mayúsculas) al recibir y al bloquear.
 - **Bloquear no deja movimiento** (no mueve unidades): deja quién, cuándo y por qué en el lote, y conserva el primer motivo.
@@ -626,7 +628,7 @@ importaciones
 
 | # | Pendiente | Cuándo | Quién decide |
 |---|---|---|---|
-| 1 | ✅ *Decidido por el regente:* un mínimo fijo de días de vida útil para dispensar (el número de días, por fijar). Reemplaza la frontera "vence después de hoy" | Paso 6 (motor) | Regente |
+| 1 | ✅ *Hecho (v2.8):* 30 días de vida útil mínima para vender o recibir un medicamento | — | Regente |
 | 2 | Registro diario de temperatura y humedad del área y de la nevera (Res. 1403 de 2007) | Sprint 2 | Regente |
 | 3 | Ajustes de inventario (RF04-06) con motivo y responsable; sobre control especial, solo el regente | Sprint 2 · M16 | Regente |
 | 4 | Retiro por alerta sanitaria: además de bloquear, saber a quién se vendió el lote. Se deriva de los movimientos (lote → documento de venta); un `pedido_items.lote_id` sería una segunda fuente | Sprint 5 | — |
@@ -638,7 +640,10 @@ importaciones
 | 10 | Cada alerta sanitaria, también la segunda sobre un lote ya bloqueado, queda en una bitácora inmutable: hoy solo queda el primer motivo en el lote | Con `auditoria` (RF02-05) | — |
 | 11 | La aritmética del movimiento (saldo nuevo = anterior ± cantidad) la verifica el modelo, no la base: un INSERT escrito a mano la salta. Un CHECK por tipo duplicaría `TipoMovimiento::signo()` en SQL | Si aparece un camino que escriba sin el modelo | — |
 | 12 | Cuando existan las reservas (ADR-12), se descuentan en dos lugares: en `ConsultaInventario` y en `DescontarPorFefo`. Que salgan de un solo scope | Sprint 5 | — |
-| 13 | "El día del vencimiento ya no se vende" está en `Lote::scopeVendiblesEn` (SQL) y en `RegistrarEntrada` (PHP). Cuando llegue la vida útil mínima (pendiente 1), un solo predicado | Paso 6 | — |
+| 13 | ✅ *Hecho (v2.8):* "vendible" vive en un solo predicado, `Consultas\LotesVendibles`: `de()` para la venta y la disponibilidad, `alcanza()` para la recepción. "Qué es medicamento" vive en el modelo `Producto`, en sus formas PHP y SQL juntas | — | — |
+| 15 | **El corte de 30 días y las alertas de vencimiento (RF04-08).** Con el corte en 30 días, la alerta "vence en 30 días" llega el último día en que el medicamento se puede vender. Después el lote sigue `disponible` pero sale de la venta sin movimiento ni cambio de estado. Hace falta: contar las alertas desde el corte (vencimiento mínimo + 90/60/30), un listado de "no vendibles por vida útil" que lleve a devolución o baja, y un mensaje claro en el mostrador en vez de "no hay unidades" | Sprint 2 (alertas) · M13 | Regente |
+| 16 | Lo que no está en el maestro INVIMA (dispositivos médicos, suplementos, fitoterapéuticos) se vende hasta la víspera, como un no farmacéutico. Y un medicamento recibido con 30 días justos solo se puede vender ese día | Por confirmar | Regente |
+| 17 | Los lotes de un producto borrado (borrado lógico) se siguen vendiendo en el mostrador, con la regla de medicamento. ¿Un producto borrado debería venderse? | Sprint 2 | Propietario |
 | 14 | Quién recibe una entrada (`recibidoPor`) no se valida contra el personal de la droguería: hace falta un contrato de Identidad | Sprint 2 | — |
 
 ### 6.6 Módulo Formulas
@@ -802,11 +807,12 @@ Hay **3 cajas vendiendo al mismo tiempo** sobre la misma base *[S13]*, más la t
 DB::transaction(function () use ($lineas, $hoy) {          // [producto_id => unidades]
     // 0) Idempotencia: si este documento ya se descontó, se devuelve lo de entonces.
     // 1) Candidatos de TODOS los productos del documento, sin bloquear.
-    $ids = Lote::whereIn('producto_id', array_keys($lineas))->vendiblesEn($hoy)->pluck('id');
+    $vendibles = $lotesVendibles->de(array_keys($lineas), $hoy);   // v2.8: un solo predicado
+    $ids = (clone $vendibles)->pluck('id');
 
     // 2) Bloqueo forzado por clave primaria: recorrido en orden de id, solo record
     //    locks, y la condición de vendible se reevalúa con la última versión.
-    $lotes = Lote::forceIndex('PRIMARY')->whereKey($ids)->vendiblesEn($hoy)
+    $lotes = (clone $vendibles)->forceIndex('PRIMARY')->whereKey($ids)
         ->enOrdenFefo()->lockForUpdate()->get()->groupBy('producto_id');
 
     // 3) Si a una sola línea no le alcanza, no se descuenta nada.

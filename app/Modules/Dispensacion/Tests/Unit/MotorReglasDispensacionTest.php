@@ -132,6 +132,13 @@ describe('R02: bajo fórmula solo con una fórmula validada y vigente que lo res
     })->with(['la mala primero' => true, 'la mala al final' => false]);
 });
 
+// --- R12 · vida útil mínima -------------------------------------------------
+
+it('R12: a un medicamento le deben quedar 30 días para venderse; a lo demás, uno', function () {
+    expect(motorDeReglas()->diasMinimosDeVidaUtil(esMedicamento: true))->toBe(30)
+        ->and(motorDeReglas()->diasMinimosDeVidaUtil(esMedicamento: false))->toBe(1);
+});
+
 // --- R03 · exhibición ------------------------------------------------------
 
 describe('R03: un medicamento solo aparece en la búsqueda', function () {

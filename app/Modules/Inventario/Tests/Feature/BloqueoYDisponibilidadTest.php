@@ -82,7 +82,7 @@ it('un lote ya bloqueado conserva su primer motivo', function () {
         ->and($lote->fresh()->motivo_bloqueo)->toBe('Avería en bodega');
 });
 
-it('la disponibilidad suma solo lotes vendibles y responde por varios productos en una consulta', function () {
+it('la disponibilidad suma solo lotes vendibles y responde por varios productos con dos consultas', function () {
     $otroProducto = Producto::factory()->create();
     $sinLotes = Producto::factory()->create();
     ($this->lote)(5, '2027-01-31', 'A1');
@@ -98,7 +98,18 @@ it('la disponibilidad suma solo lotes vendibles y responde por varios productos 
 
     expect(($this->disponibles)([$this->producto->id, $otroProducto->id, $sinLotes->id]))
         ->toBe([$this->producto->id => 12, $otroProducto->id => 4, $sinLotes->id => 0])
-        ->and($consultas)->toBe(1);
+        // Una a Catalogo (qué no es medicamento) y una a los lotes, sean cuantos sean los productos.
+        ->and($consultas)->toBe(2);
+});
+
+it('la disponibilidad de un medicamento no cuenta los lotes a los que les quedan menos de 30 días', function () {
+    $medicamento = Producto::factory()->medicamento()->create();
+    ($this->lote)(5, '2026-11-24', 'CORTO', $medicamento->id);
+    ($this->lote)(7, '2026-11-25', 'JUSTO', $medicamento->id);
+    ($this->lote)(9, '2026-11-24', 'GASEOSA');
+
+    expect(($this->disponibles)([$medicamento->id, $this->producto->id]))
+        ->toBe([$medicamento->id => 7, $this->producto->id => 9]);
 });
 
 it('la disponibilidad no cuenta lotes de otra droguería y falla cerrado sin droguería actual', function () {

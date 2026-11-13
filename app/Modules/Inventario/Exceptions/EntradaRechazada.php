@@ -7,9 +7,9 @@ use DomainException;
 /** La recepción técnica rechaza el lote (Res. 1403 de 2007). No se registró nada. */
 final class EntradaRechazada extends DomainException
 {
-    public static function vencido(string $numeroLote, string $vence): self
+    public static function vidaUtilInsuficiente(string $numeroLote, string $vence, string $minimo): self
     {
-        return new self("El lote {$numeroLote} vence el {$vence}: no se recibe un producto vencido ni uno que vence hoy.");
+        return new self("El lote {$numeroLote} vence el {$vence} y no se podría vender: solo se recibe lo que vence el {$minimo} o después.");
     }
 
     public static function cantidad(int $cantidad): self
