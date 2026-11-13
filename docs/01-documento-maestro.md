@@ -436,16 +436,38 @@ Llevar esta lista a la primera reunión. Las respuestas cambian el alcance, el p
 
 ## 13. Riesgos
 
-| Riesgo | Impacto | Mitigación |
-|---|---|---|
-| El propietario no valida el proyecto o no tiene presupuesto | Crítico | **Hacer la Fase 0 antes de construir nada.** No invertir semanas en código sin acuerdo |
-| El catálogo no se mantiene actualizado | Crítico | Que la carga sea trivial (§6) + inventario unificado con el mostrador, para que actualizar sea consecuencia de vender, no una tarea extra |
-| El OCR de fórmulas manuscritas falla más de lo esperado | Alto | Validación humana desde el diseño; vender "ahorro de tiempo", no "lectura automática" |
-| Incumplimiento normativo | Alto | Motor de reglas en el dominio, revisión con el director técnico, bloqueo duro de control especial |
-| Fuga de datos de salud | Alto | Cifrado, acceso mínimo, auditoría, purga, consentimiento explícito |
-| Baja adopción de pago en línea en Caquetá | Medio | Contraentrega desde el día uno |
-| Alcance que crece sin control | Medio | Fases con criterio de aceptación explícito y firmado |
-| Dependencia de una sola persona (tú) | Medio | Documentación, pruebas automatizadas, código legible |
+Se revisa al abrir cada sprint (skill `operations:risk-assessment`). Nivel = probabilidad × impacto: alta × alto es **crítico**; alta × medio o media × alto, **alto**; media × medio o baja × alto, **medio**; lo demás, **bajo**.
+
+### 13.1 Riesgos del proyecto
+
+| Riesgo | Nivel | Mitigación | Estado (sprint 2) |
+|---|---|---|---|
+| El propietario no valida el proyecto o no tiene presupuesto | Crítico | **Hacer la Fase 0 antes de construir nada.** No invertir semanas en código sin acuerdo | Mitigado: el propietario participa y decide (vida útil, domicilios, clasificación de lo exhibible) |
+| El catálogo no se mantiene actualizado | Crítico | Que la carga sea trivial (§6) + inventario unificado con el mostrador, para que actualizar sea consecuencia de vender, no una tarea extra | Abierto: se juega en M03, M04 y M05 (ver 13.2) |
+| El OCR de fórmulas manuscritas falla más de lo esperado | Alto | Validación humana desde el diseño; vender "ahorro de tiempo", no "lectura automática" | Abierto (sprint 7) |
+| Incumplimiento normativo | Alto | Motor de reglas en el dominio, revisión con el director técnico, bloqueo duro de control especial | Parcial: R01–R06, R08 (vigencia) y R12 en el motor con pruebas; tres preguntas esperan asesoría legal (doc 07) |
+| Fuga de datos de salud | Alto | Cifrado, acceso mínimo, auditoría, purga, consentimiento explícito | Parcial: documento cifrado y consentimientos versionados; falta `auditoria` (doc 07 #4) |
+| Baja adopción de pago en línea en Caquetá | Medio | Contraentrega desde el día uno | Abierto (sprint 5) |
+| Alcance que crece sin control | Medio | Fases con criterio de aceptación explícito y firmado | Abierto |
+| Dependencia de una sola persona (tú) | Medio | Documentación, pruebas automatizadas, código legible | Parcial: README, diagramas y deuda documentados; la integración continua corre desde el sprint 2 |
+
+### 13.2 Riesgos del sprint 2 (M03 catálogo maestro + M04 productos e inventario)
+
+Hallazgo que los origina: el conjunto de datos abiertos **«Código Único de Medicamentos Vigentes»** del INVIMA (datos.gov.co, `i7cb-raxc`, actualización mensual, ~157 000 filas a octubre de 2026) trae 29 columnas: expediente, producto, titular, registro, fechas, estado del registro y del CUM, ATC, vía, principio activo, concentración, forma farmacéutica, presentación, entre otras. **No trae condición de venta, ni marca de control especial, ni código de barras, ni precio máximo.** Y `catalogo_maestro.condicion_venta` es obligatoria.
+
+| # | Riesgo | Prob. | Imp. | Nivel | Mitigación | Responsable |
+|---|---|---|---|---|---|---|
+| S2-1 | **Condición de venta mal clasificada al importar el maestro.** Como la fuente no la trae, un importador que asuma `venta_libre` exhibiría y vendería sin fórmula medicamentos que la exigen (R02, R03), y uno de control especial podría publicarse (R01) | Alta | Alto | **Crítico** | Ningún registro entra como `venta_libre` por defecto: entra como `bajo_formula` (el lado seguro: no se exhibe y exige fórmula) y marcado como *por clasificar*. Solo el regente lo pasa a `venta_libre`. Control especial se cruza con el listado del Fondo Nacional de Estupefacientes (Res. 1478 de 2006) y además lo confirma el regente. Prueba: importar un registro nuevo nunca lo deja en venta libre | Desarrollador · regente |
+| S2-2 | **El código de barras no viene en el maestro.** El criterio de RF03-04 («escanear un EAN-13 de una caja real identifica la referencia») no se cumple con datos públicos | Alta (cierto) | Medio | **Alto** | El EAN se **aprende**: se asocia la primera vez que se escanea una caja al recibirla, y desde ahí el mostrador lo reconoce. Ajustar el criterio de aceptación del doc 04. Va junto con la deuda #11 (EAN de lo no farmacéutico) | Desarrollador |
+| S2-3 | **Forma y volumen del conjunto de datos.** Unas 157 000 filas, con indicios de una fila por principio activo (las combinaciones se repetirían). Una importación ingenua duplicaría presentaciones, y la búsqueda tolerante a errores en menos de 300 ms (RF03-05) no está garantizada en MySQL | Media | Medio | **Medio** | Antes de diseñar el importador, descargar el CSV y medir: filas por CUM, valores de `estadocum`, nulos. Agrupar por expediente + consecutivo CUM. Importar en cola, por bloques e idempotente por CUM. Medir la búsqueda con los datos reales, no con 10 de prueba | Desarrollador |
+| S2-4 | **La actualización mensual cambia el estado de un registro** (vencido, cancelado) y la droguería sigue vendiéndolo | Media | Alto | **Alto** | La actualización solo toca columnas del maestro, nunca precio ni stock (RF03-06). Todo cambio de `estado_registro` deja rastro y avisa al regente. Qué estados permiten vender espera asesoría legal (doc 07, deuda bloqueada) | Desarrollador · asesoría legal |
+| S2-5 | **El precio máximo regulado no está en el maestro** y su unidad (caja o unidad mínima) está sin resolver: R05 no protege nada si el campo está vacío | Media | Alto | **Alto** | En el sprint 2, el regente lo captura a mano para los productos regulados que la droguería vende. La unidad, con la asesoría legal antes de vender fraccionado. La fuente oficial (circulares de la Comisión Nacional de Precios) se evalúa como importación en M05 | Regente · asesoría legal |
+| S2-6 | **Pantallas de M04 antes que la bitácora `auditoria`.** Cambios de precio, bloqueos de lote y ajustes de inventario quedarían sin rastro inmutable (RF02-05, RF04-06, RF04-12) | Alta | Medio | **Alto** | `auditoria` y `correlation_id` van antes de la primera pantalla (doc 07, #4 y #8) | Desarrollador |
+| S2-7 | **Clasificar le cae al regente**, que es también el propietario y el que atiende. Si la cola *por clasificar* es de miles, no avanza y la tienda arranca vacía | Media | Medio | **Medio** | No se clasifica el maestro entero: solo lo que la droguería activa. Se empieza por lo no farmacéutico (pañales: no necesita clasificación) y por las ~200 referencias de más rotación. Medir el tiempo por referencia en la primera sesión real | Propietario · desarrollador |
+| S2-8 | **Fotos de producto tomadas de internet.** Las fotos de los laboratorios tienen derechos, y R04 limita la ficha a la cara principal del empaque | Media | Bajo | **Bajo** | Fotos propias de la caja, tomadas en la droguería al recibir. Si un laboratorio da autorización por escrito, se usan las suyas | Propietario |
+| S2-9 | ~~**La integración continua no está verificada.**~~ **Cerrado** el 13 de noviembre de 2026: el primer build en GitHub salió en verde (pruebas en MySQL 8.4 y `composer audit`) | — | — | — | — | — |
+
+**Decisión del propietario sobre S2-1** (13 de noviembre de 2026): todo registro del maestro entra como `bajo_formula` y *por clasificar*; solo el regente lo pasa a `venta_libre`; control especial se cruza con el listado del FNE y lo confirma el regente.
 
 ---
 
@@ -458,6 +480,7 @@ Llevar esta lista a la primera reunión. Las respuestas cambian el alcance, el p
 - [Resolución 1403 de 2007: lo que toda droguería debe cumplir](https://www.clubdeldroguista.com/resolucion-1403-de-2007-lo-que-toda-drogueria-debe-cumplir/)
 - [Resolución 1478 de 2006 — Medicamentos de control especial (PDF)](https://www.invima.gov.co/invima_website/static/attachments/normatividad_normatividad_interna/resolucion_20001478_20de_202006_1.pdf)
 - [Fondo Nacional de Estupefacientes — MinSalud](https://www.minsalud.gov.co/salud/MT/Paginas/fondo-nacional-de-estupefacientes-fne.aspx)
+- [Código Único de Medicamentos Vigentes — INVIMA, datos abiertos (metadatos y columnas)](https://www.datos.gov.co/api/views/i7cb-raxc.json)
 - [Ley 1581 de 2012 — Protección de Datos Personales](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981)
 - [Preguntas frecuentes sobre protección de datos — SIC](https://sic.gov.co/preguntas-frecuentes-pdp)
 - [Control de publicidad de medicamentos — INVIMA](https://www.invima.gov.co/productos-vigilados/medicamentos-y-productos-biologicos/control-de-publicidad)

@@ -287,8 +287,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Seeder de roles, permisos y administrador | ✅ |
 | 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ✅ |
 | 1 | Cierre del sprint: deuda técnica, README y diagramas | ✅ |
-| 2 | Integración continua con MySQL 8.4 y `composer audit` (doc 07, deuda #1) | ⏳ falta el primer push |
-| 2 | Apertura del sprint: riesgos e historias de usuario de M03 y M04 | ◻ |
+| 2 | Integración continua con MySQL 8.4 y `composer audit` (doc 07, deuda #1) | ✅ |
+| 2 | Apertura del sprint: riesgos e historias de usuario de M03 y M04 | ⏳ riesgos listos (doc 01 §13.2) |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
