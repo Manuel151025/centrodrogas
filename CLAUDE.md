@@ -290,7 +290,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Cierre del sprint: deuda técnica, README y diagramas | ✅ |
 | 2 | Integración continua con MySQL 8.4 y `composer audit` (doc 07, deuda #1) | ✅ |
 | 2 | Apertura del sprint: riesgos (doc 01 §13.2) e historias de usuario de M03 y M04 (doc 09) | ✅ |
-| 2 | HU-00 · bitácora `auditoria` y `correlation_id` (doc 07 #4 y #8) | ⏳ |
+| 2 | HU-00 · bitácora `auditoria` y `correlation_id` (doc 07 #4 y #8) | ✅ |
+| 2 | HU-03.1 · importar el maestro del INVIMA | ⏳ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |

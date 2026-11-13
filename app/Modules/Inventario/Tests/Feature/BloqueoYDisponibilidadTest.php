@@ -10,8 +10,11 @@ use App\Modules\Inventario\Exceptions\BloqueoSinMotivo;
 use App\Modules\Inventario\Exceptions\LoteNoEncontrado;
 use App\Modules\Inventario\Exceptions\StockInsuficiente;
 use App\Modules\Inventario\Models\Lote;
+use App\Modules\Inventario\Models\MovimientoInventario;
+use App\Support\Auditoria\RegistroAuditoria;
 use App\Support\Tenancy\Drogueria;
 use App\Support\Tenancy\SinDrogueriaActual;
+use App\Support\Trazabilidad\CorrelationId;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -80,6 +83,40 @@ it('un lote ya bloqueado conserva su primer motivo', function () {
 
     expect($bloqueadas)->toBe(0)
         ->and($lote->fresh()->motivo_bloqueo)->toBe('Avería en bodega');
+});
+
+it('cada alerta queda en la bitácora, también la segunda sobre un lote ya bloqueado', function () {
+    $lote = ($this->lote)(5, '2027-01-31', 'A123');
+
+    app(BloquearLote::class)->handle($this->producto->id, 'A123', ' Avería en bodega ', $this->regente->id, new DateTimeImmutable);
+    app(BloquearLote::class)->handle($this->producto->id, 'A123', 'Alerta sanitaria INVIMA', $this->regente->id, new DateTimeImmutable);
+
+    $registros = RegistroAuditoria::query()->orderBy('id')->get();
+
+    expect($registros)->toHaveCount(2)
+        ->and($registros->pluck('accion')->all())->toBe(['lote.bloqueado', 'lote.alerta_adicional'])
+        ->and($registros->pluck('modelo_id')->all())->toBe([(string) $lote->id, (string) $lote->id])
+        ->and($registros->pluck('user_id')->all())->toBe([$this->regente->id, $this->regente->id])
+        ->and($registros[0]->antes_json)->toBe(['estado' => 'disponible'])
+        ->and($registros[0]->despues_json)->toEqual(['estado' => 'bloqueado', 'motivo' => 'Avería en bodega'])
+        ->and($registros[1]->despues_json)->toBe(['motivo' => 'Alerta sanitaria INVIMA']);
+});
+
+it('un bloqueo que no encuentra el lote no deja auditoría', function () {
+    ($this->lote)(5, '2027-01-31', 'A123');
+
+    expect(fn () => app(BloquearLote::class)->handle($this->producto->id, 'NO-EXISTE', 'Alerta', $this->regente->id, new DateTimeImmutable))
+        ->toThrow(LoteNoEncontrado::class);
+
+    expect(RegistroAuditoria::count())->toBe(0);
+});
+
+it('cada movimiento de inventario lleva el correlation_id de lo que lo causó', function () {
+    ($this->lote)(5, '2027-01-31', 'A123');
+
+    app(DescontarPorFefo::class)->handle([$this->producto->id => 2], $this->hoy, $this->regente->id, 'venta_mostrador', 'POS-9');
+
+    expect(MovimientoInventario::sole()->correlation_id)->toBe(CorrelationId::actual());
 });
 
 it('la disponibilidad suma solo lotes vendibles y responde por varios productos con dos consultas', function () {

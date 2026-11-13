@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Schema;
  *   un movimiento no puede decir otra droguería ni otro producto que su lote.
  * - Idempotencia por documento (regla 10): una misma venta no descuenta dos
  *   veces el mismo lote. UNIQUE(drogueria, documento, tipo, lote).
- * - `correlation_id` queda nulo hasta que exista el middleware que lo genera.
+ * - `correlation_id` lo llena el modelo al crearse; desde HU-00 es obligatorio
+ *   (migración 2026_11_13_000200).
  */
 return new class extends Migration
 {

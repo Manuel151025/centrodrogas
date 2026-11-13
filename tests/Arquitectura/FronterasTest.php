@@ -247,6 +247,14 @@ arch('ningún módulo importa modelos de otro módulo', function () {
     }
 });
 
+// --- Bitácora ---------------------------------------------------------------
+
+// La revisión de lo que entra a `auditoria` (claves prohibidas, objetos,
+// largos) vive en Bitacora. Un `new RegistroAuditoria` en otro lado la salta.
+arch('la bitácora solo se escribe por Bitacora')
+    ->expect('App\Support\Auditoria\RegistroAuditoria')
+    ->toOnlyBeUsedIn('App\Support\Auditoria');
+
 // --- Forma de las clases ---------------------------------------------------
 
 foreach (['Http/Controllers' => 'los controladores', 'Livewire' => 'los componentes Livewire'] as $carpeta => $quienes) {

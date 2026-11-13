@@ -98,12 +98,20 @@ it('un movimiento no puede decir otro producto que el de su lote', function () {
 it('la misma venta no descuenta dos veces el mismo lote, ni escribiendo a mano', function () {
     $salida = ['drogueria_id' => $this->drogueria->id, 'producto_id' => $this->producto->id, 'lote_id' => $this->lote->id,
         'tipo' => 'salida_venta', 'cantidad' => 1, 'saldo_anterior' => 10, 'saldo_nuevo' => 9,
-        'documento_tipo' => 'venta_mostrador', 'documento_id' => 'POS-9', 'user_id' => $this->recibe->id];
+        'documento_tipo' => 'venta_mostrador', 'documento_id' => 'POS-9', 'user_id' => $this->recibe->id,
+        'correlation_id' => '11111111-1111-1111-1111-111111111111'];
 
     DB::table('movimientos_inventario')->insert($salida);
 
     expect(fn () => DB::table('movimientos_inventario')->insert(array_merge($salida, ['saldo_anterior' => 9, 'saldo_nuevo' => 8])))
-        ->toThrow(QueryException::class);
+        ->toThrow(QueryException::class, 'movimientos_documento_unico');
+});
+
+it('un movimiento escrito a mano sin correlation_id no entra', function () {
+    $sinCorrelation = ['drogueria_id' => $this->drogueria->id, 'producto_id' => $this->producto->id, 'lote_id' => $this->lote->id,
+        'tipo' => 'salida_venta', 'cantidad' => 1, 'saldo_anterior' => 10, 'saldo_nuevo' => 9, 'user_id' => $this->recibe->id];
+
+    expect(fn () => DB::table('movimientos_inventario')->insert($sinCorrelation))->toThrow(QueryException::class, 'correlation_id');
 });
 
 it('un lote agotado no puede tener unidades', function () {

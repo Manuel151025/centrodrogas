@@ -5,6 +5,7 @@ namespace App\Modules\Inventario\Models;
 use App\Modules\Inventario\Exceptions\MovimientoInmutable;
 use App\Modules\Shared\Enums\TipoMovimiento;
 use App\Support\Tenancy\PerteneceADrogueria;
+use App\Support\Trazabilidad\CorrelationId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Al crearse verifica su propia aritmética: saldo nuevo = saldo anterior ±
  * cantidad, según el signo del tipo. Un movimiento que no cuadra no se guarda.
+ * Y toma el `correlation_id` de la petición, el job o el comando que lo causa.
  */
 class MovimientoInventario extends Model
 {
@@ -26,6 +28,8 @@ class MovimientoInventario extends Model
     protected static function booted(): void
     {
         static::creating(function (MovimientoInventario $movimiento): void {
+            $movimiento->correlation_id ??= CorrelationId::actual();
+
             $esperado = $movimiento->saldo_anterior + $movimiento->tipo->signo() * $movimiento->cantidad;
 
             if ($movimiento->cantidad <= 0 || $movimiento->saldo_nuevo !== $esperado) {

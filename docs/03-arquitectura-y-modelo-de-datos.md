@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.8 · **Fecha:** 12 de noviembre de 2026 · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.9 · **Fecha:** 13 de noviembre de 2026 · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -461,8 +461,34 @@ configuraciones
 auditoria                              -- INMUTABLE
   id, drogueria_id, user_id, accion, modelo, modelo_id,
   antes_json, despues_json, ip, user_agent, correlation_id, created_at
-  INDEX(drogueria_id, modelo, modelo_id), INDEX(created_at)
+  INDEX(drogueria_id, modelo, modelo_id), INDEX(created_at), INDEX(correlation_id)
 ```
+
+**Cómo quedó en HU-00** *(v2.9, sprint 2)*. Existen la tabla `auditoria`, el servicio `Support\Auditoria\Bitacora` y el `correlation_id` (`Support\Trazabilidad`). Decisiones:
+
+- **Inmutable como `movimientos_inventario`:** triggers `BEFORE UPDATE` y `BEFORE DELETE` en la base, más guardas en el modelo `RegistroAuditoria`.
+- **Se escribe dentro de la transacción de la acción**, no después del commit: si la acción se revierte, su auditoría también. Es lo contrario de los eventos (regla 5), y a propósito: la auditoría dice lo que pasó, no lo anuncia.
+- **Quien registra elige campo por campo** qué va en `antes` y `despues`, como escalares o arreglos; **cualquier objeto se rechaza** (un modelo o una colección arrastrarían columnas que nadie revisó), salvo enums y fechas, que se normalizan. Como red de seguridad, `Bitacora` rechaza con excepción, en cualquier nivel del arreglo, claves de secretos (`password`, `token`, `secret`…), el documento de identidad (cifrado o en hash) y datos de contacto (`email`, `telefono`, `direccion`…). Falla en vez de limpiar en silencio, porque es un error de programación, y sus mensajes nombran claves, nunca valores.
+- **Guarda ids, no datos de personas:** la tabla es inmutable, así que lo que entra no se puede anonimizar después; la supresión de un usuario no puede dejar copias aquí.
+- **Una sola puerta:** una regla de arquitectura impide usar `RegistroAuditoria` fuera de `Support\Auditoria`, para que nadie salte la revisión con un `new`.
+- **`modelo` es un nombre corto y estable** (`lote`, `producto`), no una clase PHP. La acción tiene la forma `entidad.evento` en minúsculas (`lote.bloqueado`). Los largos se validan contra los de las columnas: un texto más largo haría fallar el INSERT y, con él, la acción auditada.
+- **El `correlation_id` vive en el Context de Laravel**, que lo agrega a cada línea de log y lo lleva dentro de cada job. Lo genera siempre el servidor, en el primer middleware de la pila: el `X-Correlation-Id` que mande el cliente se ignora, y la respuesta (también la de error) lo devuelve en esa cabecera. Fuera de una petición (consola, job despachado desde consola) nace al primer uso. `movimientos_inventario.correlation_id` es obligatorio.
+- **La IP y el navegador se toman en el último middleware global** (`RegistrarOrigenDeLaPeticion`), después de `TrustProxies`: antes, la IP sería la del proxy. Van como contexto oculto, que no se escribe en los logs, y **no viajan a los jobs** (se quitan al serializar el contexto): no quedan en `jobs`, `failed_jobs` ni Redis. Lo que audita un job lo hace el sistema, sin IP. El navegador se limpia de bytes que no son UTF-8.
+- **El contenido de una fórmula no pasa por `Bitacora`:** tendrá su propia bitácora (`formula_auditoria`) y sus reglas con M10.
+- **El histórico de precios (RF04-12) es la auditoría**, no otra tabla.
+- **MySQL no conserva el orden de las claves de un JSON** (las ordena por longitud): quien lea `antes_json` o `despues_json` no puede contar con el orden en que se escribieron.
+
+**Pendientes de HU-00:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | **Retención de la bitácora.** Cuánto tiempo se guarda y cómo se purga una tabla inmutable (solo con el usuario de migración, nunca la aplicación) | Antes del primer despliegue | Asesoría legal |
+| 2 | **IP real detrás de Traefik:** configurar `trustProxies` con la red del proxy; sin eso, la bitácora guarda la IP de Traefik | Despliegue (runbook) | — |
+| 3 | El usuario de ejecución de MySQL sin `UPDATE`, `DELETE` ni `TRUNCATE` sobre `auditoria` (igual que sobre `movimientos_inventario`, doc 07 #2) | Runbook | — |
+| 4 | Quién puede leer la bitácora y desde qué pantalla: hoy no hay pantalla | Con el primer panel de M04 | Propietario |
+| 5 | **Una `QueryException` lleva los valores en su mensaje** (el SQL con los bindings) y el manejador de excepciones la escribe en el log. Vale para cualquier INSERT que falle, no solo en la bitácora: un dato personal puede terminar en los logs por esa vía. Decidir cómo se reportan esas excepciones en producción | Antes del primer despliegue | — |
+| 6 | Los textos libres (`motivo` de un bloqueo o un ajuste) los escribe una persona y podrían nombrar a otra. Ninguna regla lo impide; la pantalla debe pedir el motivo del lote, no de quién | Con las pantallas de M04 | — |
+| 7 | Con M10: qué puede registrar `formula_auditoria` de una fórmula, con lista blanca por acción, y que el contenido de la fórmula nunca pase por `Bitacora` | M10 | Regente |
 
 ### 6.3 Módulo Identidad
 
@@ -635,9 +661,9 @@ importaciones
 | 5 | Baja por vencimiento y disposición final con gestor autorizado: el movimiento lleva el acta como documento | Sprint 2 | Regente |
 | 6 | ✅ *Decidido:* la primera carga entra con un tipo de movimiento propio, `inventario_inicial`, con el acta de conteo como documento y su responsable; no como ajuste positivo | M05 | Propietario |
 | 7 | **Dos usuarios de MySQL en producción.** Con `log_bin` activo (por defecto en 8.4), crear un trigger sin el privilegio SUPER falla (error 1419): lo comprobó la revisión. Uno de migración (DDL, con `log_bin_trust_function_creators=1` o el privilegio que corresponda), que solo usa el despliegue; otro de ejecución, solo DML y sin `TRUNCATE`/`DROP` sobre `movimientos_inventario`. Sin esto, `migrate --force` falla o alguien termina usando `root` | Runbook · antes del primer despliegue | — |
-| 8 | `correlation_id` queda nulo hasta que exista el middleware que lo genera (regla 15) | Primera ruta | — |
+| 8 | ✅ *Hecho (v2.9, HU-00):* el modelo llena `correlation_id` al crear cada movimiento, y la columna es obligatoria | — | — |
 | 9 | La "recepción técnica" de hoy registra producto, lote, vencimiento, cantidad, costo, proveedor, factura y quién recibe. Le falta lo que la norma también pide verificar: temperatura de llegada (cadena de frío), estado del empaque, registro INVIMA vigente al recibir, proveedor autorizado y el rechazo documentado. Tampoco hay convención para vencimientos impresos solo con mes y año (se tomaría el último día del mes) | Sprint 2 | Regente |
-| 10 | Cada alerta sanitaria, también la segunda sobre un lote ya bloqueado, queda en una bitácora inmutable: hoy solo queda el primer motivo en el lote | Con `auditoria` (RF02-05) | — |
+| 10 | ✅ *Hecho (v2.9, HU-00):* cada alerta sanitaria, también la segunda sobre un lote ya bloqueado, queda en `auditoria` (`lote.bloqueado`, `lote.alerta_adicional`); el lote conserva el primer motivo | — | — |
 | 11 | La aritmética del movimiento (saldo nuevo = anterior ± cantidad) la verifica el modelo, no la base: un INSERT escrito a mano la salta. Un CHECK por tipo duplicaría `TipoMovimiento::signo()` en SQL | Si aparece un camino que escriba sin el modelo | — |
 | 12 | Cuando existan las reservas (ADR-12), se descuentan en dos lugares: en `ConsultaInventario` y en `DescontarPorFefo`. Que salgan de un solo scope | Sprint 5 | — |
 | 13 | ✅ *Hecho (v2.8):* "vendible" vive en un solo predicado, `Consultas\LotesVendibles`: `de()` para la venta y la disponibilidad, `alcanza()` para la recepción. "Qué es medicamento" vive en el modelo `Producto`, en sus formas PHP y SQL juntas | — | — |
