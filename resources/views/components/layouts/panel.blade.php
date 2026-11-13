@@ -24,6 +24,9 @@
             @can('maestro.clasificar')
                 <a href="{{ route('panel.maestro.cola') }}" class="fw-bold">Por clasificar</a>
             @endcan
+            @if (auth()->user()->can('productos.crear') && auth()->user()->can('precios.editar'))
+                <a href="{{ route('panel.productos.activar') }}" class="fw-bold">Activar medicamento</a>
+            @endif
         </nav>
 
         <div class="ms-auto d-flex align-items-center gap-3">

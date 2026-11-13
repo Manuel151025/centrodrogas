@@ -49,7 +49,8 @@ final class ConsultaCatalogoEloquent implements ConsultaCatalogo
 
         return new ProductoCatalogo(
             id: $producto->id,
-            nombre: $producto->nombre,
+            // El nombre de un medicamento es el del maestro: si el INVIMA lo cambia, cambia aquí.
+            nombre: $maestro->nombre_comercial,
             esMedicamento: true,
             condicionVenta: $maestro->condicion_venta,
             clasificado: ! $maestro->porClasificar(),

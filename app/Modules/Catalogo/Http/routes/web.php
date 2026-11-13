@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Catalogo\Livewire\ActivarMedicamento;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
@@ -9,6 +10,11 @@ use Illuminate\Support\Facades\Route;
  * El maestro en el panel (HU-03.2). Solo el regente con registro vigente:
  * `permiso:maestro.clasificar` deja el intento en la bitácora si no lo es.
  */
+
+// Activar medicamentos del maestro con su precio (HU-04.1): solo el administrador.
+Route::middleware(['panel', 'permiso:productos.crear', 'permiso:precios.editar'])->prefix('panel/productos')->name('panel.productos.')->group(function () {
+    Route::get('/activar', ActivarMedicamento::class)->name('activar');
+});
 
 Route::middleware(['panel', 'permiso:maestro.clasificar'])->prefix('panel/maestro')->name('panel.maestro.')->group(function () {
     Route::get('/', ColaPorClasificar::class)->name('cola');

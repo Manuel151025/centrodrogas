@@ -2,16 +2,14 @@
 
 namespace App\Modules\Catalogo\Actions;
 
+use App\Modules\Catalogo\Autorizacion\Firmante;
 use App\Modules\Catalogo\Consultas\AdvertenciaControlEspecial;
+use App\Modules\Catalogo\Data\PrecioEscrito;
 use App\Modules\Catalogo\Exceptions\ClasificacionRechazada;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Shared\Enums\CondicionVenta;
-use App\Modules\Shared\Valores\Pesos;
 use App\Support\Auditoria\Bitacora;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 /**
@@ -35,6 +33,7 @@ final class ClasificarMedicamento
     public function __construct(
         private readonly AdvertenciaControlEspecial $advertencia,
         private readonly Bitacora $bitacora,
+        private readonly Firmante $firmante,
     ) {}
 
     public function handle(
@@ -46,7 +45,7 @@ final class ClasificarMedicamento
         int $userId,
         ?string $motivo = null,
     ): CatalogoMaestro {
-        $this->exigirPermiso($userId);
+        $this->firmante->exigir($userId, 'Solo el regente con registro sanitario vigente clasifica medicamentos.', 'maestro.clasificar');
 
         $precioMaximo = $this->precio($precioMaximo);
         $motivo = trim((string) $motivo) === '' ? null : mb_substr(trim((string) $motivo), 0, 500);
@@ -91,20 +90,6 @@ final class ClasificarMedicamento
         });
     }
 
-    /**
-     * Quien firma tiene que poder firmar, también si la acción se llama desde
-     * otro lado que no sea la pantalla. El usuario se busca por el proveedor de
-     * autenticación: Catalogo no conoce el modelo de Identidad.
-     */
-    private function exigirPermiso(int $userId): void
-    {
-        $usuario = Auth::guard('web')->getProvider()->retrieveById($userId);
-
-        if ($usuario === null || ! Gate::forUser($usuario)->allows('maestro.clasificar')) {
-            throw new AuthorizationException('Solo el regente con registro sanitario vigente clasifica medicamentos.');
-        }
-    }
-
     /** @return array<string, mixed> */
     private function clasificacion(CatalogoMaestro $maestro): array
     {
@@ -116,33 +101,12 @@ final class ClasificarMedicamento
         ];
     }
 
-    /**
-     * El formato lo decide Pesos (Shared), en un solo lugar; aquí solo se
-     * acepta la coma decimal que ofrece un teclado en español («12500,50»),
-     * nunca como separador de miles («12,500» se rechaza). Vacío: sin precio
-     * regulado. Como texto, nunca como float (regla 13).
-     */
     private function precio(?string $valor): ?string
     {
-        $valor = trim((string) $valor);
-        if ($valor === '') {
-            return null;
-        }
-
-        if (preg_match('/^\d+,\d{1,2}\z/', $valor) === 1) {
-            $valor = str_replace(',', '.', $valor);
-        }
-
         try {
-            $pesos = Pesos::desde($valor);
+            return PrecioEscrito::aTexto($valor);
         } catch (InvalidArgumentException) {
             throw ClasificacionRechazada::precioMaximoInvalido();
         }
-
-        if ($pesos->centavos === 0) {
-            throw ClasificacionRechazada::precioMaximoInvalido();
-        }
-
-        return $pesos->enTexto();
     }
 }

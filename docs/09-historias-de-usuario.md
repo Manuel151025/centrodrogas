@@ -197,11 +197,11 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 
 **Criterios de aceptación**
 
-1. **Dado** un medicamento del maestro, **cuando** lo activo con precio y categoría, **entonces** queda un producto de mi droguería enlazado al maestro, con `created_by`.
+1. **Dado** un medicamento del maestro, **cuando** lo activo con su precio, **entonces** queda un producto de mi droguería enlazado al maestro, con `created_by`, en la categoría «Medicamentos», oculta, que crea el sistema. *(Decisión del propietario, 13 de noviembre de 2026: no se elige categoría, y solo el administrador activa.)*
 2. **Dado** un precio mayor que el precio máximo regulado, **entonces** se rechaza con un mensaje que dice el máximo (R05).
 3. **Dado** un medicamento activado, **entonces** nombre, principio activo, concentración, forma y presentación se leen del maestro; no hay texto libre que pueda decir para qué sirve (R04).
 4. **Dado** un medicamento *por clasificar*, **entonces** se puede activar y recibir, pero **no se publica ni se vende** hasta que el regente lo clasifique: el motor lo niega con `SIN_CLASIFICAR` (decisión del propietario, 13 de noviembre de 2026; puede ser de control especial y el INVIMA no lo dice).
-5. **Dado** un medicamento ya activo en mi droguería, **cuando** intento activarlo otra vez, **entonces** el sistema me lleva al existente.
+5. **Dado** un medicamento ya activo en mi droguería, **cuando** intento activarlo otra vez, **entonces** el sistema me lleva al existente. *(Cumplido a medias en HU-04.1: la búsqueda lo marca «Ya activo» y la activación lo rechaza; llevar al producto espera a que exista su página, en HU-04.4. Doc 03 §6.4, pendientes de HU-04.1.)*
 
 ---
 

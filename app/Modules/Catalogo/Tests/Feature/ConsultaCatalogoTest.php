@@ -24,13 +24,15 @@ function consultarProducto(int $productoId): ?ProductoCatalogo
     return app(ConsultaCatalogo::class)->producto($productoId);
 }
 
-it('un medicamento trae su condición de venta, su cadena de frío y su precio máximo del maestro', function () {
-    $maestro = CatalogoMaestro::factory()->condicion(CondicionVenta::BajoFormula)->refrigerado()->conPrecioMaximo('85000.00')->create();
-    $producto = Producto::factory()->deMaestro($maestro)->publicado()->create(['nombre' => 'Insulina glargina', 'precio' => '79900.00']);
+it('un medicamento trae su nombre, su condición de venta, su cadena de frío y su precio máximo del maestro', function () {
+    $maestro = CatalogoMaestro::factory()->condicion(CondicionVenta::BajoFormula)->refrigerado()->conPrecioMaximo('85000.00')
+        ->create(['nombre_comercial' => 'INSULINA GLARGINA 100 UI/ML']);
+    // El nombre del producto es una etiqueta interna: la verdad es el maestro.
+    $producto = Producto::factory()->deMaestro($maestro)->publicado()->create(['nombre' => 'nombre viejo', 'precio' => '79900.00']);
 
     expect(consultarProducto($producto->id))->toEqual(new ProductoCatalogo(
         id: $producto->id,
-        nombre: 'Insulina glargina',
+        nombre: 'INSULINA GLARGINA 100 UI/ML',
         esMedicamento: true,
         condicionVenta: CondicionVenta::BajoFormula,
         clasificado: true,
