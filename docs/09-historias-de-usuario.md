@@ -1,0 +1,322 @@
+# Centrodrogas — Historias de usuario
+
+**Documento:** 09 · **Versión:** 1.0 · **Fecha:** 13 de noviembre de 2026
+**Depende de:** 01 §13 (riesgos) · 03 (modelo de datos y pendientes) · 04 (requisitos) · 07 (deuda técnica)
+**Se actualiza:** al abrir cada sprint, con las historias de los módulos que tocan (skill `engineering:documentation`).
+
+Cada historia dice **quién** la usa, **qué** hace y **para qué**; enlaza los requisitos del doc 04 (`RFxx-nn`), las reglas del motor (`Rnn`) y la deuda del doc 07 (`#n`). Los criterios de aceptación están escritos para convertirse en pruebas: cada uno es un *Dado / Cuando / Entonces*, y cada uno debe verse fallar antes de darlo por cumplido (CLAUDE.md, «Pruebas»).
+
+**Roles** (doc 04, RF02-01): *regente* es el director técnico, con registro sanitario vigente; *administrador*; *vendedor*. En Centrodrogas, propietario, administrador y regente son la misma persona, pero el sistema los trata por separado, porque lo que decide el regente es una decisión sanitaria.
+
+**Tamaño:** S, hasta un día; M, dos a tres días; L, una semana.
+
+---
+
+## Sprint 2 · M03 catálogo maestro + M04 productos e inventario
+
+### Lo que cambió al abrir el sprint
+
+El conjunto de datos abiertos del INVIMA («Código Único de Medicamentos Vigentes») **no trae condición de venta, control especial, cadena de frío, código de barras ni precio máximo** (doc 01 §13.2). Tres consecuencias atraviesan las historias:
+
+1. **Nada del maestro entra en venta libre por omisión.** Entra como `bajo_formula` y *por clasificar*; el regente decide (decisión del propietario, 13 de noviembre de 2026).
+2. **El código de barras se aprende** al recibir la primera caja, no se importa.
+3. **El precio máximo regulado lo captura el regente** para lo que la droguería vende.
+
+### Orden propuesto
+
+Primero lo que habilita (la bitácora va antes de cualquier pantalla que cambie precios o inventario), después el maestro, y al final el inventario, que se apoya en los dos.
+
+| Orden | Historia | Tamaño |
+|---|---|---|
+| 1 | HU-00 · Rastro de quién hizo qué | M |
+| 2 | HU-03.1 · Importar el maestro del INVIMA | L |
+| 3 | HU-03.2 · Clasificar un medicamento | M |
+| 4 | HU-03.3 · Buscar en el maestro | M |
+| 5 | HU-04.1 · Activar un medicamento desde el maestro | M |
+| 6 | HU-04.2 · Crear un producto no farmacéutico | S |
+| 7 | HU-04.3 · Recibir mercancía (recepción técnica) | L |
+| 8 | HU-03.4 · Reconocer una caja por su código de barras | M |
+| 9 | HU-04.4 · Cambiar el precio | S |
+| 10 | HU-04.5 · Publicar un producto | S |
+| 11 | HU-04.6 · Ajustar el inventario | M |
+| 12 | HU-04.7 · Vencimientos: alertas, retiro y baja | L |
+| 13 | HU-04.8 · Stock mínimo | S |
+| 14 | HU-04.9 · Retirar un producto del catálogo | S |
+| 15 | HU-03.5 · Actualizar el maestro cada mes | M |
+| 16 | HU-03.6 · Crear una referencia que no está en el maestro | S |
+
+Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar al sprint 3** sin riesgo, porque el maestro recién importado está al día y la carga masiva (M05) es donde más aparecen referencias que faltan.
+
+---
+
+### HU-00 · Rastro de quién hizo qué
+
+**Como** propietario, **quiero** que cada cambio sensible deje un registro que nadie pueda editar ni borrar, **para** responder ante una visita de la Secretaría de Salud o aclarar un faltante sabiendo quién hizo qué, cuándo y desde dónde.
+
+**Traza:** RF02-05 · regla 8 y 15 del CLAUDE.md · doc 07 #4 y #8 · riesgo S2-6 · doc 03 §6.5 pendiente 10.
+
+**Criterios de aceptación**
+
+1. **Dado** un cambio de precio, una clasificación, un bloqueo de lote o un ajuste de inventario, **cuando** se guarda, **entonces** queda una fila en `auditoria` con usuario, acción, entidad, valor anterior, valor nuevo, IP y `correlation_id`.
+2. **Dado** un registro de `auditoria`, **cuando** algo intenta modificarlo o borrarlo, **entonces** la base lo rechaza (trigger), igual que en `movimientos_inventario`.
+3. **Dada** una petición HTTP, **cuando** genera movimientos de inventario y registros de auditoría, **entonces** todos comparten el mismo `correlation_id`, que también aparece en los logs y viaja a los jobs que esa petición despacha.
+4. **Dado** un lote ya bloqueado, **cuando** llega una segunda alerta sanitaria sobre él, **entonces** también queda en la bitácora (hoy solo se guarda el primer motivo).
+5. **Dado** un cambio que se revierte (la transacción falla), **entonces** no queda auditoría de algo que no ocurrió.
+
+**Notas:** la auditoría **nunca** guarda el contenido de una fórmula ni el número de documento en claro (CLAUDE.md, «Seguridad»). Sin esta historia no se construye ninguna pantalla de M04.
+
+---
+
+### HU-03.1 · Importar el maestro del INVIMA
+
+**Como** administrador, **quiero** cargar el listado público de medicamentos vigentes del INVIMA, **para** que nadie en la droguería tenga que digitar un medicamento desde cero.
+
+**Traza:** RF03-01, RF03-02, RF03-03 · R01, R02, R03, R10 · riesgos S2-1 y S2-3 · doc 03 §6.4 pendiente 13.
+
+**Criterios de aceptación**
+
+1. **Dado** el CSV del INVIMA, **cuando** se importa, **entonces** corre en una cola, por bloques, sin bloquear la interfaz, y muestra el avance.
+2. **Dado** un registro nuevo, **cuando** entra al maestro, **entonces** queda con `condicion_venta = bajo_formula` y marcado *por clasificar*. **Nunca** queda en `venta_libre` sin que lo decida el regente.
+3. **Dado** un registro nuevo, **cuando** entra, **entonces** queda con `requiere_cadena_frio = true` y *por clasificar*: mientras no se clasifique, solo se retira en tienda (R10).
+4. **Dado** un CUM que el archivo trae en varias filas (una por principio activo, en las combinaciones), **cuando** se importa, **entonces** queda **una** referencia con todos sus principios activos.
+5. **Dado** el mismo archivo importado dos veces, **entonces** el maestro queda idéntico: la importación es idempotente por CUM.
+6. **Dado** un registro con CUM vacío o un campo obligatorio ausente, **entonces** se salta y queda en el reporte de errores, sin detener el resto.
+7. **Dado** un registro que la importación crea, **entonces** `codigo_atc` se guarda pero nunca se expone fuera del panel interno (R04).
+
+**Notas:** antes de escribir el importador se descarga el CSV real y se mide: filas por CUM, valores de `estadocum` y `estadoregistro`, nulos por columna. El diseño sale de esos números, no de los nombres de las columnas. El maestro **siempre** se carga por la aplicación, nunca con `LOAD DATA` (pendiente 13).
+
+---
+
+### HU-03.2 · Clasificar un medicamento
+
+**Como** regente, **quiero** decidir la condición de venta, la cadena de frío y el precio máximo de un medicamento del maestro, **para** que la tienda lo muestre y lo venda según la norma, y no según una suposición del sistema.
+
+**Traza:** RF03-02, RF03-03 · R01, R02, R03, R05, R10 · riesgos S2-1, S2-5 y S2-7.
+
+**Criterios de aceptación**
+
+1. **Dado** un usuario sin el permiso `maestro.clasificar` (solo el regente lo tiene, con registro vigente, como `formulas.validar`), **cuando** intenta clasificar, **entonces** recibe 403 y el intento queda en auditoría.
+2. **Dado** un medicamento *por clasificar*, **cuando** el regente elige la condición de venta y la cadena de frío, **entonces** deja de estar *por clasificar*, y la clasificación queda en auditoría con quién y cuándo.
+3. **Dado** un principio activo que figura en el listado de control especial (Resolución 1478 de 2006), **cuando** el regente intenta marcarlo como `venta_libre` o `bajo_formula`, **entonces** el sistema lo advierte y exige confirmación explícita con motivo.
+4. **Dada** la cola *por clasificar*, **entonces** muestra primero los medicamentos que la droguería ya activó, y no obliga a revisar todo el maestro.
+5. **Dado** un precio máximo regulado, **cuando** el regente lo captura, **entonces** R05 lo aplica desde ese momento a todo precio que se guarde.
+
+**Notas:** el grupo ATC puede ayudar a ordenar la cola, pero **no** sugiere una clasificación (decisión del propietario). Mientras la asesoría legal no defina la unidad del precio máximo (doc 07, deuda bloqueada), se captura por la presentación comercial que vende la droguería.
+
+---
+
+### HU-03.3 · Buscar en el maestro
+
+**Como** vendedor o administrador, **quiero** encontrar un medicamento escribiendo su nombre comercial, su principio activo o su CUM, aunque lo escriba con errores, **para** activarlo o recibirlo sin perder tiempo.
+
+**Traza:** RF03-05 · riesgo S2-3.
+
+**Criterios de aceptación**
+
+1. **Dado** el maestro completo importado, **cuando** busco «acetaminofen 500» (sin tilde), **entonces** aparecen las presentaciones de acetaminofén 500 mg en menos de 300 ms, medido con los datos reales.
+2. **Dado** un error de digitación de una letra («losartn»), **entonces** el resultado esperado está entre los primeros cinco.
+3. **Dado** un CUM exacto, **entonces** el único resultado es esa referencia.
+4. **Dado** un término que es un síntoma («dolor de cabeza»), **entonces** la búsqueda **no** usa el grupo ATC ni ninguna indicación para resolverlo: busca productos, no síntomas.
+
+---
+
+### HU-03.4 · Reconocer una caja por su código de barras
+
+**Como** vendedor, **quiero** que el sistema reconozca un producto al pasar el lector láser por la caja, **para** recibir y vender sin escribir.
+
+**Traza:** RF03-04 · doc 07 #11 · riesgo S2-2 · doc 03 §6.4 pendiente 3.
+
+**Criterios de aceptación**
+
+1. **Dado** un EAN que el sistema no conoce, **cuando** se escanea en la recepción, **entonces** pide elegir el producto y deja asociado el código, con quién lo asoció.
+2. **Dado** un EAN ya asociado, **cuando** se escanea, **entonces** identifica el producto sin preguntar.
+3. **Dado** un producto no farmacéutico (pañales), **entonces** también se le puede asociar un EAN: `codigos_barras` apunta al maestro **o** al producto, nunca a los dos ni a ninguno.
+4. **Dado** un EAN ya asociado a otro producto, **cuando** se intenta asociar de nuevo, **entonces** el sistema lo rechaza y muestra a cuál pertenece.
+5. **Dado** un lector que envía el código como teclado seguido de Enter, **entonces** el campo de búsqueda lo recibe sin pasos adicionales.
+
+**Notas:** reemplaza el criterio del doc 04 «escanear un EAN-13 de una caja real identifica la referencia correcta», que no se puede cumplir con datos públicos. El nuevo: *la segunda vez* que se escanea una caja, la identifica.
+
+---
+
+### HU-03.5 · Actualizar el maestro cada mes
+
+**Como** administrador, **quiero** volver a importar el listado del INVIMA cuando se publique, **para** que el maestro refleje registros nuevos, vencidos o cancelados, sin perder lo que la droguería ya configuró.
+
+**Traza:** RF03-06 · riesgo S2-4 · doc 03 §6.4 pendiente 5.
+
+**Criterios de aceptación**
+
+1. **Dada** una referencia ya clasificada por el regente, **cuando** se reimporta, **entonces** su condición de venta, cadena de frío y precio máximo **no** cambian.
+2. **Dado** un producto activo con precio y lotes, **cuando** se reimporta, **entonces** precio, stock y lotes quedan iguales.
+3. **Dada** una referencia cuyo `estado_registro` cambia, **cuando** se reimporta, **entonces** el cambio queda en auditoría y el regente recibe un aviso en el panel con los productos activos afectados.
+4. **Dada** una referencia que desaparece del listado de vigentes, **entonces** no se borra: se marca su estado.
+
+**Notas:** si un registro vencido o cancelado puede venderse sigue esperando la asesoría legal; esta historia solo garantiza que el regente se entere.
+
+---
+
+### HU-03.6 · Crear una referencia que no está en el maestro
+
+**Como** regente, **quiero** crear un medicamento que todavía no está en el listado del INVIMA, **para** poder recibirlo y venderlo mientras aparece.
+
+**Traza:** RF03-07 · doc 03 §6.4 pendientes 2 y 10.
+
+**Criterios de aceptación**
+
+1. **Dada** una referencia local, **entonces** lleva `origen = local` y `drogueria_id`, y solo la ve la droguería que la creó.
+2. **Dada** una referencia local, **entonces** exige registro sanitario y clasificación al crearse: no pasa por la cola *por clasificar*.
+3. **Dado** que la referencia aparece después en el maestro con el mismo CUM, **cuando** se reimporta, **entonces** se propone fusionarla y el regente confirma.
+
+---
+
+### HU-04.1 · Activar un medicamento desde el maestro
+
+**Como** administrador, **quiero** activar un medicamento del maestro digitando solo precio y categoría, **para** venderlo sin llenar formularios largos.
+
+**Traza:** RF04-01 · R04, R05 · doc 03 §6.4 pendiente 1.
+
+**Criterios de aceptación**
+
+1. **Dado** un medicamento del maestro, **cuando** lo activo con precio y categoría, **entonces** queda un producto de mi droguería enlazado al maestro, con `created_by`.
+2. **Dado** un precio mayor que el precio máximo regulado, **entonces** se rechaza con un mensaje que dice el máximo (R05).
+3. **Dado** un medicamento activado, **entonces** nombre, principio activo, concentración, forma y presentación se leen del maestro; no hay texto libre que pueda decir para qué sirve (R04).
+4. **Dado** un medicamento *por clasificar*, **entonces** se puede activar, pero se trata como bajo fórmula y solo retiro en tienda hasta que el regente lo clasifique.
+5. **Dado** un medicamento ya activo en mi droguería, **cuando** intento activarlo otra vez, **entonces** el sistema me lleva al existente.
+
+---
+
+### HU-04.2 · Crear un producto no farmacéutico
+
+**Como** administrador, **quiero** crear pañales, aseo, cosméticos o bebidas con su propio formulario, **para** armar la parte de la tienda que sí se puede exhibir.
+
+**Traza:** RF04-02 · doc 03 §6.4 pendiente 2 · doc 07 #14.
+
+**Criterios de aceptación**
+
+1. **Dado** el formulario de no farmacéuticos, **entonces** no permite enlazar un maestro: un medicamento solo entra por HU-04.1 o HU-03.6.
+2. **Dado** un producto borrado con el slug «panales-etapa-3», **cuando** creo otro con el mismo nombre, **entonces** se crea sin chocar (doc 07 #14).
+3. **Dado** un producto creado, **entonces** `created_by` es obligatorio.
+
+---
+
+### HU-04.3 · Recibir mercancía (recepción técnica)
+
+**Como** vendedor o regente, **quiero** registrar la llegada de un pedido del proveedor, lote por lote, **para** que el inventario sea real y quede constancia de que se revisó lo que exige la norma.
+
+**Traza:** RF04-03 · R12 · doc 07 #7 y #13 · doc 03 §6.5 pendiente 9 · Res. 1403 de 2007.
+
+**Criterios de aceptación**
+
+1. **Dado** un medicamento con menos de 30 días de vida útil, **cuando** intento recibirlo, **entonces** se rechaza y queda constancia del rechazo con motivo (ya lo impide `LotesVendibles::alcanza`; falta la constancia).
+2. **Dado** un producto con cadena de frío, **entonces** la recepción exige la temperatura de llegada, y fuera de rango (2 a 8 °C) se rechaza.
+3. **Dada** una recepción, **entonces** registra estado del empaque, registro INVIMA vigente al recibir y proveedor, además de lote, vencimiento, cantidad, costo y factura.
+4. **Dado** un vencimiento impreso solo con mes y año, **entonces** se toma el último día de ese mes.
+5. **Dado** quién recibe, **entonces** debe ser personal de la droguería actual con el permiso `inventario.registrar_entrada`, validado por un contrato de Identidad (doc 07 #13).
+
+---
+
+### HU-04.4 · Cambiar el precio
+
+**Como** administrador, **quiero** cambiar el precio de un producto, **para** ajustarlo a la competencia o a un nuevo costo.
+
+**Traza:** RF04-10, RF04-12 · R05 · regla 9 del CLAUDE.md (bloqueo optimista).
+
+**Criterios de aceptación**
+
+1. **Dado** un precio mayor que el máximo regulado, **entonces** se rechaza (R05).
+2. **Dado** un cambio de precio, **entonces** queda en auditoría con precio anterior, nuevo, usuario y fecha: el histórico de RF04-12 **es** la auditoría, no otra tabla.
+3. **Dadas** dos personas que editan el mismo producto a la vez, **cuando** la segunda guarda, **entonces** recibe un aviso de conflicto en lugar de pisar el cambio (`version`).
+4. **Dado** un medicamento, **cuando** se intenta poner `precio_anterior`, **entonces** el motor lo rechaza (promoción, R03; doc 03 §6.4 pendiente 8).
+
+---
+
+### HU-04.5 · Publicar un producto
+
+**Como** administrador, **quiero** marcar un producto como publicado, **para** que aparezca en la tienda cuando exista.
+
+**Traza:** RF04-11 · R01, R03.
+
+**Criterios de aceptación**
+
+1. **Dado** un medicamento de control especial, **cuando** intento publicarlo, **entonces** falla con un mensaje claro y el intento queda en auditoría (R01). La regla la aplica el motor, no la vista.
+2. **Dado** un medicamento bajo fórmula o de venta libre, **cuando** lo publico, **entonces** queda publicado, pero solo aparece al buscarlo: nunca en portada, categorías ni destacados (R03).
+3. **Dado** un no farmacéutico, **entonces** se publica y se puede destacar.
+
+---
+
+### HU-04.6 · Ajustar el inventario
+
+**Como** regente o administrador, **quiero** corregir la cantidad de un lote cuando el conteo físico no coincide, **para** que el sistema diga la verdad sobre lo que hay.
+
+**Traza:** RF04-05, RF04-06 · doc 03 §6.5 pendiente 3.
+
+**Criterios de aceptación**
+
+1. **Dado** un ajuste, **entonces** exige motivo y deja un movimiento `ajuste_positivo` o `ajuste_negativo` con usuario, saldo anterior y nuevo.
+2. **Dado** un ajuste negativo mayor que la cantidad del lote, **entonces** se rechaza: el stock nunca queda negativo.
+3. **Dado** un producto de control especial, **entonces** solo el regente puede ajustarlo.
+4. **Dado** un ajuste concurrente con una venta del mostrador, **entonces** los dos se aplican sin perder unidades (`lockForUpdate`).
+
+---
+
+### HU-04.7 · Vencimientos: alertas, retiro y baja
+
+**Como** regente, **quiero** ver con tiempo lo que va a dejar de venderse, y darle de baja con su acta cuando venza, **para** devolverlo al proveedor a tiempo o, si no, sacarlo del inventario como exige la norma.
+
+**Traza:** RF04-07, RF04-08 · R12 · doc 07 #5 · doc 03 §6.5 pendientes 5 y 15.
+
+**Criterios de aceptación**
+
+1. **Dado** un medicamento, **entonces** las alertas de 90, 60 y 30 días se cuentan **desde el corte de vida útil** (vencimiento menos 30 días), no desde el vencimiento.
+2. **Dado** un lote que ya salió de la venta por vida útil, **entonces** aparece en el listado «no vendibles», con su valor, para devolución o baja.
+3. **Dada** una baja por vencimiento, **entonces** deja un movimiento `baja_vencimiento` con el acta de disposición final como documento.
+4. **Dado** el tablero, **entonces** muestra lo que vence en los próximos 30 días ordenado por valor en riesgo (criterio de M04).
+5. **Dado** el mostrador, **cuando** un producto tiene unidades pero ninguna vendible, **entonces** el mensaje dice «unidades vencidas o por vencer», no «no hay unidades».
+
+---
+
+### HU-04.8 · Stock mínimo
+
+**Como** administrador, **quiero** fijar un mínimo por producto y ver cuáles están por debajo, **para** pedir antes de quedarme sin existencias.
+
+**Traza:** RF04-09 · ADR-11 (`existencias`).
+
+**Criterios de aceptación**
+
+1. **Dado** un mínimo de 10 y 8 unidades **vendibles**, **entonces** el producto aparece en el listado de bajo mínimo. Cuenta lo vendible, no lo que está vencido o bloqueado.
+2. **Dado** un producto sin mínimo, **entonces** no genera alerta.
+
+**Notas:** con esta historia nace la tabla `existencias` (doc 03, ADR-11).
+
+---
+
+### HU-04.9 · Retirar un producto del catálogo
+
+**Como** administrador, **quiero** borrar un producto que ya no vendo, **para** que no aparezca en la tienda ni en el mostrador.
+
+**Traza:** doc 07 #6 · doc 03 §6.5 pendiente 17.
+
+**Criterios de aceptación**
+
+1. **Dado** un producto borrado, **entonces** sus lotes salen de la venta (`LotesVendibles` lo excluye), también en el mostrador.
+2. **Dado** un producto borrado con unidades, **entonces** aparece en el listado de devolución o baja.
+3. **Dado** un producto borrado, **entonces** su historia (movimientos, auditoría) sigue intacta.
+
+---
+
+## Lo que queda fuera del sprint 2
+
+| Qué | Dónde va | Por qué |
+|---|---|---|
+| Importación desde Excel del proveedor, alta con la cámara del celular, foto de factura | M05, sprint 3 | Es carga masiva; se apoya en HU-03.3 y HU-03.4 |
+| Fotos de producto | M06, sprint 4 | Exige subida de archivos (skill de seguridad antes) y solo la cara principal del empaque (R04); fotos propias, no de internet (riesgo S2-8) |
+| Registro diario de temperatura y humedad del área y la nevera | Sprint 3, con el regente | Es Res. 1403 de 2007, pero no depende de M03 ni de M04 (doc 03 §6.5 pendiente 2) |
+| Saber a quién se vendió un lote retirado | Sprint 5 | Necesita pedidos y ventas del mostrador |
+| Qué estados del registro INVIMA permiten vender | Asesoría legal | Deuda bloqueada (doc 07) |
+
+## Decisiones del propietario al aprobar (13 de noviembre de 2026)
+
+1. **Condición de venta:** todo registro del maestro entra como `bajo_formula` y *por clasificar*; solo el regente lo pasa a `venta_libre`; control especial se cruza con el listado del FNE y lo confirma el regente.
+2. **Cadena de frío:** entra como `true` (solo retiro en tienda) y *por clasificar*. Es el lado seguro de R10: lo peor que pasa es que algo que no necesita nevera no salga a domicilio hasta que el regente lo revise.
+3. **Permiso nuevo `maestro.clasificar`**, solo para el regente con registro vigente. Igual que `formulas.validar`, el administrador no lo tiene aunque sea la misma persona: la clasificación queda firmada por el regente.
+4. **Historias aprobadas en el orden propuesto**, empezando por HU-00.

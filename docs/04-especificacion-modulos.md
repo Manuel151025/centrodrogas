@@ -1,6 +1,6 @@
 # Centrodrogas — Especificación Funcional por Módulo
 
-**Documento:** 04 · **Versión:** 1.1 · **Fecha:** 29 de agosto de 2026
+**Documento:** 04 · **Versión:** 1.2 · **Fecha:** 29 de agosto de 2026 · *v1.2 (13 de noviembre de 2026): M03 ajustado a lo que trae el maestro público del INVIMA*
 **Depende de:** 01 — Documento Maestro · 03 — Arquitectura y Modelo de Datos
 **Convenciones:** `RFxx-nn` = requisito funcional · `Rnn` = regla del motor de dispensación (doc. 03 §4) · `[Sxx]` = supuesto (doc. 03 §1)
 
@@ -83,7 +83,7 @@
 
 **Requisitos**
 
-- **RF03-01** Base precargada con los datos públicos de registros sanitarios del INVIMA: CUM, registro sanitario, nombre comercial, principio activo, concentración, forma farmacéutica, presentación, laboratorio y condición de venta.
+- **RF03-01** Base precargada con los datos públicos de registros sanitarios del INVIMA: CUM, registro sanitario, nombre comercial, principio activo, concentración, forma farmacéutica, presentación y laboratorio. *(v1.2: la fuente pública no trae condición de venta, cadena de frío, código de barras ni precio máximo; los decide el regente. Ver doc 01 §13.2 y doc 09, HU-03.1 y HU-03.2.)*
 - **RF03-02** Clasificación obligatoria de condición de venta: `venta_libre`, `bajo_formula`, `control_especial`.
 - **RF03-03** Marca de `requiere_cadena_frio` y de `precio_maximo_regulado` cuando aplique.
 - **RF03-04** Asociación de uno o varios códigos de barras (EAN-13) por referencia.
@@ -94,7 +94,7 @@
 **Criterios de aceptación**
 
 - Buscar "acetaminofén 500" devuelve las presentaciones disponibles en menos de 300 ms.
-- Escanear un EAN-13 de una caja real identifica la referencia correcta.
+- Escanear un EAN-13 de una caja real identifica la referencia correcta **a partir de la segunda vez**: la primera, el código se asocia al recibirla (v1.2: el maestro público no trae códigos de barras; doc 09, HU-03.4).
 - Actualizar el maestro no altera ningún precio ni stock de la droguería.
 
 ---
