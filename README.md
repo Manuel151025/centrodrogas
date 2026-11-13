@@ -1,59 +1,113 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Centrodrogas
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Plataforma de comercio electrónico para la droguería Centrodrogas, en Florencia (Caquetá, Colombia): tienda en línea, inventario unificado con el mostrador, fórmulas médicas validadas por el regente y domicilios.
 
-## About Laravel
+No es una tienda común. La ley colombiana decide buena parte del diseño: un medicamento bajo fórmula no se exhibe, un medicamento de control especial nunca se vende por la web, ninguna ficha dice para qué sirve un medicamento, y una fórmula es un dato de salud protegido por la Ley 1581 de 2012. Por eso la tienda se construye como una tienda de cuidado personal y bebé, con la droguería detrás: lo no farmacéutico va en la vitrina y los medicamentos viven en el buscador.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+**Estado:** sprint 1 cerrado. Está la base: módulos, identidad, catálogo, inventario con concurrencia real y el motor de reglas. Todavía no hay pantallas ni rutas; la primera demo llega con la tienda, en el sprint 4. El avance detallado está en la tabla "Dónde vamos" de [CLAUDE.md](CLAUDE.md).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Arranque en local
 
-## Learning Laravel
+### Requisitos
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+- **PHP 8.2** con `pdo_mysql`, y Composer 2
+- **MySQL 8.4** escuchando en el puerto **3307**. Si tienes XAMPP, su MariaDB sigue en el 3306 y no se usa: las pruebas verifican que corren en MySQL 8.4 y fallan en otro motor.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Instalación
 
-## Laravel Sponsors
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+En el `.env` completa:
 
-### Premium Partners
+| Variable | Qué es |
+|---|---|
+| `DB_PASSWORD` y, si cambian, `DB_HOST` / `DB_PORT` / `DB_USERNAME` | La conexión a MySQL 8.4 |
+| `DROGUERIA_NOMBRE`, `DROGUERIA_RAZON_SOCIAL`, `DROGUERIA_NIT` | Datos reales del establecimiento. Son obligatorios: sin ellos el seeder se niega a correr, porque no se inventan |
+| `IDENTIDAD_CLAVE_HUELLA` | Clave de la huella con la que se busca un documento de identidad sin descifrarlo. Generarla con `php -r "echo bin2hex(random_bytes(32));"` y no cambiarla después: invalidaría todas las huellas |
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Crea las dos bases, una vez por máquina:
 
-## Contributing
+```sql
+CREATE DATABASE centrodrogas         CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE centrodrogas_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Y arma la base de desarrollo:
 
-## Code of Conduct
+```bash
+php artisan migrate --seed                  # tablas, droguería inicial, roles y permisos
+php artisan identidad:crear-administrador   # la cuenta del administrador, en una terminal interactiva
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+El administrador no lo crea el seeder a propósito: la contraseña se escribe sin eco y no pasa por el código, el entorno ni los logs.
 
-## Security Vulnerabilities
+## Pruebas
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan test                     # suite completa (~35 s)
+php artisan test tests/Arquitectura  # fronteras entre módulos (~1 s)
+php artisan test tests/Concurrencia  # cajas vendiendo a la vez, con procesos reales (~15 s)
+./vendor/bin/pint --test             # formato
+composer audit                       # avisos de seguridad en dependencias
+```
 
-## License
+- **Corren en MySQL 8.4, no en SQLite**, sobre la base `centrodrogas_testing`. SQLite compara fechas como texto y ya dejó pasar una vez un error de vigencia con 31 pruebas en verde.
+- **La suite se niega a arrancar contra una base cuyo nombre no contenga `_testing`.** `RefreshDatabase` borra la base entera, y una variable del shell (`DB_DATABASE`, `DB_URL`) gana sobre `phpunit.xml`.
+- **Cada prueba se ha visto fallar.** El método es mutar el código (cambiar un operador, quitar una guarda) y comprobar que la suite lo detecta.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Cómo está organizado
+
+Un monolito modular, organizado por contexto de negocio y no por tipo técnico. Cada módulo es dueño de sus tablas y le expone a los demás solo contratos (`Contracts/`) y eventos; las pruebas de arquitectura fallan si alguien se salta una frontera.
+
+```
+app/Modules/
+├── Shared/          enums y valores (PHP puro)
+├── Identidad/       usuarios, personal sanitario, consentimientos, roles   ✓
+├── Catalogo/        maestro INVIMA, categorías, productos                  ✓
+├── Inventario/      lotes, movimientos inmutables, FEFO, vida útil         ✓
+├── Dispensacion/    motor de reglas R01–R12 (PHP puro, sin reloj)         ✓ R01–R06
+└── Formulas/ Pedidos/ Pagos/ Domicilios/ Facturacion/ Mostrador/
+    Notificaciones/ ControlEspecial/ Analitica/                             por construir
+app/Support/         tenancy por droguería y el proveedor base de los módulos
+tests/Arquitectura/  las fronteras, verificadas
+tests/Concurrencia/  la última unidad, disputada por procesos reales
+```
+
+Los diagramas (modelo de datos, estados del pedido, arquitectura y despliegue) están en [docs/08-diagramas.md](docs/08-diagramas.md).
+
+## Lo que no se negocia
+
+Son las reglas que, si se rompen, no producen un bug sino una sanción sanitaria o una fuga de datos de salud. Viven en un solo lugar y cada una tiene prueba:
+
+- **Las reglas normativas (R01–R12)** están en `app/Modules/Dispensacion/MotorReglasDispensacion.php`, que es puro: recibe datos y devuelve un veredicto, sin base de datos y sin leer el reloj.
+- **La tenancy falla cerrada**: sin droguería actual, consultar lanza excepción en vez de mostrarlo todo.
+- **El sistema nunca sugiere un medicamento para un síntoma.** El buscador busca productos, no síntomas.
+- **Inventario:**
+  - el stock nunca es negativo;
+  - los movimientos de inventario no se editan ni se borran (la base lo impide con triggers);
+  - una venta se descuenta entera o no se descuenta.
+
+El detalle, con el porqué de cada regla, está en [CLAUDE.md](CLAUDE.md) y en el doc 03.
+
+## Documentación
+
+| Documento | Qué contiene |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | Reglas del proyecto, método de trabajo, avance y comandos. Lo primero que se lee al retomar |
+| [01 · Documento maestro](docs/01-documento-maestro.md) | Visión, alcance, actores, restricciones legales y hoja de ruta |
+| [02 · Guía de entrevista](docs/02-guia-entrevista-propietario.md) | Levantamiento de requisitos con el propietario (histórico) |
+| [03 · Arquitectura y modelo de datos](docs/03-arquitectura-y-modelo-de-datos.md) | Decisiones (ADR), módulos y fronteras, modelo de datos, motor de reglas, concurrencia, pendientes por módulo |
+| [04 · Especificación de módulos](docs/04-especificacion-modulos.md) | Los 18 módulos, con requisitos y criterios de aceptación |
+| [05 · Arranque con Claude Code](docs/05-arranque-claude-code.md) | Cómo se arrancó el proyecto (histórico) |
+| [07 · Deuda técnica](docs/07-deuda-tecnica.md) | Qué quedó a medias, priorizado; se actualiza al cerrar cada sprint |
+| [08 · Diagramas](docs/08-diagramas.md) | Modelo de datos, estados del pedido, arquitectura y despliegue |
+
+## Stack
+
+Laravel 12 sobre PHP 8.2 · MySQL 8.4 · Blade, Livewire 4 y Alpine.js · `spatie/laravel-permission` · Pest con `pest-plugin-arch` · Pint. En producción: Docker con Dokploy y Traefik en un VPS, `mysql:8.4` y Redis para caché, sesiones y colas.

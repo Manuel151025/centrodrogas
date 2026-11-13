@@ -10,7 +10,9 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 | `02-guia-entrevista-propietario.md` | Levantamiento de requisitos (histórico) |
 | `03-arquitectura-y-modelo-de-datos.md` | Módulos, fronteras, modelo de datos, motor de reglas |
 | `04-especificacion-modulos.md` | Los 18 módulos con requisitos y criterios de aceptación |
-| `06-revision-privacidad-identidad.md` | Auditoría de privacidad del módulo Identidad |
+| `06-revision-privacidad-identidad.md` | Auditoría de privacidad del módulo Identidad *(no está en el repositorio: ver doc 07, deuda #3)* |
+| `07-deuda-tecnica.md` | Deuda técnica priorizada; se actualiza al cerrar cada sprint |
+| `08-diagramas.md` | Modelo de datos, venta FEFO, estados del pedido, arquitectura y despliegue (Mermaid) |
 
 ---
 
@@ -242,8 +244,8 @@ Lo que ya está: docs 01, 02, 03, 04 y 06. Lo que falta, y cuándo producirlo:
 | Documento | Cuándo | Con qué skill |
 |---|---|---|
 | **Historias de usuario por módulo** | Al abrir cada sprint, para el módulo que toca | `engineering:documentation` |
-| **README del repositorio** | Al cerrar el sprint 1 | `engineering:documentation` |
-| **Diagramas** — MER, flujo de estados, arquitectura, despliegue | Al cerrar el sprint 1 y actualizarlos por sprint | — |
+| **README del repositorio** | ✅ Sprint 1 · actualizar al cerrar cada sprint | `engineering:documentation` |
+| **Diagramas** — MER, flujo de estados, arquitectura, despliegue | ✅ Sprint 1 (`docs/08`) · actualizarlos por sprint | — |
 | **Política de tratamiento de datos** y términos | Antes de que exista el primer registro de usuario real | `legal:compliance-check` |
 | **Manual del mostrador** | Antes de capacitar al personal (sprint 6) | `operations:process-doc` |
 | **Runbook de operación** | Antes del primer despliegue | `operations:runbook` |
@@ -284,7 +286,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 1 | Módulo `Dispensacion` (R01–R06 con pruebas) | ✅ |
 | 1 | Seeder de roles, permisos y administrador | ✅ |
 | 1 | Vida útil mínima de 30 días en un solo predicado de "vendible" | ✅ |
-| 1 | Cierre del sprint: deuda técnica, README y diagramas | ◻ siguiente |
+| 1 | Cierre del sprint: deuda técnica, README y diagramas | ⏳ en revisión |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
