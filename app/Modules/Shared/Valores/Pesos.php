@@ -40,4 +40,17 @@ final readonly class Pesos
     {
         return intdiv($this->centavos, 100).'.'.str_pad((string) ($this->centavos % 100), 2, '0', STR_PAD_LEFT);
     }
+
+    /**
+     * Como se lee un precio en Colombia: punto de miles, coma decimal y sin
+     * centavos si no los hay («$ 45.900», «$ 45.900,50»). «45900.00» lo puede
+     * leer un adulto mayor como cuarenta y cinco pesos.
+     */
+    public function paraLeer(): string
+    {
+        $enteros = strrev(implode('.', str_split(strrev((string) intdiv($this->centavos, 100)), 3)));
+        $centavos = $this->centavos % 100;
+
+        return '$ '.$enteros.($centavos === 0 ? '' : ','.str_pad((string) $centavos, 2, '0', STR_PAD_LEFT));
+    }
 }

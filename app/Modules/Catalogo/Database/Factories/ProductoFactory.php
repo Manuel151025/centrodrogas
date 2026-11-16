@@ -7,7 +7,9 @@ use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Shared\Enums\CondicionVenta;
 use App\Support\Tenancy\Drogueria;
+use App\Support\Tenancy\DrogueriaActual;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 
 /**
@@ -38,7 +40,20 @@ class ProductoFactory extends Factory
             'publicado' => false,
             'permite_domicilio' => true,
             'destacable' => false,
+            // created_by es obligatorio (HU-04.2). El modelo de usuario es de
+            // Identidad: se pide al proveedor de autenticación, no se importa.
+            // Es personal de la misma droguería del producto, no un cliente.
+            'created_by' => function (array $atributos) {
+                $modeloDeUsuario = Auth::guard('web')->getProvider()->getModel();
+
+                return $modeloDeUsuario::factory()->state(['drogueria_id' => $atributos['drogueria_id'] ?? app(DrogueriaActual::class)->id()]);
+            },
         ];
+    }
+
+    public function creadoPor(int $userId): static
+    {
+        return $this->state(['created_by' => $userId]);
     }
 
     public function deDrogueria(Drogueria $drogueria): static

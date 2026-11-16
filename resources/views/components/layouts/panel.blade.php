@@ -26,6 +26,7 @@
             @endcan
             @if (auth()->user()->can('productos.crear') && auth()->user()->can('precios.editar'))
                 <a href="{{ route('panel.productos.activar') }}" class="fw-bold">Activar medicamento</a>
+                <a href="{{ route('panel.productos.nuevo') }}" class="fw-bold">Nuevo producto</a>
             @endif
         </nav>
 

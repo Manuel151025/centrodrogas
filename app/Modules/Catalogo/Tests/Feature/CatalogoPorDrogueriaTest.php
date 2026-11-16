@@ -3,6 +3,7 @@
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Identidad\Models\User;
 use App\Modules\Shared\Enums\CondicionVenta;
 use App\Support\Tenancy\Drogueria;
 use App\Support\Tenancy\SinDrogueriaActual;
@@ -47,9 +48,10 @@ it('un producto y una categoría nuevos nacen en la droguería actual, sin publi
     enDrogueria($this->sur);
 
     $categoria = Categoria::create(['nombre' => 'Pañales', 'slug' => 'panales'])->fresh();
-    $producto = Producto::create([
+    // created_by no es asignable en masa y la base lo exige (HU-04.2).
+    $producto = tap(Producto::make([
         'nombre' => 'Pañales etapa 3', 'slug' => 'panales-etapa-3', 'categoria_id' => $categoria->id, 'precio' => '45900.00',
-    ])->fresh();
+    ])->forceFill(['created_by' => User::factory()->deDrogueria($this->sur)->create()->id]))->save()->fresh();
 
     expect($categoria->drogueria_id)->toBe($this->sur->id)
         ->and($producto->drogueria_id)->toBe($this->sur->id)
@@ -107,6 +109,7 @@ it('un formulario no puede publicar, destacar, cambiar el maestro ni mover de dr
     enDrogueria($this->norte);
     $producto = Producto::factory()->medicamento()->create();
     $maestroOriginal = $producto->catalogo_maestro_id;
+    $autor = $producto->created_by;
     $otroMaestro = CatalogoMaestro::factory()->create();
 
     $producto->update([
@@ -114,7 +117,7 @@ it('un formulario no puede publicar, destacar, cambiar el maestro ni mover de dr
         'destacable' => true,
         'catalogo_maestro_id' => $otroMaestro->id,
         'drogueria_id' => $this->sur->id,
-        'created_by' => 1,
+        'created_by' => $autor + 1,
         'precio' => '9900.00',
     ]);
 
@@ -125,7 +128,7 @@ it('un formulario no puede publicar, destacar, cambiar el maestro ni mover de dr
         ->and($guardado->destacable)->toBeFalse()
         ->and($guardado->catalogo_maestro_id)->toBe($maestroOriginal)
         ->and($guardado->drogueria_id)->toBe($this->norte->id)
-        ->and($guardado->created_by)->toBeNull();
+        ->and($guardado->created_by)->toBe($autor);
 });
 
 it('un formulario no puede mover de droguería una categoría', function () {

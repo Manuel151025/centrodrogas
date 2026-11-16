@@ -216,6 +216,8 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 1. **Dado** el formulario de no farmacéuticos, **entonces** no permite enlazar un maestro: un medicamento solo entra por HU-04.1 o HU-03.6.
 2. **Dado** un producto borrado con el slug «panales-etapa-3», **cuando** creo otro con el mismo nombre, **entonces** se crea sin chocar (doc 07 #14).
 3. **Dado** un producto creado, **entonces** `created_by` es obligatorio.
+4. **Dado** un nombre que se parece a medicamentos del maestro, **cuando** intento crearlo, **entonces** el sistema me muestra esos medicamentos y solo lo crea si confirmo que no es un medicamento; la confirmación queda en la bitácora. *(Decisión del propietario, 13 de noviembre de 2026.)*
+5. **Dado** que el formulario pide categoría, **entonces** ofrece las categorías iniciales que siembra el sistema (Pañales, Cuidado del bebé, Aseo personal, Cosméticos, Bebidas, Dispositivos médicos), nunca «Medicamentos». *(Decisión del propietario, 13 de noviembre de 2026. La foto queda para otro paso.)*
 
 ---
 

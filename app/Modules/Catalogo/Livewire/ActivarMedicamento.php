@@ -6,6 +6,7 @@ use App\Modules\Catalogo\Actions\ActivarProductoDesdeMaestro;
 use App\Modules\Catalogo\Consultas\BuscarEnMaestro;
 use App\Modules\Catalogo\Consultas\ProductosDeMaestros;
 use App\Modules\Catalogo\Exceptions\ActivacionRechazada;
+use App\Modules\Shared\Valores\Pesos;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -65,7 +66,7 @@ final class ActivarMedicamento extends Component
             return;
         }
 
-        $this->activado = "Activado: {$producto->nombre}, a $ {$producto->precio}.";
+        $this->activado = "Activado: {$producto->nombre}, a ".Pesos::desde($producto->precio)->paraLeer().'.';
         $this->reset('elegido', 'precio');
     }
 

@@ -29,7 +29,7 @@ it('crea la tabla con las columnas exactas del doc 03 §6.4', function (string $
         'created_at', 'updated_at',
     ]],
     'productos' => ['productos', [
-        'id', 'drogueria_id', 'catalogo_maestro_id', 'nombre', 'slug', 'categoria_id', 'marca', 'presentacion',
+        'id', 'drogueria_id', 'catalogo_maestro_id', 'nombre', 'slug', 'slug_vigente', 'categoria_id', 'marca', 'presentacion',
         'precio', 'precio_anterior', 'imagen_principal', 'publicado', 'permite_domicilio', 'destacable',
         'created_by', 'created_at', 'updated_at', 'deleted_at',
     ]],

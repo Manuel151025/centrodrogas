@@ -31,3 +31,15 @@ it('se escribe siempre con dos decimales', function () {
         ->and(Pesos::desde('85000.05')->enTexto())->toBe('85000.05')
         ->and(Pesos::desde('7')->enTexto())->toBe('7.00');
 });
+
+it('para leer, como en Colombia: punto de miles, coma decimal y sin centavos si no hay', function (string $texto, string $leido) {
+    expect(Pesos::desde($texto)->paraLeer())->toBe($leido);
+})->with([
+    'sin miles' => ['900', '$ 900'],
+    'miles exactos' => ['1000', '$ 1.000'],
+    'con centavos' => ['45900.50', '$ 45.900,50'],
+    'un centavo' => ['45900.01', '$ 45.900,01'],
+    'millones' => ['1234567.00', '$ 1.234.567'],
+    'el máximo' => ['9999999999.99', '$ 9.999.999.999,99'],
+    'cero' => ['0', '$ 0'],
+]);

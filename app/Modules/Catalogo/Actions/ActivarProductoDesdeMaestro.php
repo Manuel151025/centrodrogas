@@ -131,7 +131,7 @@ final class ActivarProductoDesdeMaestro
         ));
 
         if (! $veredicto->permitido) {
-            throw ActivacionRechazada::superaElMaximo('$ '.$precio, '$ '.$maximo);
+            throw ActivacionRechazada::superaElMaximo(Pesos::desde($precio)->paraLeer(), Pesos::desde((string) $maximo)->paraLeer());
         }
     }
 

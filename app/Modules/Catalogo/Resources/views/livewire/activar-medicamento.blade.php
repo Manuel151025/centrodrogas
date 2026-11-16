@@ -82,7 +82,7 @@
             <div id="precio-ayuda" class="form-text">
                 En pesos, por la presentación completa (por ejemplo, 9800 o 9800,50).
                 @if ($maestro->precio_maximo_regulado !== null)
-                    Precio máximo regulado: $ {{ $maestro->precio_maximo_regulado }}.
+                    Precio máximo regulado: {{ \App\Modules\Shared\Valores\Pesos::desde((string) $maestro->precio_maximo_regulado)->paraLeer() }}.
                 @endif
             </div>
             @error('precio') <div class="invalid-feedback">{{ $message }}</div> @enderror

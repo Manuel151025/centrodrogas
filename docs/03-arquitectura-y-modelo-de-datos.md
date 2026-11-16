@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.14 · **Fecha:** 13 de noviembre de 2026 · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.15 · **Fecha:** 13 de noviembre de 2026 · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -581,11 +581,13 @@ categorias
 
 productos
   id, drogueria_id, catalogo_maestro_id(null si no es medicamento),
-  nombre, slug, categoria_id, marca, presentacion,
+  nombre, slug, slug_vigente(generada: slug si no está borrado, si no nulo),
+  categoria_id, marca, presentacion,
   precio, precio_anterior,
   imagen_principal, publicado, permite_domicilio, destacable,
-  created_by(null), timestamps, deleted_at
-  UNIQUE(drogueria_id, slug), INDEX(drogueria_id, publicado, categoria_id)
+  created_by, timestamps, deleted_at
+  UNIQUE(drogueria_id, slug_vigente), UNIQUE(drogueria_id, catalogo_maestro_id),
+  INDEX(drogueria_id, publicado, categoria_id)
   -- costo_promedio, stock, stock_reservado, stock_minimo y ubicacion_fisica
   -- pasan a Inventario (ADR-11, propuesta)
 
@@ -605,7 +607,7 @@ busquedas
 - **`requiere_cadena_frio` y `condicion_venta` no tienen valor por defecto.** Quien carga el maestro decide; un `false` por omisión mandaría a domicilio una insulina (R10).
 - **`navegable` es vitrina, no cumplimiento.** R03 se decide sobre cada producto; una categoría marcada navegable no hace visible un producto bajo fórmula.
 - **`codigo_atc` es interno.** El grupo terapéutico dice para qué sirve el medicamento: nunca se publica ni se usa para navegar o buscar (R04).
-- **`productos` y `categorias` nacen en la droguería actual** (trait `PerteneceADrogueria`) y fallan cerrado sin ella. `created_by` admite nulo porque la factory del módulo no puede crear usuarios sin importar un modelo de Identidad; las acciones lo exigirán.
+- **`productos` y `categorias` nacen en la droguería actual** (trait `PerteneceADrogueria`) y fallan cerrado sin ella. `created_by` es obligatorio desde HU-04.2 (v2.15); la factory crea al autor con el modelo que da el proveedor de autenticación, sin importar el de Identidad.
 
 **Cómo quedó la importación del INVIMA (HU-03.1)** *(v2.10, sprint 2)*. El comando `catalogo:importar-maestro` descarga el CSV «Código Único de Medicamentos Vigentes» de datos.gov.co (o usa `--archivo`), y `ImportarMaestroInvima` lo carga en la cola. Decisiones:
 
@@ -715,6 +717,30 @@ maestro_palabras                       -- índice derivado del buscador
 | 3 | El criterio 5 («me lleva al existente») se cumple a medias: la búsqueda marca «Ya activo» y la acción lo rechaza, pero todavía no hay página del producto a la cual llevar. Se completa con HU-04.4 o HU-04.5 | HU-04.4 | — |
 | 4 | HU-04.4 (cambiar el precio) no puede volver editables `nombre`, `marca` ni `presentacion` de un medicamento: eso abriría la segunda fuente de texto que R04 prohíbe | HU-04.4 | — |
 
+**Cómo quedó la creación de productos no farmacéuticos (HU-04.2)** *(v2.15, sprint 2)*. `/panel/productos/nuevo`: el administrador crea pañales, aseo, cosméticos, bebidas o dispositivos con nombre, marca, presentación, categoría, precio y si sale a domicilio. `CrearProductoNoFarmaceutico`:
+
+- **Solo el administrador** (`productos.crear` y `precios.editar`), exigido por la ruta, el componente y la acción a quien firma, como en HU-04.1.
+- **Nunca enlaza el maestro.** Ni el formulario ni el DTO (`Data\NuevoProductoNoFarmaceutico`) tienen campo para eso; `catalogo_maestro_id` sigue fuera de `$fillable`.
+- **Un medicamento disfrazado se detiene** (decisión del propietario: avisar, no bloquear, por los falsos parecidos). `Consultas\MedicamentosParecidos` es una alarma, no el buscador del personal: basta con que **una** palabra distintiva del nombre, la marca o la presentación sea una palabra del nombre comercial o del principio activo de un medicamento. Distintiva: de 4 letras o más, no un número, fuera de una lista de genéricas (formas, sabores, empaques, «agua», «leche», «crema»…). Esa lista se calibró con el CSV real del INVIMA (39 163 presentaciones) y un surtido típico: «Pañales etapa 3 Winny», «Agua sin gas Cristal» o «Crema dental Colgate» no avisan; «Dolex», «Advil», «Electrolit», «Pedialyte», «Leche de magnesia» o «Talco Mexsana» sí. El laboratorio no cuenta. La primera versión usaba el buscador del personal, que exige todas las palabras: «Acetaminofén 500 caja» pasaba sin aviso (lo encontró la revisión).
+- **La confirmación es de esos medicamentos.** La acción recibe los CUM confirmados, recalcula los parecidos y exige que todos estén entre ellos; si no, vuelve a avisar. En la pantalla, `parecidos` es `#[Locked]` y solo se confirman los que se mostraron: marcar la casilla y cambiar el nombre en el mismo envío (así lo manda `wire:model` sin `.live`), o marcarla desde la consola del navegador, no crea nada. La bitácora guarda los CUM confirmados, la marca, la presentación y el slug.
+- **Categoría:** activa, de la droguería y nunca «Medicamentos». Una sola definición (`Consultas\CategoriasParaProductos`) para la lista del formulario y para la validación.
+- **Categorías iniciales** (decisión del propietario): `CategoriasInicialesSeeder` siembra Pañales, Cuidado del bebé, Aseo personal, Cosméticos, Bebidas y Dispositivos médicos, navegables, en cada droguería activa que todavía no tenga categorías propias. Corre en cada despliegue y no devuelve las que el propietario quite. Editarlas es de M06.
+- **Slug:** sale del nombre y la marca (`panales-etapa-3-winny`). Si otro vigente lo usa, se numera (`-2`, `-3`…). Es único solo entre los vigentes: columna generada `slug_vigente` = `if(deleted_at is null, slug, null)` con `UNIQUE(drogueria_id, slug_vigente)`; MySQL admite varios nulos. Si dos crean el mismo nombre en el mismo instante, el segundo choca con el índice y vuelve a intentar en una transacción nueva, que ya ve el slug del otro, hasta 5 veces: con N a la vez el último pierde N − 1 (`tests/Concurrencia/CreacionConcurrenteTest.php`, 4 procesos, sin deadlocks). El slug libre se busca sobre `slug_vigente`, que tiene índice; la ficha pública por slug (M06) tendrá que buscar por esa columna. Llamada dentro de otra transacción (una carga masiva, M05), el reintento leería la foto de la de afuera: esa carga tendrá que tenerlo en cuenta (doc 07 #14).
+- **El precio se muestra como se lee en Colombia**: `Pesos::paraLeer()` («$ 45.900», «$ 45.900,50»). «45900.00» lo puede leer un adulto mayor como cuarenta y cinco pesos. Lo usan también los mensajes de HU-04.1.
+- **`created_by` es `NOT NULL`** en la base. La migración se detiene si encuentra productos sin autor, en vez de inventarlo; su `down()` se detiene si un borrado y un vigente ya comparten slug. La factory crea el usuario con el modelo que da el proveedor de autenticación, sin importar el de Identidad.
+- Nace sin publicar, sin destacar y sin foto. Publicar es HU-04.5; la foto va en su propio paso, con su revisión de seguridad (decisión del propietario).
+
+**Pendientes de HU-04.2** *(v2.15)*:
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | La foto del producto: subida, tipo real, tamaño, nombre aleatorio, miniatura. La tienda (M06) la necesita | Antes de M06 | — |
+| 2 | Restaurar un producto no farmacéutico borrado (HU-04.9) puede chocar con un vigente que tomó su slug: tendrá que renumerarlo | HU-04.9 | — |
+| 3 | Un producto sin maestro nunca requiere cadena de frío para el motor; quitar «se puede enviar a domicilio» lo deja solo para retiro, pero no hay alerta de nevera para el mostrador (pendiente 9 del compliance) | M11 · M13 | Propietario |
+| 4 | Dispositivos médicos, suplementos y cosméticos tienen su propio registro INVIMA y su propio régimen de publicidad: el formulario no lo pide ni lo controla | Antes de M06 | Asesoría legal |
+| 5 | La lista de palabras genéricas de `MedicamentosParecidos` se calibró con un surtido supuesto. Con el surtido real, revisar en la bitácora (`confirmo_que_no_es_medicamento`) qué avisos se confirman siempre y ajustarla; un aviso que se confirma por reflejo deja de proteger | Tras la carga del surtido (M05) | — |
+| 6 | Las vitaminas, el alcohol antiséptico, los sueros orales y el talco avisan a propósito: hay presentaciones que son medicamento y otras que no. Es la zona gris que la confirmación deja en la bitácora | — | Propietario, si quiere otra cosa |
+
 **Pendientes del compliance del paso 4** *(v2.3)*. Ninguno bloquea este paso; cada uno tiene dueño y momento:
 
 | # | Pendiente | Cuándo | Quién decide |
@@ -729,8 +755,8 @@ maestro_palabras                       -- índice derivado del buscador
 | 8 | `precio_anterior` es promoción: en un medicamento bajo fórmula R03 la prohíbe (el motor debe rechazarlo), y en uno de venta libre la publicidad tiene régimen propio | Paso 6 · M06 | Asesoría legal (venta libre) |
 | 9 | `permite_domicilio` es una segunda entrada a R10: el motor decide con las dos (sale a domicilio solo si lo permite y no requiere frío), y el DTO la expondrá cuando Domicilios la necesite. Un producto sin maestro hoy nunca requiere frío (¿probióticos, algún dispositivo?) | Paso 6 · M11 | Propietario |
 | 10 | ✅ *Decidido (v2.4):* una entrada local del maestro lleva `drogueria_id` y solo la ve quien la creó, hasta confirmarla contra el INVIMA; entonces pasa a compartida | Sprint 2 | Propietario |
-| 11 | `UNIQUE(drogueria_id, slug)` incluye los borrados: recrear un producto con el slug de uno borrado choca | Sprint 2 | — |
-| 12 | `created_by` admite nulo y nada lo exige todavía; la importación masiva (M05) tendrá que llenarlo | Sprint 2 · M05 | — |
+| 11 | ✅ *Resuelto (v2.15, HU-04.2):* el slug es único solo entre los productos vigentes, con la columna generada `slug_vigente`. ~~`UNIQUE(drogueria_id, slug)` incluye los borrados: recrear un producto con el slug de uno borrado choca~~ | Sprint 2 | — |
+| 12 | ✅ *Resuelto (v2.15, HU-04.2):* `created_by` es `NOT NULL`; la importación masiva (M05) tendrá que llenarlo | Sprint 2 · M05 | — |
 | 13 | La falta de valor por defecto en el maestro depende del modo estricto de MySQL: una carga por fuera de la app (`LOAD DATA` del CSV del INVIMA) dejaría `requiere_cadena_frio = 0` en silencio. El maestro se carga siempre por la aplicación | M05 | — |
 
 ### 6.5 Módulo Inventario

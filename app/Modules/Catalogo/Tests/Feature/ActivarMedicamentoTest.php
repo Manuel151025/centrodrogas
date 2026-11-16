@@ -108,7 +108,7 @@ it('va a la categoría «Medicamentos», oculta, que se crea una sola vez', func
 });
 
 it('rechaza un precio por encima del máximo regulado (R05), y dice cuál es', function () {
-    expect(fn () => ($this->activar)('12000.01'))->toThrow(ActivacionRechazada::class, '12000.00');
+    expect(fn () => ($this->activar)('12000.01'))->toThrow(ActivacionRechazada::class, '$ 12.000');
 
     expect(Producto::count())->toBe(0);
 
@@ -152,7 +152,7 @@ it('uno ya activo no se activa dos veces: dice cuál es', function () {
 
 it('la base no admite dos productos del mismo maestro en una droguería, ni escribiendo a mano', function () {
     $producto = ($this->activar)('9800');
-    $fila = collect(DB::table('productos')->where('id', $producto->id)->first())->except('id')->all();
+    $fila = collect(DB::table('productos')->where('id', $producto->id)->first())->except(['id', 'slug_vigente'])->all();
 
     expect(fn () => DB::table('productos')->insert([...$fila, 'slug' => 'otro-slug']))->toThrow(QueryException::class, 'productos_un_maestro_por_drogueria');
 });
@@ -198,11 +198,11 @@ it('desde la pantalla: buscar, elegir y activar', function () {
         ->set('buscar', 'losartn')
         ->assertSee('LOSARTAN 50 MG')->assertSee('LOSARTAN POTASICO')
         ->call('elegir', $this->losartan->id)
-        ->assertSee('Precio máximo regulado: $ 12000.00')
+        ->assertSee('Precio máximo regulado: $ 12.000')
         ->set('precio', '9800')
         ->call('activar')
         ->assertHasNoErrors()
-        ->assertSee('Activado: LOSARTAN 50 MG, a $ 9800.00.')
+        ->assertSee('Activado: LOSARTAN 50 MG, a $ 9.800.')
         ->assertSee('Ya activo');
 
     expect(Producto::sole()->precio)->toBe('9800.00');

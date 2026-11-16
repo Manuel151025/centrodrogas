@@ -9,6 +9,7 @@ use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Livewire\ActivarMedicamento;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
+use App\Modules\Catalogo\Livewire\CrearProducto;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
@@ -34,5 +35,6 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         Livewire::component('catalogo.clasificar-medicamento', ClasificarMedicamento::class);
         Livewire::component('catalogo.lista-control-especial', ListaControlEspecial::class);
         Livewire::component('catalogo.activar-medicamento', ActivarMedicamento::class);
+        Livewire::component('catalogo.crear-producto', CrearProducto::class);
     }
 }

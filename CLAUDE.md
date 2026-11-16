@@ -298,7 +298,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-03.2 · clasificar un medicamento (primera pantalla del panel) | ✅ |
 | 2 | HU-03.3 · buscar en el maestro, tolerante a errores | ✅ |
 | 2 | HU-04.1 · activar un medicamento desde el maestro (solo el administrador, categoría oculta) | ✅ |
-| 2 | HU-04.2 · crear un producto no farmacéutico | ⏳ |
+| 2 | HU-04.2 · crear un producto no farmacéutico (aviso si parece medicamento, categorías iniciales) | ✅ |
+| 2 | HU-04.3 · recibir mercancía (recepción técnica) | ⏳ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
