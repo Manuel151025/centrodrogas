@@ -68,6 +68,8 @@ La droguería también vende pañales, aseo, cosméticos, dispositivos médicos 
 
 La tienda se construye como una **tienda de cuidado personal y bebé con la droguería detrás**: portada, categorías navegables, promociones y SEO se apoyan en el surtido no farmacéutico; los medicamentos viven en la capa del buscador. Así se cumple la norma sin dejar el sitio sin cara comercial. Pañales es la categoría para arrancar: rotación alta, compra recurrente, ticket bueno.
 
+**Los clientes preferenciales son personas mayores (ADR-14).** La tienda es una **página que se instala** en el celular, con la voz primero: letra grande, pocas opciones y un asistente que escucha y habla. **El asistente ayuda a comprar, no a recetar**: si alguien describe un síntoma, lo comunica con el regente y nunca sugiere un medicamento. El audio no se guarda y el service worker nunca guarda datos personales ni precios.
+
 ---
 
 ## Estructura: monolito modular por contexto
@@ -301,10 +303,10 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-04.2 · crear un producto no farmacéutico (aviso si parece medicamento, categorías iniciales) | ✅ |
 | 2 | HU-04.3a · proveedores y su autorización por el regente | ✅ |
 | 2 | HU-04.3 · recibir mercancía (recepción técnica) | ◻ |
-| — | Propuesta y prototipo del asistente para personas mayores (pedido del propietario, 16 nov) | ⏳ |
+| — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
-| 4 | M06 + M07 · tienda pública y checkout — **aquí ya hay demo mostrable** | ◻ |
+| 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |
 | 6 | M13 · mostrador con concurrencia real | ◻ |
 | 7 | M10 · fórmulas con OCR y validación | ◻ |
