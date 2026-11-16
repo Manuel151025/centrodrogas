@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  *
  * No se recibe un lote que no se podría vender: le deben quedar los días de
  * vida útil que exige el motor para su tipo de producto. Tampoco de un
- * producto o un proveedor de otra droguería.
+ * producto o un proveedor de otra droguería, ni de un proveedor que no esté
+ * autorizado ese día (HU-04.3a).
  */
 final class RegistrarEntrada
 {
@@ -99,8 +100,13 @@ final class RegistrarEntrada
             throw EntradaRechazada::vidaUtilInsuficiente($numeroLote, $entrada->fechaVencimiento->format('Y-m-d'), $minimo);
         }
 
-        if (! Proveedor::query()->where('activo', true)->whereKey($entrada->proveedorId)->exists()) {
+        if (! Proveedor::query()->whereKey($entrada->proveedorId)->exists()) {
             throw EntradaRechazada::proveedorAjeno($entrada->proveedorId);
+        }
+
+        // Res. 1403 de 2007: solo de un proveedor que el regente verificó (HU-04.3a).
+        if (! Proveedor::query()->autorizadosEn($entrada->hoy)->whereKey($entrada->proveedorId)->exists()) {
+            throw EntradaRechazada::proveedorNoAutorizado();
         }
     }
 }

@@ -1,16 +1,16 @@
 <?php
 
-namespace App\Modules\Catalogo\Autorizacion;
+namespace App\Support\Autorizacion;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Quien firma una acción de Catalogo tiene que tener los permisos, también si
+ * Quien firma una acción tiene que tener los permisos, también si
  * la acción se llama desde otro lado que no sea la pantalla (consola, otro
  * módulo, una prueba). El usuario se busca por el proveedor de autenticación:
- * Catalogo no conoce el modelo de Identidad.
+ * ningún módulo conoce el modelo de Identidad. Lo usan Catalogo e Inventario.
  */
 final class Firmante
 {

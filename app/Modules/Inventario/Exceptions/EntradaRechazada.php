@@ -29,7 +29,12 @@ final class EntradaRechazada extends DomainException
 
     public static function proveedorAjeno(int $proveedorId): self
     {
-        return new self("El proveedor #{$proveedorId} no existe en esta droguería o está inactivo.");
+        return new self("El proveedor #{$proveedorId} no existe en esta droguería.");
+    }
+
+    public static function proveedorNoAutorizado(): self
+    {
+        return new self('Este proveedor no está autorizado: está inactivo, el regente no lo ha verificado o su autorización venció o se revocó.');
     }
 
     public static function costo(string $costo): self

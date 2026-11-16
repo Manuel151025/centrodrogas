@@ -5,7 +5,7 @@
     </p>
 
     @if ($activado !== null)
-        <div class="cd-aviso cd-aviso--atencion mb-4" role="status"><p>{{ $activado }}</p></div>
+        <div class="cd-aviso cd-aviso--exito mb-4" role="status"><p>{{ $activado }}</p></div>
     @endif
 
     <div class="mb-4" style="max-width: 36rem">

@@ -42,12 +42,15 @@ final class RolesYPermisosSeeder extends Seeder
                 PermisoBase::ProductosVer, PermisoBase::InventarioVer, PermisoBase::InventarioAjustar,
                 PermisoBase::InventarioBloquearLote, PermisoBase::PedidosVer, PermisoBase::FormulasVer,
                 PermisoBase::FormulasValidar, PermisoBase::MaestroClasificar,
+                // Recibe mercancía y verifica a los proveedores (HU-04.3a y HU-04.3, decisión del propietario).
+                PermisoBase::InventarioRegistrarEntrada, PermisoBase::ProveedoresAutorizar,
             ],
             RolBase::Domiciliario->value => [PermisoBase::EntregasPropias],
             RolBase::Administrador->value => [
                 PermisoBase::ProductosVer, PermisoBase::ProductosCrear, PermisoBase::ProductosEditar,
                 PermisoBase::PreciosEditar, PermisoBase::InventarioVer, PermisoBase::InventarioRegistrarEntrada,
-                PermisoBase::InventarioAjustar, PermisoBase::InventarioBloquearLote, PermisoBase::PedidosVer,
+                PermisoBase::InventarioAjustar, PermisoBase::InventarioBloquearLote, PermisoBase::ProveedoresGestionar,
+                PermisoBase::PedidosVer,
                 PermisoBase::PedidosGestionar, PermisoBase::MostradorVender, PermisoBase::FormulasVer,
                 PermisoBase::EntregasGestionar, PermisoBase::ReportesVer, PermisoBase::UsuariosGestionar,
                 PermisoBase::ConfiguracionEditar,

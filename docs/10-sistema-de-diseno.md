@@ -85,7 +85,7 @@ Bootstrap pone la grilla y las utilidades. Lo visible se reescribe: los botones 
 | Botón de ícono | `.btn .cd-boton-icono` + `aria-label` | 48 × 48, fondo verde tinte |
 | Campo | `.form-control`, `.form-select` con `.form-label` | Borde de 2 px; error con `.is-invalid` + `.invalid-feedback` (texto, no solo color) |
 | Etiqueta de estado | `.cd-etiqueta--formula`, `--frio`, `--atencion`, `--peligro` | «Requiere fórmula médica», «Necesita refrigeración», «Por clasificar» |
-| Aviso | `.cd-aviso--formula` (borde punteado del sello), `--frio`, `--atencion`, `--peligro` | Título en negrita + qué hacer |
+| Aviso | `.cd-aviso--formula` (borde punteado del sello), `--frio`, `--atencion`, `--peligro`, `--exito` (algo salió bien; antes se usaba `--atencion`) | Título en negrita + qué hacer |
 | Tarjeta | `.cd-tarjeta` | Borde de 2 px, radio 20 px |
 | Tabla del panel | `.table .table-hover` | Encabezado en tinta suave; fila con hover verde tinte |
 | Panel | `.cd-panel`, `__barra`, `__contenido` | Fondo `--cd-fondo`; contenido hasta 1.280 px |

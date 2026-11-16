@@ -14,19 +14,23 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * El permiso se pregunta con can(), así que pasa por User::hasPermissionTo:
  * un permiso exclusivo sin registro sanitario vigente cuenta como no tenerlo.
+ *
+ * `permiso:a,b` deja pasar a quien tenga CUALQUIERA de los dos (la lista de
+ * proveedores la ven quien los gestiona y quien los autoriza, HU-04.3a). Para
+ * exigir los dos, dos middlewares: `permiso:a`, `permiso:b`.
  */
 final class ExigirPermiso
 {
     public function __construct(private readonly Bitacora $bitacora) {}
 
-    public function handle(Request $request, Closure $next, string $permiso): Response
+    public function handle(Request $request, Closure $next, string ...$permisos): Response
     {
         $usuario = $request->user();
 
-        if ($usuario === null || ! $usuario->can($permiso)) {
+        if ($usuario === null || ! collect($permisos)->contains(fn (string $permiso): bool => $usuario->can($permiso))) {
             if ($usuario !== null) {
                 $this->bitacora->registrar('usuario.acceso_denegado', $usuario->getAuthIdentifier(), 'usuario', $usuario->getAuthIdentifier(), despues: [
-                    'permiso' => $permiso,
+                    'permiso' => implode('|', $permisos),
                     'ruta' => $request->route()?->getName() ?? $request->path(),
                 ]);
             }

@@ -15,7 +15,7 @@
     {{-- Siempre en la página: una región viva que aparece junto con su texto no se anuncia. --}}
     <div role="status" aria-live="polite">
         @if ($creado !== null)
-            <div class="cd-aviso cd-aviso--atencion mb-4"><p>{{ $creado }}</p></div>
+            <div class="cd-aviso cd-aviso--exito mb-4"><p>{{ $creado }}</p></div>
         @endif
     </div>
 

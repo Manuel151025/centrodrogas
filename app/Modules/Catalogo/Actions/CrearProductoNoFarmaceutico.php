@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalogo\Actions;
 
-use App\Modules\Catalogo\Autorizacion\Firmante;
 use App\Modules\Catalogo\Consultas\CategoriasParaProductos;
 use App\Modules\Catalogo\Consultas\MedicamentosParecidos;
 use App\Modules\Catalogo\Data\NuevoProductoNoFarmaceutico;
@@ -11,6 +10,7 @@ use App\Modules\Catalogo\Exceptions\ProductoRechazado;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Producto;
 use App\Support\Auditoria\Bitacora;
+use App\Support\Autorizacion\Firmante;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

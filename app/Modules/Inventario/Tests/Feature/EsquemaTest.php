@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Schema;
 beforeEach(function () {
     $this->drogueria = enDrogueria();
     $this->producto = Producto::factory()->create();
-    $this->proveedor = Proveedor::factory()->create();
+    $this->proveedor = Proveedor::factory()->autorizado()->create();
     $this->recibe = User::factory()->deDrogueria($this->drogueria)->create();
 
     $this->lote = app(RegistrarEntrada::class)->handle(new EntradaDeLote(
@@ -37,7 +37,7 @@ it('crea la tabla con las columnas del doc 03 §6.5, más drogueria_id y el bloq
 })->with([
     'proveedores' => ['proveedores', [
         'id', 'drogueria_id', 'nombre', 'nit', 'contacto', 'telefono', 'email', 'formato_lista', 'dias_entrega',
-        'activo', 'created_at', 'updated_at',
+        'activo', 'version', 'autorizado_at', 'autorizado_por', 'autorizacion_soporte', 'autorizacion_vence', 'created_at', 'updated_at',
     ]],
     'lotes' => ['lotes', [
         'id', 'drogueria_id', 'producto_id', 'proveedor_id', 'numero_lote', 'fecha_vencimiento', 'cantidad_inicial',

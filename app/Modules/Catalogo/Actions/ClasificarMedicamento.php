@@ -2,13 +2,13 @@
 
 namespace App\Modules\Catalogo\Actions;
 
-use App\Modules\Catalogo\Autorizacion\Firmante;
 use App\Modules\Catalogo\Consultas\AdvertenciaControlEspecial;
 use App\Modules\Catalogo\Data\PrecioEscrito;
 use App\Modules\Catalogo\Exceptions\ClasificacionRechazada;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Shared\Enums\CondicionVenta;
 use App\Support\Auditoria\Bitacora;
+use App\Support\Autorizacion\Firmante;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 

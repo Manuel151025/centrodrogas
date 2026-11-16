@@ -21,7 +21,7 @@ use Illuminate\Database\QueryException;
 beforeEach(function () {
     $this->drogueria = enDrogueria();
     $this->producto = Producto::factory()->medicamento()->create();
-    $this->proveedor = Proveedor::factory()->create();
+    $this->proveedor = Proveedor::factory()->autorizado()->create();
     $this->recibe = User::factory()->deDrogueria($this->drogueria)->create();
 
     $this->entrada = fn (array $cambios = []): EntradaDeLote => new EntradaDeLote(...array_merge([
@@ -93,17 +93,32 @@ it('rechaza la entrada sin dejar rastro cuando :dataset', function (array $cambi
     'el costo no es un valor en pesos' => [['costoUnitario' => '1.850,50']],
 ]);
 
-it('no recibe para un producto ni de un proveedor de otra droguería, ni de un proveedor inactivo', function () {
+it('no recibe para un producto ni de un proveedor de otra droguería', function () {
     $otra = Drogueria::factory()->create();
     $productoAjeno = Producto::factory()->deDrogueria($otra)->create();
-    $proveedorAjeno = Proveedor::factory()->deDrogueria($otra)->create();
-    $inactivo = Proveedor::factory()->inactivo()->create();
+    $proveedorAjeno = Proveedor::factory()->autorizado()->deDrogueria($otra)->create();
 
     expect(fn () => ($this->registrar)(['productoId' => $productoAjeno->id]))->toThrow(EntradaRechazada::class)
-        ->and(fn () => ($this->registrar)(['proveedorId' => $proveedorAjeno->id]))->toThrow(EntradaRechazada::class)
-        ->and(fn () => ($this->registrar)(['proveedorId' => $inactivo->id]))->toThrow(EntradaRechazada::class);
+        ->and(fn () => ($this->registrar)(['proveedorId' => $proveedorAjeno->id]))->toThrow(EntradaRechazada::class, 'no existe en esta droguería');
 
     expect(Lote::withoutGlobalScopes()->count())->toBe(0);
+});
+
+it('solo recibe de un proveedor autorizado ese día: ni inactivo, ni sin autorizar, ni vencido, ni revocado (Res. 1403)', function () {
+    $casos = [
+        'inactivo' => Proveedor::factory()->autorizado()->inactivo()->create(),
+        'sin autorizar' => Proveedor::factory()->create(),
+        'vencido el día anterior' => Proveedor::factory()->autorizado('2026-10-25')->create(),
+    ];
+
+    foreach ($casos as $nombre => $proveedor) {
+        expect(fn () => ($this->registrar)(['proveedorId' => $proveedor->id]))->toThrow(EntradaRechazada::class, 'no está autorizado');
+    }
+
+    // El último día de la autorización todavía recibe.
+    expect(($this->registrar)(['proveedorId' => Proveedor::factory()->autorizado('2026-10-26')->create()->id])->exists)->toBeTrue();
+
+    expect(Lote::withoutGlobalScopes()->count())->toBe(1);
 });
 
 it('la entrada es atómica: si el movimiento no se puede guardar, tampoco queda el lote', function () {

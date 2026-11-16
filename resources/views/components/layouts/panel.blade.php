@@ -28,6 +28,9 @@
                 <a href="{{ route('panel.productos.activar') }}" class="fw-bold">Activar medicamento</a>
                 <a href="{{ route('panel.productos.nuevo') }}" class="fw-bold">Nuevo producto</a>
             @endif
+            @if (auth()->user()->can('proveedores.gestionar') || auth()->user()->can('proveedores.autorizar'))
+                <a href="{{ route('panel.proveedores.lista') }}" class="fw-bold">Proveedores</a>
+            @endif
         </nav>
 
         <div class="ms-auto d-flex align-items-center gap-3">

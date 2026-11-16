@@ -76,6 +76,8 @@ class User extends Authenticatable
         PermisoBase::PreciosEditar,
         PermisoBase::FormulasValidar,
         PermisoBase::MaestroClasificar,
+        PermisoBase::ProveedoresAutorizar,
+        PermisoBase::ProveedoresGestionar,
     ];
 
     /** No salen al serializar: el documento (cifrado, descifrado o su huella) ni los secretos de los dos pasos. */

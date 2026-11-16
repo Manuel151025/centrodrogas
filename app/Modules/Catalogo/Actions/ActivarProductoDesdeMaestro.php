@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalogo\Actions;
 
-use App\Modules\Catalogo\Autorizacion\Firmante;
 use App\Modules\Catalogo\Data\PrecioEscrito;
 use App\Modules\Catalogo\Exceptions\ActivacionRechazada;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
@@ -12,6 +11,7 @@ use App\Modules\Dispensacion\Contracts\DatosProducto;
 use App\Modules\Dispensacion\MotorReglasDispensacion;
 use App\Modules\Shared\Valores\Pesos;
 use App\Support\Auditoria\Bitacora;
+use App\Support\Autorizacion\Firmante;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

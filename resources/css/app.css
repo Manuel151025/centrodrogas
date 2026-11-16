@@ -245,6 +245,7 @@ a { text-underline-offset: 0.18em; }
 .cd-aviso--frio     { background: var(--cd-frio-tinte); }
 .cd-aviso--atencion { background: var(--cd-atencion-tinte); }
 .cd-aviso--peligro  { background: var(--cd-peligro-tinte); }
+.cd-aviso--exito    { background: var(--cd-verde-tinte); border-left: var(--cd-borde-ancho) solid var(--cd-verde); }
 
 /* --- Tarjetas --------------------------------------------------------------- */
 

@@ -49,11 +49,11 @@ it('cada rol tiene exactamente sus permisos', function (RolBase $rol, array $per
     ]],
     'director técnico' => [RolBase::DirectorTecnico, [
         'productos.ver', 'inventario.ver', 'inventario.ajustar', 'inventario.bloquear_lote', 'pedidos.ver', 'formulas.ver', 'formulas.validar',
-        'maestro.clasificar',
+        'maestro.clasificar', 'inventario.registrar_entrada', 'proveedores.autorizar',
     ]],
     'administrador' => [RolBase::Administrador, [
         'productos.ver', 'productos.crear', 'productos.editar', 'precios.editar', 'inventario.ver', 'inventario.registrar_entrada',
-        'inventario.ajustar', 'inventario.bloquear_lote', 'pedidos.ver', 'pedidos.gestionar', 'mostrador.vender', 'formulas.ver',
+        'inventario.ajustar', 'inventario.bloquear_lote', 'proveedores.gestionar', 'pedidos.ver', 'pedidos.gestionar', 'mostrador.vender', 'formulas.ver',
         'entregas.gestionar', 'reportes.ver', 'usuarios.gestionar', 'configuracion.editar',
     ]],
 ]);
@@ -65,14 +65,14 @@ it('solo el director técnico tiene :dataset, y la guarda de RF02-04 vigila ese 
 
     expect($conElPermiso->map->value->values()->all())->toBe(['director_tecnico'])
         ->and(PersonalSanitario::esExclusivo($permiso))->toBeTrue();
-})->with(['formulas.validar', 'maestro.clasificar']);
+})->with(['formulas.validar', 'maestro.clasificar', 'proveedores.autorizar']);
 
 it('ningún otro permiso exige registro sanitario: se asignan y se usan sin él', function () {
     sembrarRolesYPermisos();
     $sinRegistro = User::factory()->deDrogueria(enDrogueria())->create();
     $otros = array_values(array_filter(
         array_map(fn (PermisoBase $p): string => $p->value, PermisoBase::cases()),
-        fn (string $permiso): bool => ! in_array($permiso, ['formulas.validar', 'maestro.clasificar'], true),
+        fn (string $permiso): bool => ! in_array($permiso, ['formulas.validar', 'maestro.clasificar', 'proveedores.autorizar'], true),
     ));
 
     $sinRegistro->givePermissionTo($otros);

@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.15 · **Fecha:** 13 de noviembre de 2026 · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.16 · **Fecha:** 16 de noviembre de 2026 · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -696,7 +696,7 @@ maestro_palabras                       -- índice derivado del buscador
 
 **Cómo quedó la activación de medicamentos (HU-04.1)** *(v2.14, sprint 2)*. `/panel/productos/activar`: el administrador busca en el maestro (con el buscador de HU-03.3) y activa con el precio. `ActivarProductoDesdeMaestro`:
 
-- **Solo el administrador** (`productos.crear` y `precios.editar`, decisión del propietario), exigido por la ruta, por el componente en cada petición y por la acción a quien firma (`Catalogo\Autorizacion\Firmante`, que también usa la clasificación del regente).
+- **Solo el administrador** (`productos.crear` y `precios.editar`, decisión del propietario), exigido por la ruta, por el componente en cada petición y por la acción a quien firma (`Support\Autorizacion\Firmante`, que también usa la clasificación del regente).
 - **R05 lo decide el motor** (`precioPermitido`), no la acción, y con la fila del maestro bloqueada: si el regente baja el máximo en ese instante, una de las dos operaciones espera a la otra.
 - **El texto de un medicamento tiene una sola fuente: el maestro** (R04). `productos.nombre` queda solo como etiqueta interna (copia del nombre comercial); `marca` y `presentacion` quedan en nulo. `ConsultaCatalogo` devuelve el nombre del maestro, así que si el INVIMA lo cambia, cambia para todos. Cierra el pendiente 1 del compliance del paso 4 (abajo).
 - **Categoría «Medicamentos», oculta**, que el sistema crea la primera vez (decisión del propietario): agrupar medicamentos por para qué sirven sería información de indicación. El modelo `Categoria` se niega a guardarla como navegable, venga de donde venga el cambio.
@@ -763,8 +763,12 @@ maestro_palabras                       -- índice derivado del buscador
 
 ```sql
 proveedores
-  id, drogueria_id, nombre, nit, contacto, telefono, email,
-  formato_lista(excel|csv|pdf|ninguno), dias_entrega, activo, timestamps
+  id, drogueria_id, nombre, nit(con dígito de verificación), contacto, telefono, email,
+  formato_lista(excel|csv|pdf|ninguno), dias_entrega, activo, version(int),
+  autorizado_at, autorizado_por, autorizacion_soporte, autorizacion_vence, timestamps
+  UNIQUE(drogueria_id, nit)
+  CHECK(los tres de la autorización juntos, o ninguno)   -- HU-04.3a
+  -- contacto, telefono y email son de una persona (Ley 1581): nunca a la bitácora
 
 lotes                                  -- una fila por entrada (ADR-12)
   id, drogueria_id, producto_id, proveedor_id, numero_lote, fecha_vencimiento,
@@ -830,6 +834,30 @@ importaciones
 | 16 | ✅ *Decidido por el regente:* lo que no está en el maestro INVIMA (dispositivos médicos, suplementos, fitoterapéuticos) se vende hasta la víspera, como un no farmacéutico; se revisa si aparece un caso concreto. Un medicamento recibido con 30 días justos solo se vende ese día: la regla es literal | — | Regente |
 | 17 | ✅ *Decidido por el propietario:* **un producto borrado no se vende**; sus lotes salen de la venta y lo que quede va a devolución o baja. Hoy no hay ningún camino que borre productos; se implementa con el borrado de productos (M04): `ConsultaCatalogo` debe decir qué productos existen, y `LotesVendibles` excluir los demás | Sprint 2 (M04) | Propietario |
 | 14 | Quién recibe una entrada (`recibidoPor`) no se valida contra el personal de la droguería: hace falta un contrato de Identidad | Sprint 2 | — |
+
+
+**Cómo quedaron los proveedores (HU-04.3a)** *(v2.16, sprint 2)*. Historia nueva: la recepción necesita elegir un proveedor y no había dónde crearlo, y la Res. 1403 de 2007 pide recibir solo de proveedores autorizados (decisión del propietario, 16 de noviembre de 2026). `/panel/proveedores`:
+
+- **El administrador crea y edita** (`proveedores.gestionar`); **el regente autoriza y revoca** (`proveedores.autorizar`, permiso exclusivo: exige registro sanitario vigente en cada uso y dos pasos, como `maestro.clasificar`). Cada uno ve la ficha del otro sin poder cambiarla; las acciones lo exigen a quien firma con `Support\Autorizacion\Firmante`, que se movió de Catalogo al aparecer su segundo usuario.
+- **El NIT se valida con su dígito de verificación** (algoritmo de la DIAN, `Inventario\Data\Nit`) y se guarda limpio (`890903938-8`); `UNIQUE(drogueria_id, nit)` lo hace único por droguería.
+- **La autorización** guarda quién, cuándo, qué soporte vio y, si el documento lo dice, hasta cuándo vale. La base exige que vaya completa o no esté (`proveedores_autorizacion_completa`). Un soporte que ya venció no autoriza; el último día de vigencia todavía cuenta. «Autorizado en un día» vive en el modelo, en sus dos formas juntas: `autorizadoEn()` y `scopeAutorizadosEn()` (activo, autorizado y vigente ese día). La usará la recepción.
+- **Cambiar el nombre o el NIT de un proveedor autorizado, o reactivarlo después de desactivarlo, le quita la autorización**: lo que el regente verificó era otro proveedor u otro momento (lo de reactivar, decisión del propietario tras la revisión). Cambiar el teléfono o los días de entrega, no. Guardar sin cambios no hace nada: ni versión nueva (daría un conflicto falso al regente con la ficha abierta) ni bitácora.
+- **La recepción ya exige un proveedor autorizado ese día** (`RegistrarEntrada`, con `scopeAutorizadosEn`): la revisión encontró que solo pedía que estuviera activo, y es el único camino que crea lotes. El estado (vigente, vencida, inactivo, sin autorizar) lo da `estadoAutorizacionEn()`, y la pantalla solo lo traduce a palabras.
+- **Detalles que encontró la revisión:** un NIT con ceros a la izquierda (`0890903938-8`) es el mismo NIT; una fecha que no existe (`2027-02-31`) se rechaza en la acción, no se corre en silencio al 3 de marzo; buscar el NIT copiado de la factura, con el dígito, lo encuentra; si la base falla al guardar, el error no lleva el SQL con el teléfono y el correo al log.
+- **Datos de la persona de contacto** (nombre, teléfono, correo; Ley 1581): opcionales, se pueden borrar, y la bitácora solo registra `contacto_cambio: true`, nunca el valor, porque es inmutable y no se podría suprimir después.
+- **Bloqueo optimista** con `version` (regla 9): si otro guardó antes, la segunda edición no pisa; la pantalla muestra el aviso con los datos actuales.
+- `permiso:a,b` en una ruta deja pasar con **cualquiera** de los dos (la lista la ven el administrador y el regente); para exigir los dos, dos middlewares.
+- El regente recibe además `inventario.registrar_entrada` (decisión del propietario para HU-04.3).
+
+**Pendientes de HU-04.3a** *(v2.16)*:
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | ✅ *Hecho en la revisión de HU-04.3a:* `RegistrarEntrada` solo recibe de un proveedor `autorizadosEn(hoy)`. Falta que la pantalla de recepción (HU-04.3) solo ofrezca esos | HU-04.3 | — |
+| 2 | Qué documentos exactos verifica el regente (concepto sanitario, certificado de BPA o de capacidad de almacenamiento) y cada cuánto: hoy es texto libre | — | Regente |
+| 3 | Un proveedor persona natural tendría como NIT su cédula: sería dato personal. Los de medicamentos son personas jurídicas; si aparece uno, revisarlo | Si aparece | — |
+| 4 | Aviso antes de que venza la autorización de un proveedor (como las alertas de vencimiento de lotes) | HU-04.7 | — |
+| 5 | La cuenta del propietario tiene los roles de administrador y de regente: puede renombrar un proveedor y volver a autorizarlo enseguida. La separación es de firma (queda con su registro sanitario en la bitácora), no de personas; es lo que permite que sean la misma persona | — | Propietario, si quiere otra cosa |
 
 ### 6.6 Módulo Formulas
 

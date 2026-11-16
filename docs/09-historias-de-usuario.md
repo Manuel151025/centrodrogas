@@ -35,6 +35,7 @@ Primero lo que habilita (la bitácora va antes de cualquier pantalla que cambie 
 | 4 | HU-03.3 · Buscar en el maestro | M |
 | 5 | HU-04.1 · Activar un medicamento desde el maestro | M |
 | 6 | HU-04.2 · Crear un producto no farmacéutico | S |
+| 7a | HU-04.3a · Proveedores, y cuáles están autorizados *(nueva, 16 de noviembre de 2026)* | M |
 | 7 | HU-04.3 · Recibir mercancía (recepción técnica) | L |
 | 8 | HU-03.4 · Reconocer una caja por su código de barras | M |
 | 9 | HU-04.4 · Cambiar el precio | S |
@@ -221,6 +222,23 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 
 ---
 
+### HU-04.3a · Proveedores, y cuáles están autorizados
+
+**Como** administrador, **quiero** registrar a mis proveedores; **como** regente, **quiero** marcar cuáles verifiqué que están autorizados, **para** que la recepción solo acepte mercancía de un proveedor autorizado (Res. 1403 de 2007).
+
+**Traza:** RF04-03 · doc 03 §6.5 pendiente 9 · HU-04.3. *Nueva: la recepción necesita elegir un proveedor y no había dónde crearlo (decisión del propietario, 16 de noviembre de 2026).*
+
+**Criterios de aceptación**
+
+1. **Dado** el administrador, **cuando** crea o edita un proveedor, **entonces** el NIT se valida con su dígito de verificación y no se repite en la droguería.
+2. **Dado** el regente con registro vigente, **cuando** autoriza un proveedor, **entonces** escribe el soporte que verificó (por ejemplo, el concepto sanitario) y, si lo tiene, hasta cuándo vale; queda firmado por él en la bitácora. El administrador no autoriza, aunque sea la misma persona.
+3. **Dado** un proveedor autorizado, **cuando** el administrador le cambia el nombre o el NIT, **entonces** la autorización se cae: lo verificado era otro.
+4. **Dado** un proveedor con la autorización vencida, revocada o inactivo, **entonces** la recepción no lo ofrece. Reactivarlo no le devuelve la autorización: el regente lo verifica otra vez (decisión del propietario, 16 de noviembre de 2026).
+5. **Dados** el nombre, teléfono y correo de la persona de contacto, **entonces** son opcionales, se pueden borrar y nunca entran a la bitácora (Ley 1581: la bitácora es inmutable).
+6. **Dadas** dos personas que editan el mismo proveedor a la vez, **entonces** la segunda recibe un aviso de conflicto (`version`).
+
+---
+
 ### HU-04.3 · Recibir mercancía (recepción técnica)
 
 **Como** vendedor o regente, **quiero** registrar la llegada de un pedido del proveedor, lote por lote, **para** que el inventario sea real y quede constancia de que se revisó lo que exige la norma.
@@ -233,7 +251,12 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 2. **Dado** un producto con cadena de frío, **entonces** la recepción exige la temperatura de llegada, y fuera de rango (2 a 8 °C) se rechaza.
 3. **Dada** una recepción, **entonces** registra estado del empaque, registro INVIMA vigente al recibir y proveedor, además de lote, vencimiento, cantidad, costo y factura.
 4. **Dado** un vencimiento impreso solo con mes y año, **entonces** se toma el último día de ese mes.
-5. **Dado** quién recibe, **entonces** debe ser personal de la droguería actual con el permiso `inventario.registrar_entrada`, validado por un contrato de Identidad (doc 07 #13).
+5. **Dado** quién recibe, **entonces** debe ser personal de la droguería actual con el permiso `inventario.registrar_entrada`, validado por un contrato de Identidad (doc 07 #13). Lo tienen el vendedor, el regente y el administrador.
+6. **Dado** un lote con el empaque averiado, **entonces** no entra al inventario: queda rechazado en el acta de recepción, con su motivo, para devolverlo al proveedor.
+7. **Dado** un medicamento cuyo registro INVIMA ya no está vigente (estado distinto de «Vigente» o fecha de vencimiento del registro pasada), **entonces** se rechaza con constancia.
+8. **Dado** un proveedor que no está autorizado (HU-04.3a), **entonces** no se le recibe.
+
+*Decisiones del propietario (16 de noviembre de 2026): criterios 5 a 8, y la pantalla de proveedores antes (HU-04.3a).*
 
 ---
 
