@@ -5,6 +5,7 @@ namespace App\Modules\Catalogo\Models;
 use App\Modules\Catalogo\Consultas\IndiceDePalabras;
 use App\Modules\Catalogo\Database\Factories\CatalogoMaestroFactory;
 use App\Modules\Shared\Enums\CondicionVenta;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -75,6 +76,18 @@ class CatalogoMaestro extends Model
     public function porClasificar(): bool
     {
         return $this->clasificado_at === null;
+    }
+
+    /**
+     * El registro INVIMA está vigente ese día: el INVIMA lo da por «Vigente» y
+     * su fecha de vencimiento, si la trae, no ha pasado (el último día cuenta).
+     * Para recibir mercancía (HU-04.3, decisión del propietario). Qué estados
+     * permiten VENDER sigue pendiente de la asesoría legal (doc 03 §6.4 #5).
+     */
+    public function registroVigenteEn(DateTimeInterface $dia): bool
+    {
+        return $this->estado_registro === 'Vigente'
+            && ($this->vence_registro === null || $this->vence_registro->format('Y-m-d') >= $dia->format('Y-m-d'));
     }
 
     public function productos(): HasMany

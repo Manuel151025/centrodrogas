@@ -2,6 +2,8 @@
 
 namespace App\Modules\Catalogo\Contracts;
 
+use DateTimeInterface;
+
 /**
  * Lo que Catalogo responde sobre sus productos, para que los demás módulos
  * —Pedidos, Mostrador, Inventario— no importen sus modelos.
@@ -27,4 +29,21 @@ interface ConsultaCatalogo
      * @return list<int>
      */
     public function noFarmaceuticos(array $productoIds): array;
+
+    /**
+     * El registro sanitario del producto ese día, para recibir mercancía
+     * (HU-04.3): un medicamento, el de su maestro INVIMA; un producto sin
+     * maestro, ninguno conocido y vigente. Null si el producto no es de la
+     * droguería actual.
+     */
+    public function registroSanitario(int $productoId, DateTimeInterface $dia): ?RegistroDelProducto;
+
+    /**
+     * Productos de la droguería actual cuyo nombre contiene el texto, para
+     * escogerlos al recibir mercancía. Un medicamento se busca por el nombre
+     * del maestro o su CUM.
+     *
+     * @return list<ProductoCatalogo>
+     */
+    public function buscar(string $texto, int $limite = 15): array;
 }

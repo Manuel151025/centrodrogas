@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.17 · **Fecha:** 16 de noviembre de 2026 · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.18 · **Fecha:** 16 de noviembre de 2026 · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -172,6 +172,32 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 - **No es una SPA** (§13): las pantallas siguen viniendo del servidor; el service worker no cambia eso.
 
 **Pendiente del propietario:** el nombre y la voz del asistente, quién contesta cuando pasa al regente y en qué horario, y qué clientes hacen la primera prueba.
+
+### ADR-15 · El acta de recepción: cabecera y renglones inmutables; los lotes entran por un solo camino — **Aceptada** *(v2.18, HU-04.3)*
+**Contexto:** la Res. 1403 de 2007 pide revisar cada lote al recibirlo (empaque, temperatura en cadena de frío, registro sanitario, vencimiento, proveedor autorizado) y documentar el rechazo. `RegistrarEntrada` ya creaba el lote y su movimiento, pero no quedaba constancia de lo revisado ni de lo rechazado.
+**Decisión:** el acta son dos tablas inmutables: `recepciones` (proveedor, factura, quién y cuándo) y `recepcion_items` (cada lote con lo verificado y su resultado). Un renglón aceptado apunta al lote que creó; uno rechazado no crea lote y lleva su motivo (CHECK en la base). `RegistrarRecepcion` revisa y escribe el acta; cada lote aceptado entra por `RegistrarEntrada`, que sigue siendo el único camino que crea lotes. Un dato mal escrito no deja acta (se corrige el formulario); un lote que no pasa la revisión sí queda en ella.
+**Alternativas:** columnas de verificación en `lotes` más una tabla de rechazos (el acta quedaría partida entre dos lugares, y los rechazados no tendrían lote al cual colgarse); una sola tabla de renglones sin cabecera (repetiría proveedor, factura y quién recibió en cada lote).
+**Consecuencias:** la vida útil se pregunta dos veces al mismo predicado (`LotesVendibles::alcanza`), en la revisión y en `RegistrarEntrada`: una regla, dos preguntas. Un acta no se corrige: si algo quedó mal, se hace otra; un lote mal recibido se corrige con un ajuste (HU-04.6).
+
+**Cómo quedó tras la revisión de contexto limpio** *(v2.18)*:
+- **Un solo camino crea lotes, verificado:** una regla de arquitectura impide que algo distinto de `RegistrarRecepcion` use `RegistrarEntrada`. La carga masiva (M05) tendrá que pasar por la recepción.
+- **Idempotencia** (regla 10): la pantalla genera una `clave_idempotencia` por formulario, única en la base. La misma recepción enviada dos veces devuelve el acta de la primera; no duplica el inventario.
+- **Factura repetida:** si el proveedor ya tiene un acta con esa factura, pide confirmar que es otra entrega.
+- **El acta guarda copia de lo leído:** nombre del producto, número de registro sanitario, su estado y vencimiento, y si exigía cadena de frío. Si el INVIMA cambia el nombre o el producto se borra, el acta vieja dice lo mismo.
+- **La temperatura solo se guarda en un producto de cadena de frío**: en otro, un número que quedó escrito no lo midió nadie.
+- **No se reciben por aquí** (decisiones del propietario, 16 de noviembre de 2026): un medicamento por clasificar (el regente lo clasifica primero, para saber si exige nevera) y uno de control especial (libro oficial, Res. 1478 de 2006, hasta M16). Tampoco un vencimiento a más de 10 años (casi seguro un año mal escrito) ni el mismo lote dos veces en una recepción.
+- **La base exige** que un renglón aceptado tenga empaque bueno y registro vigente, y que su lote sea del mismo producto (clave compuesta).
+- **El día** se lleva a la zona de la droguería antes de comparar vigencias, aunque quien llame mande otra.
+- **Actas consultables** en `/panel/inventario/actas` (decisión del propietario): filtro por proveedor y fechas, y el detalle de cada una.
+
+**Pendientes de HU-04.3:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | La carga masiva (M05) debe registrar una recepción por factura, no lotes sueltos: la regla de arquitectura ya lo exige | M05 | — |
+| 2 | `Proveedor::autorizadosEn` y `CatalogoMaestro::registroVigenteEn` comparan la fecha tal como llega; hoy la recepción normaliza el día antes, pero un llamador nuevo tendría que hacerlo igual | Si aparece otro llamador | — |
+| 3 | Una temperatura con dos decimales («7,95») se rechaza por formato y obliga a redondear | Si el regente lo pide | Regente |
+| 4 | Imprimir el acta para entregarla con la devolución al proveedor | Con el primer uso real | Propietario |
 
 ---
 
@@ -797,6 +823,17 @@ lotes                                  -- una fila por entrada (ADR-12)
   CHECK(cantidad_actual >= 0), CHECK(cantidad_inicial > 0)
   -- `version` habilita el bloqueo optimista (§10)
 
+recepciones                            -- INMUTABLE · el acta (HU-04.3, ADR-15)
+  id, drogueria_id, proveedor_id, numero_factura, recibido_por, recibida_at,
+  observaciones, correlation_id, created_at
+
+recepcion_items                        -- INMUTABLE · un renglón por lote revisado
+  id, drogueria_id, recepcion_id, producto_id, numero_lote, fecha_vencimiento,
+  vencimiento_solo_mes, cantidad, costo_unitario(decimal 12,2), empaque_bueno,
+  temperatura_llegada(decimal 4,1), registro_vigente,
+  resultado(aceptado|rechazado), motivo_rechazo, lote_id, created_at
+  CHECK(aceptado: con lote y sin motivo · rechazado: sin lote y con motivo)
+
 movimientos_inventario                 -- INMUTABLE
   id, drogueria_id, producto_id, lote_id,
   tipo(entrada_compra|salida_venta|ajuste_positivo|ajuste_negativo|
@@ -843,7 +880,7 @@ importaciones
 | 6 | ✅ *Decidido:* la primera carga entra con un tipo de movimiento propio, `inventario_inicial`, con el acta de conteo como documento y su responsable; no como ajuste positivo | M05 | Propietario |
 | 7 | **Dos usuarios de MySQL en producción.** Con `log_bin` activo (por defecto en 8.4), crear un trigger sin el privilegio SUPER falla (error 1419): lo comprobó la revisión. Uno de migración (DDL, con `log_bin_trust_function_creators=1` o el privilegio que corresponda), que solo usa el despliegue; otro de ejecución, solo DML y sin `TRUNCATE`/`DROP` sobre `movimientos_inventario`. Sin esto, `migrate --force` falla o alguien termina usando `root` | Runbook · antes del primer despliegue | — |
 | 8 | ✅ *Hecho (v2.9, HU-00):* el modelo llena `correlation_id` al crear cada movimiento, y la columna es obligatoria | — | — |
-| 9 | La "recepción técnica" de hoy registra producto, lote, vencimiento, cantidad, costo, proveedor, factura y quién recibe. Le falta lo que la norma también pide verificar: temperatura de llegada (cadena de frío), estado del empaque, registro INVIMA vigente al recibir, proveedor autorizado y el rechazo documentado. Tampoco hay convención para vencimientos impresos solo con mes y año (se tomaría el último día del mes) | Sprint 2 | Regente |
+| 9 | ✅ *Hecho (v2.18, HU-04.3):* acta de recepción con empaque, temperatura de llegada, registro INVIMA vigente, proveedor autorizado, rechazo documentado y vencimiento de solo mes y año (último día del mes). ~~La "recepción técnica" de hoy registra producto, lote, vencimiento, cantidad, costo, proveedor, factura y quién recibe.~~ Le falta lo que la norma también pide verificar: temperatura de llegada (cadena de frío), estado del empaque, registro INVIMA vigente al recibir, proveedor autorizado y el rechazo documentado. Tampoco hay convención para vencimientos impresos solo con mes y año (se tomaría el último día del mes) | Sprint 2 | Regente |
 | 10 | ✅ *Hecho (v2.9, HU-00):* cada alerta sanitaria, también la segunda sobre un lote ya bloqueado, queda en `auditoria` (`lote.bloqueado`, `lote.alerta_adicional`); el lote conserva el primer motivo | — | — |
 | 11 | La aritmética del movimiento (saldo nuevo = anterior ± cantidad) la verifica el modelo, no la base: un INSERT escrito a mano la salta. Un CHECK por tipo duplicaría `TipoMovimiento::signo()` en SQL | Si aparece un camino que escriba sin el modelo | — |
 | 12 | Cuando existan las reservas (ADR-12), se descuentan en dos lugares: en `ConsultaInventario` y en `DescontarPorFefo`. Que salgan de un solo scope | Sprint 5 | — |
@@ -851,7 +888,7 @@ importaciones
 | 15 | **El corte de 30 días y las alertas de vencimiento (RF04-08).** Con el corte en 30 días, la alerta "vence en 30 días" llega el último día en que el medicamento se puede vender. Después el lote sigue `disponible` pero sale de la venta sin movimiento ni cambio de estado. Hace falta: contar las alertas desde el corte (vencimiento mínimo + 90/60/30), un listado de "no vendibles por vida útil" que lleve a devolución o baja, y un mensaje claro en el mostrador en vez de "no hay unidades" | Sprint 2 (alertas) · M13 | Regente |
 | 16 | ✅ *Decidido por el regente:* lo que no está en el maestro INVIMA (dispositivos médicos, suplementos, fitoterapéuticos) se vende hasta la víspera, como un no farmacéutico; se revisa si aparece un caso concreto. Un medicamento recibido con 30 días justos solo se vende ese día: la regla es literal | — | Regente |
 | 17 | ✅ *Decidido por el propietario:* **un producto borrado no se vende**; sus lotes salen de la venta y lo que quede va a devolución o baja. Hoy no hay ningún camino que borre productos; se implementa con el borrado de productos (M04): `ConsultaCatalogo` debe decir qué productos existen, y `LotesVendibles` excluir los demás | Sprint 2 (M04) | Propietario |
-| 14 | Quién recibe una entrada (`recibidoPor`) no se valida contra el personal de la droguería: hace falta un contrato de Identidad | Sprint 2 | — |
+| 14 | ✅ *Hecho (v2.18, HU-04.3):* `RegistrarRecepcion` exige `inventario.registrar_entrada` a quien recibe con `Support\Autorizacion\Firmante`: busca al usuario por el proveedor de autenticación (con el ámbito de la droguería), exige que esté activo y pregunta a la Gate. No hizo falta un contrato nuevo de Identidad. `RegistrarEntrada` sola todavía no lo exige: hoy solo la llama la recepción | Sprint 2 | — |
 
 
 **Cómo quedaron los proveedores (HU-04.3a)** *(v2.16, sprint 2)*. Historia nueva: la recepción necesita elegir un proveedor y no había dónde crearlo, y la Res. 1403 de 2007 pide recibir solo de proveedores autorizados (decisión del propietario, 16 de noviembre de 2026). `/panel/proveedores`:

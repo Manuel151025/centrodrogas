@@ -30,6 +30,12 @@ final class ProveedoresDelPanel
             ->get();
     }
 
+    /** @return Collection<int, Proveedor> los que reciben mercancía ese día (HU-04.3), por nombre */
+    public function autorizados(\DateTimeInterface $dia): Collection
+    {
+        return Proveedor::query()->autorizadosEn($dia)->orderBy('nombre')->get(['id', 'nombre', 'nit']);
+    }
+
     public function uno(int $proveedorId): ?Proveedor
     {
         return Proveedor::query()->find($proveedorId);

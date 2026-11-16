@@ -4,8 +4,10 @@ namespace App\Modules\Inventario\Providers;
 
 use App\Modules\Inventario\Consultas\ConsultaInventarioEloquent;
 use App\Modules\Inventario\Contracts\ConsultaInventario;
+use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
+use App\Modules\Inventario\Livewire\RecibirMercancia;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
 
@@ -24,5 +26,7 @@ class InventarioServiceProvider extends ModuleServiceProvider
         // Fuera de App\Livewire, Livewire necesita saber cómo se llaman.
         Livewire::component('inventario.lista-proveedores', ListaProveedores::class);
         Livewire::component('inventario.ficha-proveedor', FichaProveedor::class);
+        Livewire::component('inventario.recibir-mercancia', RecibirMercancia::class);
+        Livewire::component('inventario.actas-de-recepcion', ActasDeRecepcion::class);
     }
 }

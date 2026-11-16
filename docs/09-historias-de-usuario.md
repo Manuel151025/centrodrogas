@@ -256,7 +256,10 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 7. **Dado** un medicamento cuyo registro INVIMA ya no está vigente (estado distinto de «Vigente» o fecha de vencimiento del registro pasada), **entonces** se rechaza con constancia.
 8. **Dado** un proveedor que no está autorizado (HU-04.3a), **entonces** no se le recibe.
 
-*Decisiones del propietario (16 de noviembre de 2026): criterios 5 a 8, y la pantalla de proveedores antes (HU-04.3a).*
+9. **Dado** un medicamento por clasificar o de control especial, **entonces** no se recibe por esta pantalla: el primero, hasta que el regente lo clasifique; el segundo, hasta que exista M16.
+10. **Dada** un acta registrada, **entonces** se puede volver a consultar después, con lo que entró y lo rechazado.
+
+*Decisiones del propietario (16 de noviembre de 2026): criterios 5 a 10, y la pantalla de proveedores antes (HU-04.3a).*
 
 ---
 

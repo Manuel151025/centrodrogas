@@ -4,8 +4,11 @@ namespace App\Modules\Catalogo\Consultas;
 
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Contracts\ProductoCatalogo;
+use App\Modules\Catalogo\Contracts\RegistroDelProducto;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Shared\Enums\CondicionVenta;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
 final class ConsultaCatalogoEloquent implements ConsultaCatalogo
@@ -19,15 +22,57 @@ final class ConsultaCatalogoEloquent implements ConsultaCatalogo
         return Producto::query()->whereKey($productoIds)->noFarmaceuticos()->pluck('id')->all();
     }
 
-    public function producto(int $productoId): ?ProductoCatalogo
+    public function registroSanitario(int $productoId, DateTimeInterface $dia): ?RegistroDelProducto
     {
-        // El global scope deja solo la droguería actual; SoftDeletes, los vigentes.
         $producto = Producto::query()->with('maestro')->find($productoId);
 
         if ($producto === null) {
             return null;
         }
 
+        if (! $producto->esMedicamento()) {
+            return new RegistroDelProducto(numero: null, estado: null, vence: null, vigente: true);
+        }
+
+        // Falla cerrado, como producto(): un medicamento sin maestro no está vigente.
+        $maestro = $producto->maestro;
+
+        return new RegistroDelProducto(
+            numero: $maestro?->registro_sanitario,
+            estado: $maestro?->estado_registro,
+            vence: $maestro?->vence_registro?->format('Y-m-d'),
+            vigente: $maestro?->registroVigenteEn($dia) ?? false,
+        );
+    }
+
+    public function buscar(string $texto, int $limite = 15): array
+    {
+        $texto = trim($texto);
+        if (mb_strlen($texto) < 2) {
+            return [];
+        }
+        $like = '%'.addcslashes($texto, '%_\\').'%';
+
+        return Producto::query()->with('maestro')
+            ->where(fn (Builder $q) => $q->where('nombre', 'like', $like)
+                ->orWhereHas('maestro', fn (Builder $m) => $m->where('nombre_comercial', 'like', $like)->orWhere('cum', 'like', addcslashes($texto, '%_\\').'%')))
+            ->orderBy('nombre')
+            ->limit($limite)
+            ->get()
+            ->map(fn (Producto $producto): ProductoCatalogo => $this->aContrato($producto))
+            ->all();
+    }
+
+    public function producto(int $productoId): ?ProductoCatalogo
+    {
+        // El global scope deja solo la droguería actual; SoftDeletes, los vigentes.
+        $producto = Producto::query()->with('maestro')->find($productoId);
+
+        return $producto === null ? null : $this->aContrato($producto);
+    }
+
+    private function aContrato(Producto $producto): ProductoCatalogo
+    {
         if (! $producto->esMedicamento()) {
             return new ProductoCatalogo(
                 id: $producto->id,

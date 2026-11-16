@@ -255,6 +255,16 @@ arch('la bitácora solo se escribe por Bitacora')
     ->expect('App\Support\Auditoria\RegistroAuditoria')
     ->toOnlyBeUsedIn('App\Support\Auditoria');
 
+// --- Lotes -----------------------------------------------------------------
+
+// Un lote entra al inventario solo por la recepción técnica, con su acta
+// (Res. 1403 de 2007, ADR-15). RegistrarEntrada sola no revisa empaque,
+// temperatura ni registro sanitario: llamarla desde otro lado (la carga
+// masiva de M05) los saltaría.
+arch('los lotes entran solo por la recepción técnica')
+    ->expect('App\Modules\Inventario\Actions\RegistrarEntrada')
+    ->toOnlyBeUsedIn('App\Modules\Inventario\Actions\RegistrarRecepcion');
+
 // --- Forma de las clases ---------------------------------------------------
 
 foreach (['Http/Controllers' => 'los controladores', 'Livewire' => 'los componentes Livewire'] as $carpeta => $quienes) {
