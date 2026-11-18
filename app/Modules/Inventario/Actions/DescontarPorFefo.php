@@ -74,7 +74,8 @@ final class DescontarPorFefo
                 $vendibles = (int) ($lotesPorProducto[$productoId] ?? new Collection)->sum('cantidad_actual');
 
                 if ($vendibles < $cantidad) {
-                    throw StockInsuficiente::para($productoId, $cantidad, $vendibles);
+                    // «Hay pero vencidas o por vencer» no es «no hay» (HU-04.7, criterio 5).
+                    throw StockInsuficiente::para($productoId, $cantidad, $vendibles, $this->vendibles->unidadesFueraDeVenta($productoId, $hoy));
                 }
             }
 

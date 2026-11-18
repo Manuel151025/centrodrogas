@@ -9,7 +9,8 @@
  * Todas las cajas esperan el mismo arranque antes de vender, para competir.
  *
  * Imprime "vendio", "sin_stock" o "error: ...", seguido de "|a_tiempo" o
- * "|tarde" según haya llegado o no antes del arranque.
+ * "|tarde" según haya llegado o no antes del arranque. Si no alcanzó y el
+ * producto tiene unidades fuera de la venta por vida útil, "sin_stock(fuera:N)".
  */
 
 use App\Modules\Inventario\Actions\DescontarPorFefo;
@@ -48,8 +49,8 @@ while (microtime(true) < (float) $arranque) {
 try {
     app(DescontarPorFefo::class)->handle($lineas, new DateTimeImmutable('2026-10-26'), (int) $cajeroId, 'venta_mostrador', "CAJA-{$caja}");
     $resultado = 'vendio';
-} catch (StockInsuficiente) {
-    $resultado = 'sin_stock';
+} catch (StockInsuficiente $e) {
+    $resultado = 'sin_stock'.($e->fueraDeVenta > 0 ? "(fuera:{$e->fueraDeVenta})" : '');
 } catch (Throwable $e) {
     $resultado = 'error: '.$e::class.': '.$e->getMessage();
 }

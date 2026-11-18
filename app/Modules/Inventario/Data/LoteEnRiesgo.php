@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Modules\Inventario\Data;
+
+use App\Modules\Inventario\Models\Lote;
+use App\Modules\Shared\Valores\Pesos;
+use DateTimeImmutable;
+
+/**
+ * Un lote visto por su vida útil (HU-04.7): hasta qué día se puede vender,
+ * cuántos días le quedan (negativo si ya salió de la venta) y cuánto vale lo
+ * que queda, a costo de compra (decisión del regente).
+ */
+final readonly class LoteEnRiesgo
+{
+    public function __construct(
+        public Lote $lote,
+        public string $productoNombre,
+        public bool $esControlEspecial,
+        public DateTimeImmutable $ultimoDiaDeVenta,
+        public int $diasParaSalir,
+        public Pesos $valor,
+    ) {}
+
+    /** El tramo de la alerta (RF04-08): 30, 60 o 90 días antes del corte. */
+    public function tramo(): int
+    {
+        return match (true) {
+            $this->diasParaSalir <= 30 => 30,
+            $this->diasParaSalir <= 60 => 60,
+            default => 90,
+        };
+    }
+}

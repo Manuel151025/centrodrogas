@@ -4,11 +4,14 @@ namespace App\Modules\Inventario\Providers;
 
 use App\Modules\Inventario\Consultas\ConsultaInventarioEloquent;
 use App\Modules\Inventario\Contracts\ConsultaInventario;
+use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
+use App\Modules\Inventario\Livewire\AlertaVencimientos;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
 use App\Modules\Inventario\Livewire\LotesDelProducto;
 use App\Modules\Inventario\Livewire\RecibirMercancia;
+use App\Modules\Inventario\Livewire\Vencimientos;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
 
@@ -30,5 +33,8 @@ class InventarioServiceProvider extends ModuleServiceProvider
         Livewire::component('inventario.recibir-mercancia', RecibirMercancia::class);
         Livewire::component('inventario.actas-de-recepcion', ActasDeRecepcion::class);
         Livewire::component('inventario.lotes-del-producto', LotesDelProducto::class);
+        Livewire::component('inventario.vencimientos', Vencimientos::class);
+        Livewire::component('inventario.acta-de-baja', ActaDeBaja::class);
+        Livewire::component('inventario.alerta-vencimientos', AlertaVencimientos::class);
     }
 }

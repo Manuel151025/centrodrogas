@@ -1,10 +1,12 @@
 <?php
 
+use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
 use App\Modules\Inventario\Livewire\LotesDelProducto;
 use App\Modules\Inventario\Livewire\RecibirMercancia;
+use App\Modules\Inventario\Livewire\Vencimientos;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,4 +30,7 @@ Route::middleware(['panel', 'permiso:inventario.ver'])->prefix('panel/inventario
     Route::get('/actas', ActasDeRecepcion::class)->name('actas');
     // Los lotes de un producto y su ajuste por conteo (HU-04.6): ajustar lo exige la acción.
     Route::get('/productos/{producto}', LotesDelProducto::class)->where('producto', '[0-9]{1,10}')->name('lotes');
+    // Lo que sale de la venta y lo que ya salió, con su baja (HU-04.7): dar de baja lo exige la acción.
+    Route::get('/vencimientos', Vencimientos::class)->name('vencimientos');
+    Route::get('/bajas/{acta}', ActaDeBaja::class)->where('acta', '[0-9]{1,10}')->name('baja');
 });

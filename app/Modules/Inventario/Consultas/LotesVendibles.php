@@ -4,6 +4,7 @@ namespace App\Modules\Inventario\Consultas;
 
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Dispensacion\MotorReglasDispensacion;
+use App\Modules\Inventario\Enums\EstadoLote;
 use App\Modules\Inventario\Models\Lote;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -59,6 +60,39 @@ final class LotesVendibles
     public function alcanza(bool $esMedicamento, DateTimeInterface $vence, DateTimeInterface $hoy): bool
     {
         return $vence->format('Y-m-d') >= $this->vencimientoMinimo($esMedicamento, $hoy);
+    }
+
+    /**
+     * Las unidades del producto que hay pero ya no se venden por vida útil
+     * (HU-04.7, criterio 5): lotes disponibles o vencidos, con unidades, que
+     * no alcanzan el vencimiento mínimo. Se cuentan con su propio predicado y
+     * no restando las vendibles de un total: dentro de una transacción ese
+     * total sería una foto vieja y contaría como vencido lo que otra caja
+     * acaba de vender.
+     */
+    public function unidadesFueraDeVenta(int $productoId, DateTimeInterface $hoy): int
+    {
+        $esMedicamento = $this->catalogo->noFarmaceuticos([$productoId]) === [];
+
+        return (int) Lote::query()
+            ->where('producto_id', $productoId)
+            ->whereIn('estado', [EstadoLote::Disponible, EstadoLote::Vencido])
+            ->where('cantidad_actual', '>', 0)
+            ->where('fecha_vencimiento', '<', $this->vencimientoMinimo($esMedicamento, $hoy))
+            ->sum('cantidad_actual');
+    }
+
+    /**
+     * El último día en que un lote que vence ese día se puede vender: el corte
+     * de vida útil (HU-04.7). Es la misma frontera que alcanza(), vista desde
+     * el lote: alcanza el día D si y solo si D <= este día. Las alertas de
+     * vencimiento se cuentan desde aquí, no desde el vencimiento.
+     */
+    public function ultimoDiaDeVenta(bool $esMedicamento, DateTimeInterface $vence): string
+    {
+        $dias = $this->motor->diasMinimosDeVidaUtil($esMedicamento);
+
+        return (new DateTimeImmutable($vence->format('Y-m-d')))->modify("-{$dias} days")->format('Y-m-d');
     }
 
     /** La fecha de vencimiento más temprana que se puede vender o recibir en el día dado. */

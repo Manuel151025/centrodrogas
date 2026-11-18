@@ -9,7 +9,7 @@
         </div>
     @endcan
 
-    <div class="cd-tarjeta">
-        <p class="mb-0 text-secondary">Aquí irán las demás tareas del día: las entradas de mercancía y los vencimientos.</p>
-    </div>
+    @can('inventario.ver')
+        <livewire:inventario.alerta-vencimientos />
+    @endcan
 </x-layouts.panel>

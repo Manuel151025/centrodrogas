@@ -31,6 +31,16 @@ final readonly class Pesos
         return new self((int) $partes[1] * 100 + (int) $fraccion);
     }
 
+    /** Para sumas hechas en centavos (por ejemplo, unidades × costo). */
+    public static function deCentavos(int $centavos): self
+    {
+        if ($centavos < 0) {
+            throw new InvalidArgumentException('Un valor en pesos no puede ser negativo.');
+        }
+
+        return new self($centavos);
+    }
+
     public function superaA(self $otro): bool
     {
         return $this->centavos > $otro->centavos;
