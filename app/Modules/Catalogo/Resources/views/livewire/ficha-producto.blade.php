@@ -4,7 +4,12 @@
 @endphp
 
 <div>
-    <p class="mb-4"><a href="{{ route('panel.productos.lista') }}"><span aria-hidden="true">← </span>Productos</a></p>
+    <p class="mb-4 d-flex flex-wrap gap-4">
+        <a href="{{ route('panel.productos.lista') }}"><span aria-hidden="true">← </span>Productos</a>
+        @can('inventario.ver')
+            <a href="{{ route('panel.inventario.lotes', $producto->id) }}" class="fw-bold">Lotes e inventario</a>
+        @endcan
+    </p>
 
     <div role="status" aria-live="polite">
         @if ($aviso !== null)

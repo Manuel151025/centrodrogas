@@ -44,6 +44,8 @@ final class RolesYPermisosSeeder extends Seeder
                 PermisoBase::FormulasValidar, PermisoBase::MaestroClasificar,
                 // Recibe mercancía y verifica a los proveedores (HU-04.3a y HU-04.3, decisión del propietario).
                 PermisoBase::InventarioRegistrarEntrada, PermisoBase::ProveedoresAutorizar,
+                // Solo el regente ajusta lo de control especial (HU-04.6, Res. 1478 de 2006).
+                PermisoBase::InventarioAjustarControlEspecial,
             ],
             RolBase::Domiciliario->value => [PermisoBase::EntregasPropias],
             RolBase::Administrador->value => [

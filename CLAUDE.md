@@ -306,7 +306,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-03.4 · códigos de barras aprendidos por droguería, asociados al registrar la recepción | ✅ |
 | 2 | HU-04.4 · cambiar el precio, lista y ficha de productos con histórico (bitácora) | ✅ |
 | 2 | HU-04.5 · publicar y destacar por el motor; lo que deja de cumplir sale solo de la tienda | ✅ |
-| 2 | HU-04.6 · ajustar el inventario | ⏳ |
+| 2 | HU-04.6 · ajustar el inventario por conteo: diferencia sobre el lote bloqueado, dos conteos a la vez se rechazan, control especial y por clasificar solo el regente | ✅ |
 | — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |

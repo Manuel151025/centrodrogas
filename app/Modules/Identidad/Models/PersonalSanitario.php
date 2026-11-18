@@ -23,12 +23,14 @@ class PersonalSanitario extends Model
      * Los permisos que exigen registro sanitario vigente, al asignarse y en
      * cada uso (RF02-04, R09): son decisiones sanitarias. Validar fórmulas,
      * clasificar el maestro (condición de venta, cadena de frío, HU-03.2) y
-     * autorizar a un proveedor (HU-04.3a, Res. 1403 de 2007).
+     * autorizar a un proveedor (HU-04.3a, Res. 1403 de 2007) y ajustar el
+     * inventario de control especial (HU-04.6).
      */
     public const PERMISOS_EXCLUSIVOS = [
         PermisoBase::FormulasValidar->value,
         PermisoBase::MaestroClasificar->value,
         PermisoBase::ProveedoresAutorizar->value,
+        PermisoBase::InventarioAjustarControlEspecial->value,
     ];
 
     public static function esExclusivo(string $permiso): bool

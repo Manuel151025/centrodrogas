@@ -3,6 +3,7 @@
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
+use App\Modules\Inventario\Livewire\LotesDelProducto;
 use App\Modules\Inventario\Livewire\RecibirMercancia;
 use Illuminate\Support\Facades\Route;
 
@@ -25,4 +26,6 @@ Route::middleware(['panel', 'permiso:inventario.registrar_entrada'])->prefix('pa
 // Las actas de recepción, para consultarlas: quien ve el inventario.
 Route::middleware(['panel', 'permiso:inventario.ver'])->prefix('panel/inventario')->name('panel.inventario.')->group(function () {
     Route::get('/actas', ActasDeRecepcion::class)->name('actas');
+    // Los lotes de un producto y su ajuste por conteo (HU-04.6): ajustar lo exige la acción.
+    Route::get('/productos/{producto}', LotesDelProducto::class)->where('producto', '[0-9]{1,10}')->name('lotes');
 });

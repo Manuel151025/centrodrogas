@@ -7,6 +7,7 @@ use App\Modules\Inventario\Contracts\ConsultaInventario;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
+use App\Modules\Inventario\Livewire\LotesDelProducto;
 use App\Modules\Inventario\Livewire\RecibirMercancia;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
@@ -28,5 +29,6 @@ class InventarioServiceProvider extends ModuleServiceProvider
         Livewire::component('inventario.ficha-proveedor', FichaProveedor::class);
         Livewire::component('inventario.recibir-mercancia', RecibirMercancia::class);
         Livewire::component('inventario.actas-de-recepcion', ActasDeRecepcion::class);
+        Livewire::component('inventario.lotes-del-producto', LotesDelProducto::class);
     }
 }
