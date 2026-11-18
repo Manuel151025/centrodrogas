@@ -155,6 +155,8 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 4. **Dado** un EAN ya asociado a otro producto, **cuando** se intenta asociar de nuevo, **entonces** el sistema lo rechaza y muestra a cuál pertenece.
 5. **Dado** un lector que envía el código como teclado seguido de Enter, **entonces** el campo de búsqueda lo recibe sin pasos adicionales.
 
+6. **Dado** un código mal asociado, **entonces** el regente o el administrador lo quitan, y queda en la bitácora. *(Decisión del propietario, 16 de noviembre de 2026: asocia quien recibe.)*
+
 **Notas:** reemplaza el criterio del doc 04 «escanear un EAN-13 de una caja real identifica la referencia correcta», que no se puede cumplir con datos públicos. El nuevo: *la segunda vez* que se escanea una caja, la identifica.
 
 ---

@@ -34,6 +34,9 @@
             @can('inventario.ver')
                 <a href="{{ route('panel.inventario.actas') }}" class="fw-bold">Actas</a>
             @endcan
+            @if (auth()->user()->can('maestro.clasificar') || auth()->user()->can('productos.editar'))
+                <a href="{{ route('panel.productos.codigos') }}" class="fw-bold">Códigos de barras</a>
+            @endif
             @if (auth()->user()->can('proveedores.gestionar') || auth()->user()->can('proveedores.autorizar'))
                 <a href="{{ route('panel.proveedores.lista') }}" class="fw-bold">Proveedores</a>
             @endif

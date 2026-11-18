@@ -2,7 +2,10 @@
 
 namespace App\Modules\Inventario\Actions;
 
+use App\Modules\Catalogo\Contracts\CodigoRechazado;
+use App\Modules\Catalogo\Contracts\CodigosDeBarras;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
+use App\Modules\Catalogo\Contracts\EstadoDeCodigo;
 use App\Modules\Catalogo\Contracts\ProductoCatalogo;
 use App\Modules\Catalogo\Contracts\RegistroDelProducto;
 use App\Modules\Inventario\Consultas\LotesVendibles;
@@ -65,6 +68,7 @@ final class RegistrarRecepcion
         private readonly ConsultaCatalogo $catalogo,
         private readonly LotesVendibles $vendibles,
         private readonly RegistrarEntrada $registrarEntrada,
+        private readonly CodigosDeBarras $codigos,
         private readonly Firmante $firmante,
     ) {}
 
@@ -124,6 +128,9 @@ final class RegistrarRecepcion
             // Algo cambió entre la revisión y la entrada (por ejemplo, el regente
             // revocó al proveedor): no quedó nada, y se dice qué.
             throw RecepcionRechazada::cabecera('proveedorId', $rechazo->getMessage());
+        } catch (CodigoRechazado $rechazo) {
+            // Otro asoció ese código a otro producto entre la revisión y el registro.
+            throw RecepcionRechazada::cabecera('lineas', $rechazo->getMessage());
         }
     }
 
@@ -186,6 +193,14 @@ final class RegistrarRecepcion
                 'motivo_rechazo' => $r['motivos'] === [] ? null : implode('; ', $r['motivos']),
                 'lote_id' => $loteId,
             ])->save();
+
+            // El código nuevo de la caja se asocia aquí, al registrar, y no al
+            // tocar el producto en la pantalla: un toque equivocado no deja
+            // nada asociado (HU-03.4). También si el lote se rechazó: la caja
+            // sigue siendo de ese producto.
+            if ($r['codigo'] !== null) {
+                $this->codigos->asociar($r['codigo'], $producto->id, $recepcion->recibidoPor);
+            }
         }
 
         return $acta->load('items');
@@ -206,6 +221,18 @@ final class RegistrarRecepcion
         }
         if ($producto->esMedicamento && ! $producto->clasificado) {
             throw RecepcionRechazada::linea($i, 'productoId', 'Este medicamento está por clasificar: pídale al regente que lo clasifique primero, para saber si necesita nevera.');
+        }
+
+        // El código leído de la caja: o es nuevo, o ya es de este mismo producto.
+        $codigo = trim((string) $linea->codigoDeBarras);
+        if ($codigo !== '') {
+            $delCodigo = $this->codigos->buscar($codigo);
+            if ($delCodigo->estado === EstadoDeCodigo::Invalido || $delCodigo->estado === EstadoDeCodigo::NoDisponible) {
+                throw RecepcionRechazada::linea($i, 'codigoDeBarras', (string) $delCodigo->descripcion);
+            }
+            if ($delCodigo->estado === EstadoDeCodigo::Producto && $delCodigo->producto?->id !== $producto->id) {
+                throw RecepcionRechazada::linea($i, 'codigoDeBarras', "El código {$delCodigo->codigo} ya es de «{$delCodigo->producto?->nombre}», no de este producto. Corrija el producto o no asocie el código.");
+            }
         }
         if ($producto->condicionVenta->esControlEspecial()) {
             throw RecepcionRechazada::linea($i, 'productoId', 'Es de control especial: se recibe con el libro oficial, todavía no por el sistema.');
@@ -282,6 +309,7 @@ final class RegistrarRecepcion
             'costo' => $costo,
             'empaque_bueno' => $linea->empaqueBueno,
             'temperatura' => $temperatura,
+            'codigo' => $codigo === '' ? null : $codigo,
             'motivos' => $motivos,
         ];
     }

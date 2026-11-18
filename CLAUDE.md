@@ -303,7 +303,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-04.2 · crear un producto no farmacéutico (aviso si parece medicamento, categorías iniciales) | ✅ |
 | 2 | HU-04.3a · proveedores y su autorización por el regente | ✅ |
 | 2 | HU-04.3 · recibir mercancía: acta de recepción técnica inmutable y actas consultables (ADR-15) | ✅ |
-| 2 | HU-03.4 · reconocer una caja por su código de barras | ⏳ |
+| 2 | HU-03.4 · códigos de barras aprendidos por droguería, asociados al registrar la recepción | ✅ |
+| 2 | HU-04.4 · cambiar el precio | ⏳ |
 | — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |

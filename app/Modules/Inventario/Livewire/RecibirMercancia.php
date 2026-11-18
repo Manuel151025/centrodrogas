@@ -2,7 +2,9 @@
 
 namespace App\Modules\Inventario\Livewire;
 
+use App\Modules\Catalogo\Contracts\CodigosDeBarras;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
+use App\Modules\Catalogo\Contracts\EstadoDeCodigo;
 use App\Modules\Inventario\Actions\RegistrarRecepcion;
 use App\Modules\Inventario\Consultas\ActasDeRecepcion;
 use App\Modules\Inventario\Consultas\ProveedoresDelPanel;
@@ -20,6 +22,12 @@ use Livewire\Component;
  * producto) es ayuda para quien recibe; lo que decide es la acción. Lo que
  * llega del navegador se convierte a texto o número antes de usarlo: un dato
  * manipulado da un error del formulario, no un error del servidor.
+ *
+ * El lector de código de barras (HU-03.4) escribe el código y un Enter. Un
+ * código conocido elige el producto. Uno nuevo queda a la vista en el renglón
+ * y NO se asocia aquí: lo asocia la acción al registrar la recepción, con el
+ * producto que quedó en el renglón. Así, tocar un producto por error y
+ * corregirlo, o pasar otra caja, no deja nada mal asociado.
  */
 final class RecibirMercancia extends Component
 {
@@ -41,6 +49,19 @@ final class RecibirMercancia extends Component
     #[Locked]
     public ?int $actaId = null;
 
+    /**
+     * La forma de un renglón, en un solo lugar (la vista también la usa).
+     *
+     * @return array<string, mixed>
+     */
+    public static function lineaVacia(): array
+    {
+        return [
+            'buscar' => '', 'codigo' => '', 'aviso' => '', 'productoId' => null, 'nombre' => '', 'frio' => false,
+            'numeroLote' => '', 'vencimiento' => '', 'cantidad' => '', 'costoUnitario' => '', 'empaque' => '', 'temperatura' => '',
+        ];
+    }
+
     public function boot(): void
     {
         abort_unless(auth()->user()?->can('inventario.registrar_entrada'), 403);
@@ -53,7 +74,7 @@ final class RecibirMercancia extends Component
 
     public function agregarLinea(): void
     {
-        $this->lineas[] = ['buscar' => '', 'productoId' => null, 'nombre' => '', 'frio' => false, 'numeroLote' => '', 'vencimiento' => '', 'cantidad' => '', 'costoUnitario' => '', 'empaque' => '', 'temperatura' => ''];
+        $this->lineas[] = self::lineaVacia();
     }
 
     public function quitarLinea(int $i): void
@@ -67,6 +88,39 @@ final class RecibirMercancia extends Component
         }
     }
 
+    /** El Enter del buscador: si lo escrito es un código de barras, lo lee; si es un nombre, no hace nada. */
+    public function escanear(int $i, CodigosDeBarras $codigos, ConsultaCatalogo $catalogo): void
+    {
+        if (! isset($this->lineas[$i])) {
+            return;
+        }
+
+        $escrito = trim(self::texto(self::campo($this->lineas[$i], 'buscar')));
+        if (preg_match('/^[\d\s]+$/', $escrito) !== 1) {
+            return;
+        }
+
+        $resultado = $codigos->buscar($escrito);
+
+        if ($resultado->estado === EstadoDeCodigo::Producto) {
+            // Una caja conocida: se elige su producto, y el código que estuviera
+            // pendiente (de otra caja) se suelta. Escanear nunca asocia.
+            $this->lineas[$i]['codigo'] = '';
+            $this->elegirProducto($i, (int) $resultado->producto?->id, $catalogo);
+
+            return;
+        }
+
+        // El aviso va junto al campo, sin el resumen de errores y sin mover el
+        // foco: el siguiente paso es volver a pasar el lector.
+        $this->lineas[$i] = [
+            ...$this->lineas[$i],
+            'buscar' => '',
+            'codigo' => $resultado->estado === EstadoDeCodigo::Desconocido ? (string) $resultado->codigo : self::texto(self::campo($this->lineas[$i], 'codigo')),
+            'aviso' => $resultado->estado === EstadoDeCodigo::Desconocido ? '' : (string) $resultado->descripcion,
+        ];
+    }
+
     public function elegirProducto(int $i, int $productoId, ConsultaCatalogo $catalogo): void
     {
         $producto = $catalogo->producto($productoId);
@@ -74,14 +128,28 @@ final class RecibirMercancia extends Component
             return;
         }
 
-        // Otro producto: la temperatura anotada era del anterior.
-        $this->lineas[$i] = [...$this->lineas[$i], 'productoId' => $producto->id, 'nombre' => $producto->nombre, 'frio' => $producto->requiereCadenaFrio, 'buscar' => '', 'temperatura' => ''];
+        // Otro producto: la temperatura anotada era del anterior. El código
+        // pendiente se conserva: es de la caja, y se asocia al registrar.
+        $this->lineas[$i] = [...$this->lineas[$i], 'productoId' => $producto->id, 'nombre' => $producto->nombre, 'frio' => $producto->requiereCadenaFrio, 'buscar' => '', 'aviso' => '', 'temperatura' => ''];
+        $this->resetErrorBag(["lineas.{$i}.productoId", "lineas.{$i}.codigoDeBarras"]);
+
+        // El buscador desaparece: el foco pasa al número de lote.
+        $this->dispatch('producto-elegido', linea: $i);
     }
 
     public function cambiarProducto(int $i): void
     {
         if (isset($this->lineas[$i])) {
             $this->lineas[$i] = [...$this->lineas[$i], 'productoId' => null, 'nombre' => '', 'frio' => false, 'temperatura' => ''];
+        }
+    }
+
+    /** El código leído no era de esta caja, o no se quiere asociar. */
+    public function descartarCodigo(int $i): void
+    {
+        if (isset($this->lineas[$i])) {
+            $this->lineas[$i] = [...$this->lineas[$i], 'codigo' => '', 'aviso' => ''];
+            $this->resetErrorBag("lineas.{$i}.codigoDeBarras");
         }
     }
 
@@ -99,6 +167,7 @@ final class RecibirMercancia extends Component
                 'bueno' => true, 'averiado' => false, default => null
             },
             self::texto(self::campo($l, 'temperatura')),
+            self::texto(self::campo($l, 'codigo')),
         ), array_values($this->lineas));
 
         try {

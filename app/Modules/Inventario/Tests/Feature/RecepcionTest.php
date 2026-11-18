@@ -1,7 +1,10 @@
 <?php
 
+use App\Modules\Catalogo\Contracts\CodigosDeBarras;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
+use App\Modules\Catalogo\Contracts\EstadoDeCodigo;
 use App\Modules\Catalogo\Contracts\RegistroDelProducto;
+use App\Modules\Catalogo\Data\Gtin;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Identidad\Database\Seeders\RolesYPermisosSeeder;
@@ -469,4 +472,136 @@ it('las actas las ve quien ve el inventario; el domiciliario recibe 403', functi
 
     $this->actingAs($this->vendedor)->get('/panel/inventario/actas')->assertOk();
     $this->actingAs($domiciliario)->get('/panel/inventario/actas')->assertForbidden();
+});
+
+// --- El lector de código de barras (HU-03.4) ----------------------------------------
+
+function codigoDePrueba(string $doce = '770200102351'): string
+{
+    return $doce.Gtin::digitoDeControl($doce);
+}
+
+it('un código nuevo se asocia al registrar la recepción, con el producto del renglón; la segunda vez se reconoce solo', function () {
+    $codigo = codigoDePrueba();
+
+    ($this->recibir)([($this->linea)(['codigoDeBarras' => $codigo])]);
+
+    $leido = app(CodigosDeBarras::class)->buscar($codigo);
+    expect($leido->estado)->toBe(EstadoDeCodigo::Producto)->and($leido->producto->id)->toBe($this->losartan->id);
+});
+
+it('el código se asocia aunque el lote se rechace: la caja sigue siendo de ese producto', function () {
+    ($this->recibir)([($this->linea)(['codigoDeBarras' => codigoDePrueba(), 'empaqueBueno' => false])]);
+
+    expect(app(CodigosDeBarras::class)->buscar(codigoDePrueba())->producto->id)->toBe($this->losartan->id);
+});
+
+it('si el código ya es de otro producto, o está mal leído, no se registra nada y lo dice en ese lote', function () {
+    app(CodigosDeBarras::class)->asociar(codigoDePrueba(), $this->panales->id, $this->vendedor->id);
+
+    foreach ([codigoDePrueba() => 'ya es de «Pañales etapa 3»', '7702001023519' => 'no se leyó bien'] as $codigo => $mensaje) {
+        try {
+            ($this->recibir)([($this->linea)(['codigoDeBarras' => (string) $codigo])]);
+            $this->fail('Debió rechazarse.');
+        } catch (RecepcionRechazada $rechazo) {
+            expect($rechazo->campo)->toBe('codigoDeBarras')->and($rechazo->linea)->toBe(0)->and($rechazo->getMessage())->toContain($mensaje);
+        }
+    }
+
+    expect(Recepcion::count())->toBe(0);
+});
+
+it('si la recepción no se registra, el código tampoco queda asociado', function () {
+    expect(fn () => ($this->recibir)([($this->linea)(['codigoDeBarras' => codigoDePrueba(), 'cantidad' => '0'])]))->toThrow(RecepcionRechazada::class);
+
+    expect(app(CodigosDeBarras::class)->buscar(codigoDePrueba())->estado)->toBe(EstadoDeCodigo::Desconocido);
+});
+
+it('desde la pantalla: escanear un código nuevo y elegir el producto no asocia nada todavía; se asocia al registrar', function () {
+    $codigo = codigoDePrueba();
+
+    $pantalla = Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        ->set('lineas.0.buscar', $codigo)
+        ->call('escanear', 0)
+        ->assertSet('lineas.0.codigo', $codigo)
+        ->assertSee('es nuevo')
+        ->call('elegirProducto', 0, $this->losartan->id)
+        ->assertDispatched('producto-elegido', linea: 0)
+        ->assertSet('lineas.0.codigo', $codigo)
+        ->assertSee('quedará asociado a');
+
+    expect(app(CodigosDeBarras::class)->buscar($codigo)->estado)->toBe(EstadoDeCodigo::Desconocido);
+
+    $pantalla->set(['proveedorId' => $this->proveedor->id, 'numeroFactura' => 'FV-C1', 'lineas.0.numeroLote' => 'L1', 'lineas.0.vencimiento' => '06/2027', 'lineas.0.cantidad' => '3', 'lineas.0.costoUnitario' => '100', 'lineas.0.empaque' => 'bueno'])
+        ->call('registrar')
+        ->assertHasNoErrors();
+
+    Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        ->set('lineas.0.buscar', $codigo)
+        ->call('escanear', 0)
+        ->assertSet('lineas.0.productoId', $this->losartan->id)
+        ->assertSee($this->losartan->maestro->nombre_comercial);
+});
+
+it('desde la pantalla: elegir mal, cambiar de producto y elegir bien asocia el código solo al que quedó', function () {
+    $codigo = codigoDePrueba();
+
+    Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        ->set('lineas.0.buscar', $codigo)->call('escanear', 0)
+        ->call('elegirProducto', 0, $this->panales->id)
+        ->call('cambiarProducto', 0)
+        ->call('elegirProducto', 0, $this->losartan->id)
+        ->set(['proveedorId' => $this->proveedor->id, 'numeroFactura' => 'FV-C2', 'lineas.0.numeroLote' => 'L1', 'lineas.0.vencimiento' => '06/2027', 'lineas.0.cantidad' => '3', 'lineas.0.costoUnitario' => '100', 'lineas.0.empaque' => 'bueno'])
+        ->call('registrar')
+        ->assertHasNoErrors();
+
+    expect(app(CodigosDeBarras::class)->buscar($codigo)->producto->id)->toBe($this->losartan->id)
+        ->and(DB::table('codigos_barras')->count())->toBe(1);
+});
+
+it('desde la pantalla: con un código pendiente, escanear una caja ya conocida suelta el pendiente y no lo asocia', function () {
+    $conocido = codigoDePrueba('770700000001');
+    app(CodigosDeBarras::class)->asociar($conocido, $this->panales->id, $this->vendedor->id);
+    $nuevo = codigoDePrueba();
+
+    Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        ->set('lineas.0.buscar', $nuevo)->call('escanear', 0)
+        ->set('lineas.0.buscar', $conocido)->call('escanear', 0)
+        ->assertSet('lineas.0.productoId', $this->panales->id)
+        ->assertSet('lineas.0.codigo', '')
+        ->set(['proveedorId' => $this->proveedor->id, 'numeroFactura' => 'FV-C3', 'lineas.0.numeroLote' => 'P1', 'lineas.0.vencimiento' => '12/2027', 'lineas.0.cantidad' => '3', 'lineas.0.costoUnitario' => '100', 'lineas.0.empaque' => 'bueno'])
+        ->call('registrar')
+        ->assertHasNoErrors();
+
+    expect(app(CodigosDeBarras::class)->buscar($nuevo)->estado)->toBe(EstadoDeCodigo::Desconocido);
+});
+
+it('desde la pantalla: el código pendiente se puede descartar', function () {
+    Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        ->set('lineas.0.buscar', codigoDePrueba())->call('escanear', 0)
+        ->assertSee('No asociar este código')
+        ->call('descartarCodigo', 0)
+        ->assertSet('lineas.0.codigo', '')
+        ->assertDontSee('es nuevo');
+});
+
+it('desde la pantalla: un nombre con Enter no hace nada; un código mal leído avisa junto al campo, sin el resumen de errores', function () {
+    Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        ->set('lineas.0.buscar', 'losartan')
+        ->call('escanear', 0)
+        ->assertHasNoErrors()
+        ->assertSet('lineas.0.buscar', 'losartan')
+        ->set('lineas.0.buscar', '7702001023519')
+        ->call('escanear', 0)
+        ->assertHasNoErrors()
+        ->assertSee('no se leyó bien')
+        ->assertDontSee('No se registró nada')
+        ->assertSet('lineas.0.buscar', '');
+});
+
+it('desde la pantalla: el Enter del lector nunca envía la recepción', function () {
+    Livewire::actingAs($this->vendedor)->test(RecibirMercancia::class)
+        // En el buscador, Enter lee el código; en cualquier otro campo de texto, no hace nada.
+        ->assertSeeHtml('wire:keydown.enter.prevent="escanear(0)"')
+        ->assertSeeHtml("x-on:keydown.enter=\"if (\$event.target.tagName === 'INPUT') \$event.preventDefault()\"");
 });

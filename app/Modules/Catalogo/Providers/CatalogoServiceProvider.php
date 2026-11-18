@@ -4,12 +4,15 @@ namespace App\Modules\Catalogo\Providers;
 
 use App\Modules\Catalogo\Console\ComandoImportarMaestro;
 use App\Modules\Catalogo\Console\ComandoReindexarMaestro;
+use App\Modules\Catalogo\Consultas\CodigosDeBarrasEloquent;
 use App\Modules\Catalogo\Consultas\ConsultaCatalogoEloquent;
+use App\Modules\Catalogo\Contracts\CodigosDeBarras;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Livewire\ActivarMedicamento;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
+use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
@@ -22,6 +25,7 @@ class CatalogoServiceProvider extends ModuleServiceProvider
     protected function registrarBindings(): void
     {
         $this->app->bind(ConsultaCatalogo::class, ConsultaCatalogoEloquent::class);
+        $this->app->bind(CodigosDeBarras::class, CodigosDeBarrasEloquent::class);
     }
 
     protected function arrancar(): void
@@ -36,5 +40,6 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         Livewire::component('catalogo.lista-control-especial', ListaControlEspecial::class);
         Livewire::component('catalogo.activar-medicamento', ActivarMedicamento::class);
         Livewire::component('catalogo.crear-producto', CrearProducto::class);
+        Livewire::component('catalogo.lista-codigos-de-barras', ListaCodigosDeBarras::class);
     }
 }

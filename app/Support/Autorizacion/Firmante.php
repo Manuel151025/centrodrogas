@@ -3,6 +3,7 @@
 namespace App\Support\Autorizacion;
 
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
@@ -14,20 +15,50 @@ use Illuminate\Support\Facades\Gate;
  */
 final class Firmante
 {
-    /** @throws AuthorizationException */
+    /**
+     * Todos los permisos dados.
+     *
+     * @throws AuthorizationException
+     */
     public function exigir(int $userId, string $mensaje, string ...$permisos): void
+    {
+        $usuario = $this->usuarioActivo($userId, $mensaje);
+
+        foreach ($permisos as $permiso) {
+            if (! Gate::forUser($usuario)->allows($permiso)) {
+                throw new AuthorizationException($mensaje);
+            }
+        }
+    }
+
+    /**
+     * Al menos uno de los permisos dados (por ejemplo, el regente o el
+     * administrador quitan un código de barras mal asociado).
+     *
+     * @throws AuthorizationException
+     */
+    public function exigirAlguno(int $userId, string $mensaje, string ...$permisos): void
+    {
+        $usuario = $this->usuarioActivo($userId, $mensaje);
+
+        foreach ($permisos as $permiso) {
+            if (Gate::forUser($usuario)->allows($permiso)) {
+                return;
+            }
+        }
+
+        throw new AuthorizationException($mensaje);
+    }
+
+    /** Una cuenta desactivada no firma, tampoco desde la consola o un job. */
+    private function usuarioActivo(int $userId, string $mensaje): Authenticatable
     {
         $usuario = Auth::guard('web')->getProvider()->retrieveById($userId);
 
-        // Una cuenta desactivada no firma, tampoco desde la consola o un job.
         if ($usuario === null || $usuario->getAttribute('activo') === false) {
             throw new AuthorizationException($mensaje);
         }
 
-        foreach ($permisos as $permiso) {
-            if ($usuario === null || ! Gate::forUser($usuario)->allows($permiso)) {
-                throw new AuthorizationException($mensaje);
-            }
-        }
+        return $usuario;
     }
 }

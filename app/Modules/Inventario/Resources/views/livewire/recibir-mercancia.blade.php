@@ -2,7 +2,7 @@
     // El id del error se suma a la descripción del campo solo cuando hay error.
     $describe = fn (string $clave, ?string $ayuda = null): string => trim(($ayuda ?? '').($errors->has($clave) ? ' '.str_replace('.', '-', $clave).'-error' : ''));
     $idError = fn (string $clave): string => str_replace('.', '-', $clave).'-error';
-    $vacia = ['buscar' => '', 'productoId' => null, 'nombre' => '', 'frio' => false, 'numeroLote' => '', 'vencimiento' => '', 'cantidad' => '', 'costoUnitario' => '', 'empaque' => '', 'temperatura' => ''];
+    $vacia = \App\Modules\Inventario\Livewire\RecibirMercancia::lineaVacia();
 @endphp
 
 <div>
@@ -17,7 +17,15 @@
             </div>
         </section>
     @else
-        <form wire:submit="registrar" novalidate>
+        {{--
+            El lector de código de barras termina cada lectura con un Enter. Con
+            el cursor en cualquier campo de texto, ese Enter enviaría la
+            recepción a medio llenar: aquí Enter nunca envía; se registra solo
+            con el botón. Al elegir un producto, el foco pasa a su número de lote.
+        --}}
+        <form wire:submit="registrar" novalidate x-data
+            x-on:keydown.enter="if ($event.target.tagName === 'INPUT') $event.preventDefault()"
+            x-on:producto-elegido.window="setTimeout(() => document.getElementById('numeroLote-' + $event.detail.linea)?.focus(), 50)">
             @if ($errors->any())
                 {{-- Arriba y con el foco: en un formulario largo, el error puede quedar fuera de la vista. --}}
                 <div class="cd-aviso cd-aviso--peligro mb-4" role="alert" tabindex="-1" x-data x-init="$el.focus()" wire:key="resumen-{{ md5(json_encode($errors->getMessages())) }}">
@@ -79,9 +87,12 @@
 
                     @if (empty($linea['productoId']))
                         <label for="buscar-{{ $i }}" class="form-label">Producto</label>
+                        {{-- El lector de código de barras escribe el código y un Enter: Enter escanea, no envía el formulario. --}}
                         <input id="buscar-{{ $i }}" type="search" wire:model.live.debounce.400ms="lineas.{{ $i }}.buscar" autocomplete="off"
-                            placeholder="Nombre o CUM" @class(['form-control', 'is-invalid' => $errors->has("{$pre}.productoId")])
-                            @if ($describe("{$pre}.productoId") !== '') aria-describedby="{{ $describe("{$pre}.productoId") }}" aria-invalid="true" @endif>
+                            wire:keydown.enter.prevent="escanear({{ $i }})"
+                            placeholder="Pase el lector por la caja, o escriba el nombre" @class(['form-control', 'is-invalid' => $errors->has("{$pre}.productoId")])
+                            aria-describedby="{{ $describe("{$pre}.productoId", "buscar-{$i}-ayuda") }}" @error("{$pre}.productoId") aria-invalid="true" @enderror>
+                        <div id="buscar-{{ $i }}-ayuda" class="form-text">Pase el lector por el código de barras, o escriba el nombre o el CUM y elija de la lista.</div>
                         @if ($resultados[$i] ?? [])
                             <ul class="list-unstyled mt-2 mb-0 d-grid gap-2">
                                 @foreach ($resultados[$i] as $resultado)
@@ -97,13 +108,35 @@
                             <p class="form-text">No hay productos activos con «{{ $linea['buscar'] }}». Un medicamento se activa primero desde el maestro.</p>
                         @endif
                     @else
-                        <p class="mb-2">
-                            <span class="fw-bold">{{ $linea['nombre'] }}</span>
-                            @if ($linea['frio']) <span class="cd-etiqueta cd-etiqueta--frio ms-1">Cadena de frío</span> @endif
-                        </p>
                         <button type="button" class="btn btn-outline-primary mb-2" wire:click="cambiarProducto({{ $i }})">Cambiar de producto</button>
                     @endif
                     @error("{$pre}.productoId") <div id="{{ $idError("{$pre}.productoId") }}" class="invalid-feedback d-block">{{ $message }}</div> @enderror
+
+                    {{-- Siempre en la página: un lector de pantalla anuncia lo que cambia aquí (el producto reconocido, el código nuevo, una mala lectura). --}}
+                    <div role="status" aria-live="polite" class="mt-2">
+                        @if (! empty($linea['productoId']))
+                            <p class="mb-2">
+                                <span class="fw-bold">{{ $linea['nombre'] }}</span>
+                                @if ($linea['frio']) <span class="cd-etiqueta cd-etiqueta--frio ms-1">Cadena de frío</span> @endif
+                            </p>
+                        @endif
+                        @if ($linea['aviso'] !== '')
+                            <p class="text-danger fw-bold mb-2">{{ $linea['aviso'] }}</p>
+                        @endif
+                        @if ($linea['codigo'] !== '')
+                            <div class="cd-aviso cd-aviso--atencion mb-2">
+                                <div>
+                                    @if (empty($linea['productoId']))
+                                        <p>El código <span class="fw-bold">{{ $linea['codigo'] }}</span> es nuevo. Busque el producto de esa caja por su nombre y elíjalo.</p>
+                                    @else
+                                        <p>Al registrar la recepción, el código <span class="fw-bold">{{ $linea['codigo'] }}</span> quedará asociado a <span class="fw-bold">{{ $linea['nombre'] }}</span>, y la próxima vez se reconocerá solo. Verifique que sea el de esa caja.</p>
+                                    @endif
+                                    <button type="button" class="btn btn-outline-primary mt-2" wire:click="descartarCodigo({{ $i }})">No asociar este código</button>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                    @error("{$pre}.codigoDeBarras") <div id="{{ $idError("{$pre}.codigoDeBarras") }}" class="invalid-feedback d-block">{{ $message }}</div> @enderror
 
                     <div class="row g-3 mt-1">
                         @foreach ([

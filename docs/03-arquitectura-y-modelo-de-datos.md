@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.18 · **Fecha:** 16 de noviembre de 2026 · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.19 · **Fecha:** 16 de noviembre de 2026 · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -615,8 +615,11 @@ catalogo_maestro                      -- compartido, sin drogueria_id
   CHECK(clasificado_at IS NOT NULL OR
         (condicion_venta = 'bajo_formula' AND requiere_cadena_frio))  -- v2.10
 
-codigos_barras
-  id, catalogo_maestro_id, codigo(unique), tipo(ean13|ean8|interno), timestamps
+codigos_barras                         -- aprendidos por droguería (HU-03.4, v2.19)
+  id, drogueria_id, codigo(GTIN de 8, 12, 13 o 14), catalogo_maestro_id, producto_id,
+  asociado_por, timestamps
+  UNIQUE(drogueria_id, codigo)
+  CHECK(maestro o producto, nunca los dos ni ninguno)
 
 categorias
   id, drogueria_id, nombre, slug, parent_id, orden, icono,
@@ -761,6 +764,30 @@ maestro_palabras                       -- índice derivado del buscador
 | 3 | El criterio 5 («me lleva al existente») se cumple a medias: la búsqueda marca «Ya activo» y la acción lo rechaza, pero todavía no hay página del producto a la cual llevar. Se completa con HU-04.4 o HU-04.5 | HU-04.4 | — |
 | 4 | HU-04.4 (cambiar el precio) no puede volver editables `nombre`, `marca` ni `presentacion` de un medicamento: eso abriría la segunda fuente de texto que R04 prohíbe | HU-04.4 | — |
 
+**Cómo quedaron los códigos de barras (HU-03.4)** *(v2.19, sprint 2)*. El maestro del INVIMA no trae el EAN (riesgo S2-2): la primera vez que llega una caja, quien recibe elige el producto y el código queda asociado; la segunda, se reconoce solo.
+
+- **Por droguería**, no global en el maestro como decía la versión anterior de este documento: lo que aprende una droguería, y sus errores, no cambian lo que ve otra. Si un día conviene compartir lo aprendido entre droguerías, será una decisión aparte.
+- **Apunta al maestro o al producto, nunca a los dos** (CHECK): un medicamento por su maestro (el código sirve aunque el producto se borre y se reactive, y servirá para activar escaneando); lo demás, por su producto.
+- **Se valida el dígito de control** (GS1, módulo 10; EAN-8, UPC-A, EAN-13 o GTIN-14): un código mal leído no se asocia a nada. Se guarda en su forma canónica de 14 cifras (`Catalogo\Data\Gtin`): el mismo artículo leído como UPC-A o como EAN-13 con cero, según cómo esté configurado cada lector, es un solo código. En pantalla se muestra como viene en la caja.
+- **Quién:** asocia quien recibe (`inventario.registrar_entrada`); un código mal asociado lo quitan el regente o el administrador en `/panel/productos/codigos` (decisión del propietario, 16 de noviembre de 2026). Asociar y quitar quedan en la bitácora; la fila guarda quién lo asoció. Un código que ya es de otro producto se rechaza y dice de cuál.
+- **El lector** escribe el código y un Enter. En la recepción, Enter nunca envía el formulario, desde ningún campo: en el buscador lee el código, y la recepción se registra solo con el botón. Un código conocido elige el producto.
+- **Un código nuevo se asocia al registrar la recepción, no al tocar el producto** (lo encontró la revisión: asociar al elegir dejaba el código en el producto equivocado si se elegía mal y se corregía, o si se pasaba otra caja). El código queda a la vista en el renglón, con el producto al que se va a asociar y un botón para no asociarlo; viaja en `LineaRecibida::codigoDeBarras` y `RegistrarRecepcion` lo asocia dentro de su transacción. Si ya es de otro producto, no se registra nada y lo dice en ese lote. Escanear nunca asocia.
+- **Un código de un producto retirado** (un pañal borrado) lo dice con su nombre y sigue ocupado hasta que el regente o el administrador lo quiten: es el lado seguro.
+- **Dos personas asociando el mismo código a la vez** terminan bien las dos (`tests/Concurrencia/AsociacionConcurrenteTest.php`, procesos reales): al mismo producto, una sola fila; a productos distintos, una gana y la otra sabe de cuál es.
+- **Contrato** `Catalogo\Contracts\CodigosDeBarras` (buscar y asociar): Inventario lo usa sin importar modelos; el mostrador (M13) lo usará igual.
+- `Firmante::exigirAlguno()` para «el regente o el administrador».
+
+**Pendientes de HU-03.4:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Activar un medicamento escaneando la caja (HU-04.1): el código asociado al maestro ya lo permite; falta la pantalla | Con M05 | — |
+| 2 | Una caja con un código interno de la droguería (no GTIN) no se puede asociar | Si aparece | Propietario |
+| 3 | La cámara del celular como lector (RF05-06): con la página instalable (ADR-14) | M05 | — |
+| 4 | El código de la caja de embalaje (GTIN-14 de varias unidades) se asocia igual que el de la unidad: al vender por caja habrá que distinguirlos | M13 | — |
+| 5 | Catalogo exige `inventario.registrar_entrada` para asociar: conoce por nombre un permiso de Inventario. Cuando el mostrador (M13) también asocie, darle su propio permiso | M13 | — |
+| 6 | La búsqueda en vivo del buscador no busca por código: un lector configurado sin Enter no reconoce la caja. Los lectores se configuran con Enter (lo usual) | Si aparece | — |
+
 **Cómo quedó la creación de productos no farmacéuticos (HU-04.2)** *(v2.15, sprint 2)*. `/panel/productos/nuevo`: el administrador crea pañales, aseo, cosméticos, bebidas o dispositivos con nombre, marca, presentación, categoría, precio y si sale a domicilio. `CrearProductoNoFarmaceutico`:
 
 - **Solo el administrador** (`productos.crear` y `precios.editar`), exigido por la ruta, el componente y la acción a quien firma, como en HU-04.1.
@@ -791,7 +818,7 @@ maestro_palabras                       -- índice derivado del buscador
 |---|---|---|---|
 | 1 | ✅ *Resuelto (v2.14, HU-04.1):* para un medicamento, el texto público sale del maestro INVIMA, no de `productos.nombre`/`presentacion`, que son texto libre y podrían decir para qué sirve (R04) | `ActivarProductoDesdeMaestro`, sprint 2 | — |
 | 2 | ✅ *Decidido (v2.4):* todo medicamento entra solo por el maestro, también los locales de RF03-07 (necesitan la columna `origen`); nunca por el formulario de no farmacéuticos (RF04-02) | Sprint 2 | Propietario |
-| 3 | `codigos_barras` solo apunta al maestro, y los pañales tienen EAN y no tienen maestro: el mostrador no podría escanearlos | M05 / M13 | — |
+| 3 | ✅ *Resuelto (v2.19, HU-03.4):* un código apunta al maestro (medicamento) o al producto (pañales, aseo), por droguería. ~~`codigos_barras` solo apunta al maestro, y los pañales tienen EAN y no tienen maestro: el mostrador no podría escanearlos~~ | M05 / M13 | — |
 | 4 | ✅ *Decidido (v2.4):* ningún medicamento, ni de venta libre, está en una categoría navegable: todos viven en el buscador. Así ninguna categoría puede nombrarlos por uso | M06 | Propietario |
 | 5 | Vender con registro sanitario vencido o cancelado: R01–R12 no lo impiden; falta decidir qué estados de `estado_registro` permiten vender | Paso 6 (motor) | Asesoría legal |
 | 6 | Unidad y canal de `precio_maximo_regulado`: si es por unidad mínima o precio mayorista, R05 no puede compararlo directo con el precio por caja | Paso 6 (motor) | Asesoría legal |
