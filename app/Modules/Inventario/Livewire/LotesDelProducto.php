@@ -5,8 +5,11 @@ namespace App\Modules\Inventario\Livewire;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Contracts\ProductoCatalogo;
 use App\Modules\Inventario\Actions\AjustarLote;
+use App\Modules\Inventario\Actions\FijarStockMinimo;
 use App\Modules\Inventario\Consultas\LotesDelPanel;
+use App\Modules\Inventario\Contracts\ConsultaInventario;
 use App\Modules\Inventario\Exceptions\AjusteRechazado;
+use App\Modules\Inventario\Exceptions\MinimoRechazado;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -20,6 +23,9 @@ use Livewire\Component;
  * lote bloqueado: si se vendió algo mientras tanto, no se pierde. Si otra
  * persona ajustó el mismo lote mientras tanto, se rechaza
  * (`ultimoAjusteVisto`).
+ *
+ * También el stock mínimo del producto (HU-04.8), con la versión que se
+ * mostró: si otra persona lo cambia entretanto, se rechaza.
  */
 final class LotesDelProducto extends Component
 {
@@ -46,15 +52,64 @@ final class LotesDelProducto extends Component
     #[Locked]
     public ?string $aviso = null;
 
+    /** El mínimo como se escribe en el formulario; vacío es «sin mínimo». */
+    public string $minimo = '';
+
+    #[Locked]
+    public int $versionMinimo = 0;
+
+    #[Locked]
+    public ?string $avisoMinimo = null;
+
     public function boot(): void
     {
         abort_unless(auth()->user()?->can('inventario.ver'), 403);
     }
 
-    public function mount(ConsultaCatalogo $catalogo, int $producto): void
+    public function mount(ConsultaCatalogo $catalogo, LotesDelPanel $lotes, int $producto): void
     {
         abort_if($catalogo->producto($producto) === null, 404);
         $this->productoId = $producto;
+        $this->cargarMinimo($lotes);
+    }
+
+    public function guardarMinimo(FijarStockMinimo $fijar, LotesDelPanel $lotes): void
+    {
+        $this->resetErrorBag('minimo');
+        $this->avisoMinimo = null;
+
+        // «1.200» o «1 200» son mil doscientas; vacío quita el mínimo.
+        $texto = str_replace(['.', ' '], '', trim($this->minimo));
+        if ($texto !== '' && (! ctype_digit($texto) || strlen($texto) > 6)) {
+            $this->addError('minimo', MinimoRechazado::valor()->getMessage());
+
+            return;
+        }
+
+        try {
+            $fijar->handle($this->productoId, $texto === '' ? null : (int) $texto, $this->versionMinimo, (int) auth()->id());
+        } catch (MinimoRechazado|AuthorizationException $rechazo) {
+            $this->addError('minimo', $rechazo->getMessage());
+            // Solo ante un choque se carga la versión nueva: quien guarde otra vez ya vio el aviso.
+            if ($rechazo instanceof MinimoRechazado && $rechazo->conflicto) {
+                $this->cargarMinimo($lotes, conservarLoEscrito: true);
+            }
+
+            return;
+        }
+
+        $this->cargarMinimo($lotes);
+        $this->avisoMinimo = $this->minimo === '' ? 'Este producto quedó sin mínimo: no va a alertar.' : "Mínimo guardado: {$this->minimo} unidades.";
+    }
+
+    /** Lo guardado y su versión; tras un choque, la versión nueva sin borrar lo que se escribió. */
+    private function cargarMinimo(LotesDelPanel $lotes, bool $conservarLoEscrito = false): void
+    {
+        $existencia = $lotes->existencia($this->productoId);
+        $this->versionMinimo = $existencia?->version ?? 0;
+        if (! $conservarLoEscrito) {
+            $this->minimo = (string) ($existencia?->stock_minimo ?? '');
+        }
     }
 
     public function abrirAjuste(int $loteId, LotesDelPanel $lotes): void
@@ -114,15 +169,19 @@ final class LotesDelProducto extends Component
         $this->reset('ajustando', 'contado', 'motivo');
     }
 
-    public function render(LotesDelPanel $lotes, ConsultaCatalogo $catalogo): View
+    public function render(LotesDelPanel $lotes, ConsultaCatalogo $catalogo, ConsultaInventario $inventario): View
     {
         $producto = $catalogo->producto($this->productoId) ?? abort(404);
+        $minimoGuardado = $lotes->existencia($this->productoId)?->stock_minimo;
 
         return view('inventario::livewire.lotes-del-producto', [
             'producto' => $producto,
             'lotes' => $lotes->deProducto($this->productoId),
             'movimientos' => $lotes->movimientos($this->productoId),
             'puedeAjustar' => $this->puedeAjustar($producto),
+            'minimoGuardado' => $minimoGuardado,
+            'vendibles' => $inventario->disponibles([$this->productoId], now()->toDateTimeImmutable())[$this->productoId] ?? 0,
+            'puedeFijarMinimo' => auth()->user()->can('inventario.ajustar'),
         ])->layout('components.layouts.panel', ['titulo' => 'Lotes de '.$producto->nombre]);
     }
 

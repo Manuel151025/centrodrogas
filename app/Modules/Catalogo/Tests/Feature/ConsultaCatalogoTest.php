@@ -116,3 +116,21 @@ it('sin droguería actual no responde: falla cerrado', function () {
 
     expect(fn () => consultarProducto($producto->id))->toThrow(SinDrogueriaActual::class);
 });
+
+it('varios productos a la vez: los de la droguería actual y vigentes, con el nombre del maestro para los medicamentos', function () {
+    $drogueria = enDrogueria();
+    $panales = Producto::factory()->create(['nombre' => 'Pañales etapa 3']);
+    $medicamento = Producto::factory()->medicamento()->create();
+    $borrado = Producto::factory()->create();
+    $borrado->delete();
+    $ajeno = Producto::factory()->deDrogueria(Drogueria::factory()->create())->create();
+    enDrogueria($drogueria);
+
+    $productos = app(ConsultaCatalogo::class)->productos([$panales->id, $medicamento->id, $borrado->id, $ajeno->id, 999_999]);
+
+    expect(array_keys($productos))->toEqualCanonicalizing([$panales->id, $medicamento->id])
+        ->and($productos[$panales->id]->nombre)->toBe('Pañales etapa 3')
+        ->and($productos[$medicamento->id]->nombre)->toBe($medicamento->maestro->nombre_comercial)
+        ->and($productos[$medicamento->id]->esMedicamento)->toBeTrue()
+        ->and(app(ConsultaCatalogo::class)->productos([]))->toBe([]);
+});

@@ -20,6 +20,16 @@ interface ConsultaCatalogo
     public function producto(int $productoId): ?ProductoCatalogo;
 
     /**
+     * Varios productos a la vez, para los listados (una consulta en vez de
+     * una por producto). Los que no existen en la droguería actual o están
+     * borrados no aparecen.
+     *
+     * @param  list<int>  $productoIds
+     * @return array<int, ProductoCatalogo> [producto_id => producto]
+     */
+    public function productos(array $productoIds): array;
+
+    /**
      * De los productos dados, los de la droguería actual que NO son
      * medicamentos. Se pregunta por lo que no es y no por lo que sí, para que
      * el que no aparezca —borrado, de otra droguería, inexistente— se trate

@@ -11,5 +11,6 @@
 
     @can('inventario.ver')
         <livewire:inventario.alerta-vencimientos />
+        <livewire:inventario.bajo-minimo :limite="5" />
     @endcan
 </x-layouts.panel>

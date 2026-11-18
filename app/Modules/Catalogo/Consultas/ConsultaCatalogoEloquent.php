@@ -71,6 +71,18 @@ final class ConsultaCatalogoEloquent implements ConsultaCatalogo
         return $producto === null ? null : $this->aContrato($producto);
     }
 
+    public function productos(array $productoIds): array
+    {
+        $productos = [];
+        foreach (array_chunk(array_values(array_unique($productoIds)), 500) as $grupo) {
+            foreach (Producto::query()->with('maestro')->whereKey($grupo)->get() as $producto) {
+                $productos[$producto->id] = $this->aContrato($producto);
+            }
+        }
+
+        return $productos;
+    }
+
     private function aContrato(Producto $producto): ProductoCatalogo
     {
         if (! $producto->esMedicamento()) {

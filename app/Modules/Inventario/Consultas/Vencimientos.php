@@ -91,14 +91,11 @@ final class Vencimientos
 
         $productoIds = array_values(array_unique($lotes->pluck('producto_id')->all()));
         $noFarmaceuticos = array_flip($this->catalogo->noFarmaceuticos($productoIds));
-        $productos = [];
-        foreach ($productoIds as $id) {
-            $productos[$id] = $this->catalogo->producto($id);
-        }
+        $productos = $this->catalogo->productos($productoIds);
 
         $resultado = [];
         foreach ($lotes as $lote) {
-            $producto = $productos[$lote->producto_id];
+            $producto = $productos[$lote->producto_id] ?? null;
             // Un producto que el catálogo no conoce se trata como medicamento (LotesVendibles).
             $ultimo = new DateTimeImmutable($this->vendibles->ultimoDiaDeVenta(! isset($noFarmaceuticos[$lote->producto_id]), $lote->fecha_vencimiento));
             $resultado[] = new LoteEnRiesgo(

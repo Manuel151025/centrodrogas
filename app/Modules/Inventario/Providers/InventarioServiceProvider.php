@@ -7,6 +7,7 @@ use App\Modules\Inventario\Contracts\ConsultaInventario;
 use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\AlertaVencimientos;
+use App\Modules\Inventario\Livewire\BajoMinimo;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
 use App\Modules\Inventario\Livewire\LotesDelProducto;
@@ -36,5 +37,6 @@ class InventarioServiceProvider extends ModuleServiceProvider
         Livewire::component('inventario.vencimientos', Vencimientos::class);
         Livewire::component('inventario.acta-de-baja', ActaDeBaja::class);
         Livewire::component('inventario.alerta-vencimientos', AlertaVencimientos::class);
+        Livewire::component('inventario.bajo-minimo', BajoMinimo::class);
     }
 }

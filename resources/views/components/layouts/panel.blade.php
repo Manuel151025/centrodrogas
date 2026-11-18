@@ -33,6 +33,7 @@
             @can('inventario.ver')
                 <a href="{{ route('panel.inventario.actas') }}" class="fw-bold">Actas</a>
                 <a href="{{ route('panel.inventario.vencimientos') }}" class="fw-bold">Vencimientos</a>
+                <a href="{{ route('panel.inventario.bajo-minimo') }}" class="fw-bold">Bajo el mínimo</a>
             @endcan
             @if (auth()->user()->can('maestro.clasificar') || auth()->user()->can('productos.editar'))
                 <a href="{{ route('panel.productos.codigos') }}" class="fw-bold">Códigos de barras</a>

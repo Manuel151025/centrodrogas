@@ -2,6 +2,7 @@
 
 namespace App\Modules\Inventario\Consultas;
 
+use App\Modules\Inventario\Models\Existencia;
 use App\Modules\Inventario\Models\Lote;
 use App\Modules\Inventario\Models\MovimientoInventario;
 use App\Modules\Shared\Enums\TipoMovimiento;
@@ -20,6 +21,12 @@ final class LotesDelPanel
             ->orderBy('fecha_vencimiento')
             ->orderBy('id')
             ->get();
+    }
+
+    /** El mínimo del producto y su versión (HU-04.8), o null si nunca se le fijó. */
+    public function existencia(int $productoId): ?Existencia
+    {
+        return Existencia::query()->where('producto_id', $productoId)->first();
     }
 
     /** El id del último ajuste del lote, o 0 si no tiene ninguno (HU-04.6: dos conteos a la vez). */

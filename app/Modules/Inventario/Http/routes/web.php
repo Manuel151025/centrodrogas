@@ -2,6 +2,7 @@
 
 use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
+use App\Modules\Inventario\Livewire\BajoMinimo;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
 use App\Modules\Inventario\Livewire\LotesDelProducto;
@@ -33,4 +34,6 @@ Route::middleware(['panel', 'permiso:inventario.ver'])->prefix('panel/inventario
     // Lo que sale de la venta y lo que ya salió, con su baja (HU-04.7): dar de baja lo exige la acción.
     Route::get('/vencimientos', Vencimientos::class)->name('vencimientos');
     Route::get('/bajas/{acta}', ActaDeBaja::class)->where('acta', '[0-9]{1,10}')->name('baja');
+    // Los productos en su mínimo o por debajo (HU-04.8).
+    Route::get('/bajo-minimo', BajoMinimo::class)->name('bajo-minimo');
 });

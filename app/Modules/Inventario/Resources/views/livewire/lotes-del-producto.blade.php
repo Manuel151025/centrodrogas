@@ -12,6 +12,38 @@
         @endif
     </div>
 
+    <section class="mb-4" aria-labelledby="titulo-minimo">
+        <h2 id="titulo-minimo" class="h4 mb-3">Existencias y stock mínimo</h2>
+        <div class="cd-tarjeta">
+            <p class="mb-2">Unidades vendibles hoy: <span class="fw-bold" style="font-variant-numeric: tabular-nums">{{ $vendibles }}</span>.
+                @if ($minimoGuardado === null)
+                    Sin mínimo: no alerta.
+                @else
+                    Mínimo: <span class="fw-bold">{{ $minimoGuardado }}</span>.
+                    @if ($vendibles <= $minimoGuardado) <span class="fw-bold">Está en el mínimo o por debajo: hay que pedir.</span> @endif
+                @endif
+            </p>
+            <div role="status" aria-live="polite">
+                @if ($avisoMinimo !== null) <div class="cd-aviso cd-aviso--exito mb-2"><p>{{ $avisoMinimo }}</p></div> @endif
+            </div>
+            @if ($puedeFijarMinimo)
+                <form wire:submit="guardarMinimo" class="row g-2 align-items-end" novalidate aria-label="Stock mínimo">
+                    <div class="col-sm-4">
+                        <label for="minimo" class="form-label">Stock mínimo (unidades)</label>
+                        <input id="minimo" type="text" inputmode="numeric" wire:model="minimo" maxlength="9" autocomplete="off"
+                            aria-describedby="{{ $describe('minimo', 'minimo-ayuda') }}" @error('minimo') aria-invalid="true" @enderror
+                            @class(['form-control', 'is-invalid' => $errors->has('minimo')])>
+                        @error('minimo') <div id="minimo-error" class="invalid-feedback" role="alert">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-sm-auto">
+                        <button type="submit" class="btn btn-outline-primary btn-lg" wire:loading.attr="disabled">Guardar el mínimo</button>
+                    </div>
+                    <div id="minimo-ayuda" class="col-12">Cuando las unidades vendibles lleguen a este número, el producto aparece en «Bajo el mínimo». Déjelo vacío para quitarlo.</div>
+                </form>
+            @endif
+        </div>
+    </section>
+
     <section class="mb-4" aria-labelledby="titulo-lotes">
         <h2 id="titulo-lotes" class="h4 mb-3">Lotes</h2>
         @if ($lotes->isEmpty())
