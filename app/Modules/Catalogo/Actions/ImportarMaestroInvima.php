@@ -57,6 +57,7 @@ final class ImportarMaestroInvima
         private readonly LectorCumInvima $lector,
         private readonly Bitacora $bitacora,
         private readonly IndiceDePalabras $indice,
+        private readonly RetirarPublicacionesInvalidas $retirar,
     ) {}
 
     /** @param  (Closure(int $procesadas, int $total): void)|null  $avance */
@@ -85,7 +86,7 @@ final class ImportarMaestroInvima
 
         $escribirBloque = function (array $bloque) use (&$creadas, &$actualizadas, &$reclasificar, &$procesadas, $total, $avance, $userId): void {
             [$nuevas, $cambiadas, $vuelven] = DB::transaction(function () use ($bloque, $userId): array {
-                $conteo = $this->escribir($bloque);
+                $conteo = $this->escribir($bloque, $userId);
 
                 $this->bitacora->registrar('catalogo_maestro.bloque_importado', $userId, 'catalogo_maestro', 'invima', despues: [
                     'presentaciones' => count($bloque),
@@ -144,7 +145,7 @@ final class ImportarMaestroInvima
      * @param  array<string, array<string, string|null>>  $bloque  por CUM
      * @return array{int, int, int} creadas, actualizadas y las que vuelven a clasificar
      */
-    private function escribir(array $bloque): array
+    private function escribir(array $bloque, ?int $userId): array
     {
         // Con lockForUpdate: el regente puede estar clasificando una de estas
         // filas. Sin bloquear, si confirma entre esta lectura y la escritura,
@@ -161,6 +162,7 @@ final class ImportarMaestroInvima
         $ahora = now();
         $nuevas = $paraIndexar = [];
         $cambiadas = $vuelven = 0;
+        $queVuelven = [];
 
         foreach ($bloque as $cum => $datos) {
             $actual = $existentes->get($cum);
@@ -196,6 +198,7 @@ final class ImportarMaestroInvima
                     'clasificado_por' => null,
                 ];
                 $vuelven++;
+                $queVuelven[] = $actual->id;
             }
 
             CatalogoMaestro::query()->whereKey($actual->id)->update([...$cambios, 'updated_at' => $ahora, 'version' => DB::raw('version + 1')]);
@@ -217,6 +220,9 @@ final class ImportarMaestroInvima
         // reimportar repara el índice.
         $paraIndexar = array_merge($paraIndexar, $this->indice->sinIndexar($existentes->pluck('id')->all()));
         $this->indice->reconstruir(array_values(array_unique($paraIndexar)));
+
+        // Lo que vuelve a «por clasificar» sale de la tienda hasta que el regente lo revise (HU-04.5).
+        $this->retirar->handle($queVuelven, $userId, 'El INVIMA cambió sus datos y el medicamento vuelve a clasificarse.');
 
         return [count($nuevas), $cambiadas, $vuelven];
     }

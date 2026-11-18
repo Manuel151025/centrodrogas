@@ -3,8 +3,13 @@
 namespace App\Modules\Catalogo\Livewire;
 
 use App\Modules\Catalogo\Actions\CambiarPrecio;
+use App\Modules\Catalogo\Actions\PublicarProducto;
+use App\Modules\Catalogo\Consultas\DatosParaElMotor;
 use App\Modules\Catalogo\Consultas\ProductosDelPanel;
 use App\Modules\Catalogo\Exceptions\PrecioRechazado;
+use App\Modules\Catalogo\Exceptions\PublicacionRechazada;
+use App\Modules\Dispensacion\Contracts\Vitrina;
+use App\Modules\Dispensacion\MotorReglasDispensacion;
 use App\Support\Auditoria\HistorialDeAuditoria;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
@@ -15,6 +20,9 @@ use Livewire\Component;
  * histórico de cambios de precio (la bitácora, RF04-12). El texto de un
  * medicamento sale del maestro y aquí no se edita (R04). Cambiar el precio es
  * del administrador; la acción lo vuelve a exigir a quien firma.
+ *
+ * También qué muestra en la tienda (HU-04.5): publicarlo y destacarlo lo
+ * deciden las reglas del motor, en la acción.
  */
 final class FichaProducto extends Component
 {
@@ -28,6 +36,14 @@ final class FichaProducto extends Component
 
     public string $precioAnterior = '';
 
+    public bool $publicado = false;
+
+    public bool $destacable = false;
+
+    /** Lo guardado, para decir qué cambió. */
+    #[Locked]
+    public bool $publicadoGuardado = false;
+
     #[Locked]
     public ?string $aviso = null;
 
@@ -39,7 +55,8 @@ final class FichaProducto extends Component
     public function mount(ProductosDelPanel $productos, int $producto): void
     {
         $this->productoId = $producto;
-        $this->cargar($productos);
+        $this->cargarPrecio($productos);
+        $this->cargarTienda($productos);
     }
 
     public function guardar(CambiarPrecio $cambiar, ProductosDelPanel $productos): void
@@ -54,7 +71,7 @@ final class FichaProducto extends Component
         } catch (PrecioRechazado $rechazo) {
             if ($rechazo->campo === 'version') {
                 // Se cargan los datos actuales: se le recuerda lo que había escrito.
-                $this->cargar($productos);
+                $this->cargarPrecio($productos);
                 $this->addError('version', $rechazo->getMessage()." Usted había escrito $ {$escrito}.");
 
                 return;
@@ -65,21 +82,60 @@ final class FichaProducto extends Component
         }
 
         $this->aviso = $producto->version === $this->version ? 'No había cambios que guardar.' : 'Precio guardado.';
-        $this->cargar($productos);
+        $this->cargarPrecio($productos);
     }
 
-    public function render(ProductosDelPanel $productos, HistorialDeAuditoria $historial): View
+    public function publicar(PublicarProducto $publicar, ProductosDelPanel $productos): void
+    {
+        $this->aviso = null;
+        $this->resetErrorBag();
+
+        try {
+            $producto = $publicar->handle($this->productoId, $this->version, $this->publicado, $this->destacable, (int) auth()->id());
+        } catch (PublicacionRechazada $rechazo) {
+            // Lo negado vuelve a como estaba guardado: la pantalla no muestra lo que no quedó.
+            $this->cargarTienda($productos);
+            $this->addError($rechazo->campo, $rechazo->getMessage());
+
+            return;
+        }
+
+        $this->aviso = match (true) {
+            $producto->version === $this->version => 'No había cambios que guardar.',
+            $producto->publicado !== $this->publicadoGuardado => $producto->publicado ? 'Publicado en la tienda.' : 'Retirado de la tienda.',
+            default => $producto->destacable ? 'Destacado en la tienda.' : 'Ya no está destacado.',
+        };
+        $this->cargarTienda($productos);
+    }
+
+    public function render(ProductosDelPanel $productos, HistorialDeAuditoria $historial, MotorReglasDispensacion $motor): View
     {
         $producto = $productos->uno($this->productoId) ?? abort(404);
+        $datos = DatosParaElMotor::de($producto, $producto->maestro);
 
         return view('catalogo::livewire.ficha-producto', [
             'producto' => $producto,
             'puedeCambiarPrecio' => auth()->user()->can('precios.editar'),
-            'historial' => $historial->de('producto', $producto->id, ['producto.precio_cambiado', 'producto.activado', 'producto.reactivado', 'producto.creado']),
+            'puedePublicar' => auth()->user()->can('productos.editar'),
+            // La casilla de destacar sale si el motor lo permite (R03), no por ser medicamento.
+            'sePuedeDestacar' => $motor->puedeExhibirseEn($datos, Vitrina::Destacados)->permitido,
+            // Defensa: algo marcado como publicado que el motor ya no deja publicar.
+            'publicadoSinPoder' => $producto->publicado && ! $motor->puedePublicarse($datos)->permitido,
+            'historial' => $historial->de('producto', $producto->id, ['producto.precio_cambiado', 'producto.activado', 'producto.reactivado', 'producto.creado', 'producto.publicacion_cambiada', 'producto.retirado_de_la_tienda']),
         ])->layout('components.layouts.panel', ['titulo' => $producto->maestro?->nombre_comercial ?? $producto->nombre]);
     }
 
-    private function cargar(ProductosDelPanel $productos): void
+    /** Lo de la tienda y la versión; no toca un precio escrito sin guardar. */
+    private function cargarTienda(ProductosDelPanel $productos): void
+    {
+        $producto = $productos->uno($this->productoId) ?? abort(404);
+        $this->version = $producto->version;
+        $this->publicado = $this->publicadoGuardado = $producto->publicado;
+        $this->destacable = $producto->destacable;
+    }
+
+    /** El precio y la versión; no toca una casilla de la tienda cambiada sin guardar. */
+    private function cargarPrecio(ProductosDelPanel $productos): void
     {
         $producto = $productos->uno($this->productoId) ?? abort(404);
         $this->version = $producto->version;

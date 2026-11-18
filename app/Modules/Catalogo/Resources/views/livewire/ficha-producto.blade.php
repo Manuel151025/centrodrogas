@@ -40,13 +40,43 @@
                         <dt>Categoría</dt><dd>{{ $producto->categoria?->nombre }}</dd>
                     </dl>
                 @endif
-                <p class="mt-3 mb-0">
-                    @if ($producto->publicado)
-                        <span class="cd-etiqueta cd-etiqueta--formula">Publicado en la tienda</span>
-                    @else
-                        <span class="text-secondary fw-bold">Sin publicar</span>
-                    @endif
-                </p>
+            </section>
+
+            <section class="cd-tarjeta mb-4" aria-labelledby="titulo-tienda">
+                <h2 id="titulo-tienda" class="h4 mb-3">En la tienda</h2>
+                @if ($publicadoSinPoder)
+                    <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>Está marcado como publicado, pero la tienda no lo muestra: ya no cumple las reglas para publicarse. Desmárquelo y guarde.</p></div>
+                @endif
+                @if ($puedePublicar)
+                    <form wire:submit="publicar" novalidate>
+                        <div class="form-check mb-2">
+                            <input id="publicado" type="checkbox" class="form-check-input" wire:model="publicado"
+                                @error('publicado') aria-invalid="true" aria-describedby="publicado-error" @enderror>
+                            <label for="publicado" class="form-check-label fw-bold">Publicado en la tienda</label>
+                        </div>
+                        @error('publicado') <div id="publicado-error" class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
+                        @if ($sePuedeDestacar)
+                            <div class="form-check mb-1">
+                                <input id="destacable" type="checkbox" class="form-check-input" wire:model="destacable" aria-describedby="destacable-ayuda{{ $errors->has('destacable') ? ' destacable-error' : '' }}"
+                                    @error('destacable') aria-invalid="true" @enderror>
+                                <label for="destacable" class="form-check-label">Destacarlo</label>
+                            </div>
+                            <p id="destacable-ayuda" class="mb-3">Aparece entre los productos destacados. Solo se destaca lo que está publicado.</p>
+                        @else
+                            <p class="mb-3">Un medicamento publicado solo aparece cuando el cliente lo busca por su nombre: nunca en la portada, en categorías ni en destacados.</p>
+                        @endif
+                        @error('destacable') <div id="destacable-error" class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
+                        <button type="submit" class="btn btn-primary btn-lg" wire:loading.attr="disabled">Guardar en la tienda</button>
+                    </form>
+                @else
+                    <p class="mb-0">
+                        @if ($producto->publicado)
+                            <span class="cd-etiqueta cd-etiqueta--formula">Publicado en la tienda</span>
+                        @else
+                            <span class="text-secondary fw-bold">Sin publicar</span>
+                        @endif
+                    </p>
+                @endif
             </section>
         </div>
 
@@ -89,7 +119,7 @@
             </section>
 
             <section class="cd-tarjeta" aria-labelledby="titulo-historial">
-                <h2 id="titulo-historial" class="h4 mb-3">Histórico de precios</h2>
+                <h2 id="titulo-historial" class="h4 mb-3">Histórico</h2>
                 @if ($historial === [])
                     <p class="text-secondary mb-0">Todavía no hay cambios registrados.</p>
                 @else
@@ -102,6 +132,10 @@
                                     @if (($h['antes']['precio_anterior'] ?? null) !== ($h['despues']['precio_anterior'] ?? null))
                                         · precio anterior: {{ $pesos($h['despues']['precio_anterior'] ?? null) }}
                                     @endif
+                                @elseif ($h['accion'] === 'producto.publicacion_cambiada')
+                                    {{ ($h['despues']['publicado'] ?? false) ? 'Publicado en la tienda' : 'Retirado de la tienda' }}{{ ($h['despues']['destacable'] ?? false) ? ', destacado' : '' }}
+                                @elseif ($h['accion'] === 'producto.retirado_de_la_tienda')
+                                    Retirado de la tienda por el sistema: {{ $h['despues']['por_que'] ?? '' }}
                                 @else
                                     {{ ['producto.activado' => 'Activado', 'producto.reactivado' => 'Reactivado', 'producto.creado' => 'Creado'][$h['accion']] ?? $h['accion'] }}
                                     a {{ $pesos($h['despues']['precio'] ?? null) }}

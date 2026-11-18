@@ -2,14 +2,13 @@
 
 namespace App\Modules\Catalogo\Actions;
 
+use App\Modules\Catalogo\Consultas\DatosParaElMotor;
 use App\Modules\Catalogo\Data\PrecioEscrito;
 use App\Modules\Catalogo\Exceptions\PrecioRechazado;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Producto;
-use App\Modules\Dispensacion\Contracts\DatosProducto;
 use App\Modules\Dispensacion\Contracts\Vitrina;
 use App\Modules\Dispensacion\MotorReglasDispensacion;
-use App\Modules\Shared\Enums\CondicionVenta;
 use App\Modules\Shared\Valores\Pesos;
 use App\Support\Auditoria\Bitacora;
 use App\Support\Autorizacion\Firmante;
@@ -56,7 +55,7 @@ final class CambiarPrecio
             }
 
             $maestro = $producto->catalogo_maestro_id === null ? null : CatalogoMaestro::query()->lockForUpdate()->findOrFail($producto->catalogo_maestro_id);
-            $datos = $this->paraElMotor($producto, $maestro, $precio);
+            $datos = DatosParaElMotor::de($producto, $maestro, $precio);
 
             if (! $this->motor->precioPermitido($datos)->permitido) {
                 throw PrecioRechazado::dato('precio', 'El precio ('.Pesos::desde($precio)->paraLeer().') supera el precio máximo regulado de este medicamento ('.Pesos::desde((string) $maestro?->precio_maximo_regulado)->paraLeer().').');
@@ -86,19 +85,5 @@ final class CambiarPrecio
         } catch (InvalidArgumentException) {
             throw PrecioRechazado::dato($campo, 'Escriba el valor en pesos, mayor que cero, sin puntos de miles (por ejemplo, 9800 o 9800,50).');
         }
-    }
-
-    private function paraElMotor(Producto $producto, ?CatalogoMaestro $maestro, string $precio): DatosProducto
-    {
-        $maximo = $maestro?->precio_maximo_regulado;
-
-        return new DatosProducto(
-            productoId: $producto->id,
-            esMedicamento: $maestro !== null,
-            condicionVenta: $maestro?->condicion_venta ?? CondicionVenta::VentaLibre,
-            clasificado: $maestro === null || ! $maestro->porClasificar(),
-            precio: Pesos::desde($precio),
-            precioMaximoRegulado: $maximo === null ? null : Pesos::desde((string) $maximo),
-        );
     }
 }

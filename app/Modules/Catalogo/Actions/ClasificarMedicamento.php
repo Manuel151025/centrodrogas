@@ -34,6 +34,7 @@ final class ClasificarMedicamento
         private readonly AdvertenciaControlEspecial $advertencia,
         private readonly Bitacora $bitacora,
         private readonly Firmante $firmante,
+        private readonly RetirarPublicacionesInvalidas $retirar,
     ) {}
 
     public function handle(
@@ -85,6 +86,10 @@ final class ClasificarMedicamento
                 'en_lista_control_especial' => $enLaLista,
                 'motivo' => $motivo,
             ]);
+
+            // Lo publicado que esta clasificación deja fuera de la tienda (control
+            // especial, un máximo por debajo del precio) se retira (HU-04.5).
+            $this->retirar->handle([$maestro->id], $userId, 'El regente reclasificó el medicamento.');
 
             return $maestro;
         });

@@ -13,6 +13,9 @@ final class ListaProductos extends Component
     #[Url(as: 'q')]
     public string $buscar = '';
 
+    #[Url(as: 'sobre-maximo')]
+    public bool $sobreElMaximo = false;
+
     public function boot(): void
     {
         abort_unless(auth()->user()?->can('productos.ver'), 403);
@@ -20,7 +23,7 @@ final class ListaProductos extends Component
 
     public function render(ProductosDelPanel $productos): View
     {
-        return view('catalogo::livewire.lista-productos', ['productos' => $productos->buscar($this->buscar)])
+        return view('catalogo::livewire.lista-productos', ['productos' => $productos->buscar($this->buscar, $this->sobreElMaximo)])
             ->layout('components.layouts.panel', ['titulo' => 'Productos']);
     }
 }

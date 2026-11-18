@@ -6,6 +6,7 @@ use App\Modules\Catalogo\Exceptions\ArchivoInvimaInvalido;
 use App\Modules\Catalogo\Exceptions\ImportacionEnCurso;
 use App\Modules\Catalogo\Jobs\ImportarMaestroInvimaJob;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
+use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Shared\Enums\CondicionVenta;
 use App\Support\Auditoria\RegistroAuditoria;
 use App\Support\Tenancy\DrogueriaActual;
@@ -435,3 +436,15 @@ it('con el archivo real del INVIMA, si se indica en CUM_INVIMA_REAL', function (
 
     expect($milisegundos)->toBeLessThan(300);
 })->skip(fn () => ! is_readable((string) getenv('CUM_INVIMA_REAL')), 'Sin CUM_INVIMA_REAL: es una medición manual con el archivo de datos.gov.co');
+
+it('lo que vuelve a clasificar porque el INVIMA cambió sus datos clínicos sale de la tienda, con constancia (HU-04.5)', function () {
+    ($this->importar)(csvInvima([filaInvima()]));
+    CatalogoMaestro::query()->update(['condicion_venta' => CondicionVenta::VentaLibre->value, 'requiere_cadena_frio' => false, 'clasificado_at' => now()]);
+    $producto = Producto::factory()->deMaestro(CatalogoMaestro::sole())->publicado()->create();
+
+    ($this->importar)(csvInvima([filaInvima(['principioactivo' => 'LOSARTAN POTASICO + HIDROCLOROTIAZIDA'])]));
+
+    expect(CatalogoMaestro::sole()->porClasificar())->toBeTrue()
+        ->and($producto->fresh()->publicado)->toBeFalse()
+        ->and(RegistroAuditoria::query()->where('accion', 'producto.retirado_de_la_tienda')->sole()->despues_json['regla'])->toBe('SIN_CLASIFICAR');
+});

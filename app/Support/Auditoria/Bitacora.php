@@ -40,6 +40,9 @@ final class Bitacora
     /**
      * @param  array<string, mixed>  $antes
      * @param  array<string, mixed>  $despues
+     * @param  int|null  $drogueriaId  la droguería a la que pertenece el hecho, si no
+     *                                 es la actual: algo que cambia en el maestro
+     *                                 (que es de todas) y toca productos de varias
      */
     public function registrar(
         string $accion,
@@ -48,6 +51,7 @@ final class Bitacora
         int|string $modeloId,
         array $antes = [],
         array $despues = [],
+        ?int $drogueriaId = null,
     ): RegistroAuditoria {
         // Los largos son los de las columnas: un texto más largo haría fallar
         // el INSERT y, con él, la acción auditada.
@@ -65,6 +69,7 @@ final class Bitacora
 
         $registro = new RegistroAuditoria;
         $registro->forceFill([
+            ...($drogueriaId === null ? [] : ['drogueria_id' => $drogueriaId]),
             'user_id' => $userId,
             'accion' => $accion,
             'modelo' => $modelo,

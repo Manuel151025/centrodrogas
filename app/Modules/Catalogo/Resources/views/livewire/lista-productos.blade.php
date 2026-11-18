@@ -3,6 +3,10 @@
         <div style="max-width: 28rem" class="flex-grow-1">
             <label for="buscar" class="form-label">Buscar por nombre o CUM</label>
             <input id="buscar" type="search" class="form-control" wire:model.live.debounce.400ms="buscar" autocomplete="off">
+            <div class="form-check mt-2">
+                <input id="sobreElMaximo" type="checkbox" class="form-check-input" wire:model.live="sobreElMaximo">
+                <label for="sobreElMaximo" class="form-check-label">Solo los que superan el precio máximo regulado</label>
+            </div>
         </div>
         @if (auth()->user()->can('productos.crear') && auth()->user()->can('precios.editar'))
             <a href="{{ route('panel.productos.activar') }}" class="btn btn-outline-primary btn-lg">Activar medicamento</a>
