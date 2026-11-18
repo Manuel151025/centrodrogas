@@ -24,10 +24,9 @@
             @can('maestro.clasificar')
                 <a href="{{ route('panel.maestro.cola') }}" class="fw-bold">Por clasificar</a>
             @endcan
-            @if (auth()->user()->can('productos.crear') && auth()->user()->can('precios.editar'))
-                <a href="{{ route('panel.productos.activar') }}" class="fw-bold">Activar medicamento</a>
-                <a href="{{ route('panel.productos.nuevo') }}" class="fw-bold">Nuevo producto</a>
-            @endif
+            @can('productos.ver')
+                <a href="{{ route('panel.productos.lista') }}" class="fw-bold">Productos</a>
+            @endcan
             @can('inventario.registrar_entrada')
                 <a href="{{ route('panel.inventario.recibir') }}" class="fw-bold">Recibir mercancía</a>
             @endcan

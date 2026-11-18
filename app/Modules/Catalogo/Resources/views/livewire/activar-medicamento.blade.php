@@ -46,7 +46,7 @@
                                 <td>{{ $resultado->laboratorio }}</td>
                                 <td class="pe-3 text-end">
                                     @if (isset($activos[$resultado->id]))
-                                        <span class="cd-etiqueta cd-etiqueta--formula">Ya activo</span>
+                                        <a href="{{ route('panel.productos.ficha', $activos[$resultado->id]) }}" class="btn btn-outline-primary">Ya activo: ver<span class="visually-hidden"> {{ $resultado->nombre_comercial }}</span></a>
                                     @else
                                         <button type="button" class="btn btn-outline-primary" wire:click="elegir({{ $resultado->id }})">
                                             Elegir<span class="visually-hidden"> {{ $resultado->nombre_comercial }}</span>

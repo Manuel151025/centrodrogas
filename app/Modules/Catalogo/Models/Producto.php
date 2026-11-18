@@ -33,9 +33,13 @@ class Producto extends Model
         'imagen_principal', 'permite_domicilio',
     ];
 
+    /** Sin esto, un producto recién creado tendría `version` nula hasta recargarlo. */
+    protected $attributes = ['version' => 0];
+
     protected function casts(): array
     {
         return [
+            'version' => 'integer',
             'precio' => 'decimal:2',
             'precio_anterior' => 'decimal:2',
             'publicado' => 'boolean',

@@ -12,8 +12,10 @@ use App\Modules\Catalogo\Livewire\ActivarMedicamento;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
+use App\Modules\Catalogo\Livewire\FichaProducto;
 use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
+use App\Modules\Catalogo\Livewire\ListaProductos;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
 
@@ -41,5 +43,7 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         Livewire::component('catalogo.activar-medicamento', ActivarMedicamento::class);
         Livewire::component('catalogo.crear-producto', CrearProducto::class);
         Livewire::component('catalogo.lista-codigos-de-barras', ListaCodigosDeBarras::class);
+        Livewire::component('catalogo.lista-productos', ListaProductos::class);
+        Livewire::component('catalogo.ficha-producto', FichaProducto::class);
     }
 }

@@ -106,6 +106,8 @@ final class ActivarProductoDesdeMaestro
             'permite_domicilio' => true,
             'created_by' => $restaurado ? $producto->created_by : $userId,
             'deleted_at' => null,
+            // Restaurarlo cambia su precio: una ficha abierta antes no lo pisa (regla 9).
+            'version' => $restaurado ? $producto->version + 1 : 0,
         ])->save();
 
         $this->bitacora->registrar($restaurado ? 'producto.reactivado' : 'producto.activado', $userId, 'producto', $producto->id, despues: [

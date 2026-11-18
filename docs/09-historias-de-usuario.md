@@ -277,6 +277,7 @@ Si el sprint no alcanza, se cortan desde abajo: **HU-03.5 y HU-03.6 pueden pasar
 2. **Dado** un cambio de precio, **entonces** queda en auditoría con precio anterior, nuevo, usuario y fecha: el histórico de RF04-12 **es** la auditoría, no otra tabla.
 3. **Dadas** dos personas que editan el mismo producto a la vez, **cuando** la segunda guarda, **entonces** recibe un aviso de conflicto en lugar de pisar el cambio (`version`).
 4. **Dado** un medicamento, **cuando** se intenta poner `precio_anterior`, **entonces** el motor lo rechaza (promoción, R03; doc 03 §6.4 pendiente 8).
+5. **Dado** un producto, **entonces** tiene su ficha en el panel, con el histórico de precios; un medicamento ya activo lleva a ella desde la activación (HU-04.1, criterio 5).
 
 ---
 

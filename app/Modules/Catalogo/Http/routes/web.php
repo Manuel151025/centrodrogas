@@ -4,8 +4,10 @@ use App\Modules\Catalogo\Livewire\ActivarMedicamento;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
+use App\Modules\Catalogo\Livewire\FichaProducto;
 use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
+use App\Modules\Catalogo\Livewire\ListaProductos;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,6 +20,13 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['panel', 'permiso:productos.crear', 'permiso:precios.editar'])->prefix('panel/productos')->name('panel.productos.')->group(function () {
     Route::get('/activar', ActivarMedicamento::class)->name('activar');
     Route::get('/nuevo', CrearProducto::class)->name('nuevo');
+});
+
+// La lista y la ficha de productos (HU-04.4): las ve quien ve productos; el
+// precio lo cambia el administrador, y eso lo exige la acción.
+Route::middleware(['panel', 'permiso:productos.ver'])->prefix('panel/productos')->name('panel.productos.')->group(function () {
+    Route::get('/', ListaProductos::class)->name('lista');
+    Route::get('/{producto}', FichaProducto::class)->where('producto', '[0-9]{1,10}')->name('ficha');
 });
 
 // Códigos de barras mal asociados (HU-03.4): los quitan el regente o el administrador.

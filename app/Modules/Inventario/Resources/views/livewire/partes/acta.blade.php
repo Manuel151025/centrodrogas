@@ -1,7 +1,7 @@
 {{-- Un acta de recepción (HU-04.3). Lo que se muestra es la copia guardada en el acta, no el catálogo de hoy. --}}
 <h2 id="titulo-acta" class="h3 mb-1">Acta de recepción #{{ $acta->id }}</h2>
 <p class="text-secondary mb-3">
-    {{ $acta->proveedor?->nombre }} · factura {{ $acta->numero_factura }} · {{ $acta->recibida_at->format('d/m/Y h:i a') }}
+    {{ $acta->proveedor?->nombre }} · factura {{ $acta->numero_factura }} · {{ $acta->recibida_at->locale('es')->translatedFormat('d/m/Y g:i a') }}
 </p>
 <div class="overflow-auto">
     <table class="table mb-3">
