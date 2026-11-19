@@ -3,6 +3,7 @@
 namespace App\Modules\Catalogo\Livewire;
 
 use App\Modules\Catalogo\Consultas\AvisosDelPanel;
+use App\Modules\Catalogo\Consultas\ReferenciasLocales;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -14,11 +15,12 @@ final class AlertaAvisosInvima extends Component
         abort_unless(auth()->user()?->can('maestro.clasificar'), 403);
     }
 
-    public function render(AvisosDelPanel $avisos): View
+    public function render(AvisosDelPanel $avisos, ReferenciasLocales $locales): View
     {
         return view('catalogo::livewire.alerta-avisos-invima', [
             'pendientes' => $avisos->cuantosPendientes(),
             'importacion' => $avisos->ultimaImportacion(),
+            'porFusionar' => $locales->cuantasPorFusionar(),
         ]);
     }
 }

@@ -170,7 +170,7 @@ it('una fila sin registro sanitario se omite con su línea, y el resto entra', f
         filaInvima(['consecutivocum' => '3']),
     ]));
 
-    expect(CatalogoMaestro::pluck('cum')->all())->toBe(['20077715-1', '20077715-3'])
+    expect(CatalogoMaestro::orderBy('cum')->pluck('cum')->all())->toBe(['20077715-1', '20077715-3'])
         ->and($resultado->omitidas)->toBe([['linea' => 3, 'motivo' => 'sin registro sanitario']]);
 });
 
@@ -220,7 +220,7 @@ it('audita cada bloque dentro de su transacción y deja un resumen al final', fu
         ->and($resumen->despues_json)->toEqual([
             'filas_leidas' => 2, 'presentaciones' => 1, 'creadas' => 1, 'actualizadas' => 0, 'sin_cambios' => 0,
             'vuelven_a_clasificar' => 0, 'excluidas_institucionales' => 0, 'filas_omitidas' => 1,
-            'estados_cambiados' => 0, 'ausentes' => 0, 'ausentes_sin_marcar_por_archivo_cortado' => false,
+            'estados_cambiados' => 0, 'ausentes' => 0, 'ausentes_sin_marcar_por_archivo_cortado' => false, 'fusiones_propuestas' => 0,
         ]);
 });
 

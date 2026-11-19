@@ -150,10 +150,11 @@ final class ImportarMaestroInvima
         }
 
         [$ausentes, $archivoCortado] = $this->marcarAusentes($vistos, $lectura->motivosDeAusencia, $userId);
+        $fusiones = $this->proponerFusiones($userId);
 
         $resultado = new ResultadoImportacionMaestro(
             $lectura->filasLeidas, $total, $creadas, $actualizadas, $total - $creadas - $actualizadas,
-            $reclasificar, $lectura->excluidas, $lectura->omitidas, $estados, $ausentes, $archivoCortado,
+            $reclasificar, $lectura->excluidas, $lectura->omitidas, $estados, $ausentes, $archivoCortado, $fusiones,
         );
 
         $this->bitacora->registrar('catalogo_maestro.importado', $userId, 'catalogo_maestro', 'invima', despues: [
@@ -168,6 +169,7 @@ final class ImportarMaestroInvima
             'estados_cambiados' => $resultado->estadosCambiados,
             'ausentes' => $resultado->ausentes,
             'ausentes_sin_marcar_por_archivo_cortado' => $resultado->archivoCortado,
+            'fusiones_propuestas' => $resultado->fusionesPropuestas,
         ]);
 
         return $resultado;
@@ -303,7 +305,8 @@ final class ImportarMaestroInvima
      */
     private function marcarAusentes(array $vistos, array $motivos, ?int $userId): array
     {
-        $figuraban = CatalogoMaestro::query()->whereNull('ausente_desde')->pluck('id', 'cum')->all();
+        // Solo lo del INVIMA: una referencia local no viene en el archivo y no está ausente (HU-03.6).
+        $figuraban = CatalogoMaestro::query()->where('origen', CatalogoMaestro::ORIGEN_INVIMA)->whereNull('ausente_desde')->pluck('id', 'cum')->all();
         $faltan = array_filter(
             array_diff_key($figuraban, $vistos),
             fn (string $cum): bool => ($motivos[$cum] ?? null) !== LectorCumInvima::DATOS_INCOMPLETOS,
@@ -351,6 +354,49 @@ final class ImportarMaestroInvima
         }
 
         return [$marcados, false];
+    }
+
+    /**
+     * Las referencias locales cuyo CUM declarado ya trae el INVIMA (HU-03.6,
+     * criterio 3): se propone fusionarlas y el regente de su droguería
+     * confirma. De todas las droguerías: la importación corre en nombre de
+     * una, pero cada local es de la suya. Una propuesta ya hecha no se repite.
+     */
+    private function proponerFusiones(?int $userId): int
+    {
+        $locales = CatalogoMaestro::withoutGlobalScope('visibles')
+            ->where('origen', CatalogoMaestro::ORIGEN_LOCAL)
+            ->whereNotNull('cum_invima')
+            ->whereNull('fusion_propuesta_con')
+            ->whereNull('fusionada_con')
+            ->get(['id', 'drogueria_id', 'cum_invima']);
+        if ($locales->isEmpty()) {
+            return 0;
+        }
+
+        $delInvima = CatalogoMaestro::withoutGlobalScope('visibles')
+            ->where('origen', CatalogoMaestro::ORIGEN_INVIMA)
+            ->whereIn('cum', $locales->pluck('cum_invima')->unique()->values()->all())
+            ->pluck('id', 'cum');
+
+        $propuestas = 0;
+        foreach ($locales as $local) {
+            $invimaId = $delInvima[$local->cum_invima] ?? null;
+            if ($invimaId === null) {
+                continue;
+            }
+            // La propuesta y su constancia, juntas.
+            DB::transaction(function () use ($local, $invimaId, $userId): void {
+                CatalogoMaestro::withoutGlobalScope('visibles')->whereKey($local->id)->update(['fusion_propuesta_con' => $invimaId, 'updated_at' => now()]);
+                $this->bitacora->registrar('catalogo_maestro.fusion_propuesta', $userId, 'catalogo_maestro', $local->id, [], [
+                    'con' => $invimaId,
+                    'cum' => $local->cum_invima,
+                ], $local->drogueria_id);
+            });
+            $propuestas++;
+        }
+
+        return $propuestas;
     }
 
     /** El valor guardado, en la misma forma en que lo entrega el lector. */

@@ -17,5 +17,6 @@ final readonly class ResultadoImportacionMaestro
         public int $estadosCambiados = 0,
         public int $ausentes = 0,
         public bool $archivoCortado = false,
+        public int $fusionesPropuestas = 0,
     ) {}
 }

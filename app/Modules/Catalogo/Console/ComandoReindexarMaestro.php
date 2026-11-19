@@ -20,10 +20,11 @@ final class ComandoReindexarMaestro extends Command
 
     public function handle(IndiceDePalabras $indice): int
     {
-        $total = CatalogoMaestro::query()->count();
+        // Todo el maestro, también las referencias locales de cada droguería (HU-03.6).
+        $total = CatalogoMaestro::withoutGlobalScope('visibles')->count();
         $barra = $this->output->createProgressBar($total);
 
-        CatalogoMaestro::query()->select('id')->chunkById(500, function ($bloque) use ($indice, $barra): void {
+        CatalogoMaestro::withoutGlobalScope('visibles')->select('id')->chunkById(500, function ($bloque) use ($indice, $barra): void {
             $indice->reconstruir($bloque->pluck('id')->all());
             $barra->advance($bloque->count());
         });

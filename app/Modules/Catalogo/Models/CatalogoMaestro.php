@@ -5,8 +5,10 @@ namespace App\Modules\Catalogo\Models;
 use App\Modules\Catalogo\Consultas\IndiceDePalabras;
 use App\Modules\Catalogo\Database\Factories\CatalogoMaestroFactory;
 use App\Modules\Shared\Enums\CondicionVenta;
+use App\Support\Tenancy\DrogueriaActual;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,9 +16,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Una presentación de un medicamento según el INVIMA (doc 03 §6.4, RF03-01).
  *
- * Compartido por todas las droguerías, así que no lleva global scope. Sus
- * datos los dicta el registro sanitario, no la droguería: actualizar el
- * maestro nunca toca precios ni stock (RF03-06).
+ * Lo del INVIMA es compartido por todas las droguerías. Sus datos los dicta
+ * el registro sanitario, no la droguería: actualizar el maestro nunca toca
+ * precios ni stock (RF03-06).
+ *
+ * Las referencias locales (HU-03.6, `origen = local`) son de una droguería:
+ * las crea su regente para un medicamento que todavía no está en el listado.
+ * El global scope `visibles` deja ver lo del INVIMA y las locales de la
+ * droguería actual que no se hayan fusionado; sin droguería actual, solo lo
+ * del INVIMA. Quien necesite otra cosa (la importación, la lista de locales)
+ * lo pide explícitamente.
  *
  * Fuera de `$fillable` queda lo que decide una regla para todas las
  * droguerías a la vez: `condicion_venta` (R01–R03), `requiere_cadena_frio`
@@ -52,8 +61,19 @@ class CatalogoMaestro extends Model
      * El índice de palabras del buscador sigue al texto (HU-03.3). La
      * importación del INVIMA escribe sin eventos y lo reconstruye ella misma.
      */
+    public const ORIGEN_INVIMA = 'invima';
+
+    public const ORIGEN_LOCAL = 'local';
+
     protected static function booted(): void
     {
+        static::addGlobalScope('visibles', function (Builder $consulta): void {
+            $drogueria = app(DrogueriaActual::class)->idSiHay();
+            $consulta->whereNull('catalogo_maestro.fusionada_con')
+                ->where(fn (Builder $de) => $de->whereNull('catalogo_maestro.drogueria_id')
+                    ->when($drogueria !== null, fn (Builder $o) => $o->orWhere('catalogo_maestro.drogueria_id', $drogueria)));
+        });
+
         static::saved(function (CatalogoMaestro $maestro): void {
             if ($maestro->wasRecentlyCreated || $maestro->wasChanged(IndiceDePalabras::CAMPOS)) {
                 app(IndiceDePalabras::class)->reconstruir([$maestro->id]);
@@ -69,9 +89,18 @@ class CatalogoMaestro extends Model
             'precio_maximo_regulado' => 'decimal:2',
             'vence_registro' => 'immutable_date',
             'ausente_desde' => 'immutable_date',
+            'drogueria_id' => 'integer',
+            'creado_por' => 'integer',
+            'fusion_propuesta_con' => 'integer',
+            'fusionada_con' => 'integer',
             'clasificado_at' => 'immutable_datetime',
             'version' => 'integer',
         ];
+    }
+
+    public function esLocal(): bool
+    {
+        return $this->origen === self::ORIGEN_LOCAL;
     }
 
     public function porClasificar(): bool

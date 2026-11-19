@@ -5,10 +5,12 @@ use App\Modules\Catalogo\Livewire\AvisosInvima;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
+use App\Modules\Catalogo\Livewire\CrearReferenciaLocal;
 use App\Modules\Catalogo\Livewire\FichaProducto;
 use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Modules\Catalogo\Livewire\ListaProductos;
+use App\Modules\Catalogo\Livewire\ReferenciasLocales;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,5 +40,8 @@ Route::middleware(['panel', 'permiso:maestro.clasificar'])->prefix('panel/maestr
     Route::get('/control-especial', ListaControlEspecial::class)->name('control-especial');
     // Lo que cambió en el INVIMA sobre productos de la droguería (HU-03.5).
     Route::get('/avisos', AvisosInvima::class)->name('avisos');
+    // Medicamentos que todavía no están en el INVIMA, de esta droguería (HU-03.6).
+    Route::get('/locales', ReferenciasLocales::class)->name('locales');
+    Route::get('/locales/nueva', CrearReferenciaLocal::class)->name('locales.nueva');
     Route::get('/{maestro}', ClasificarMedicamento::class)->whereNumber('maestro')->name('clasificar');
 });

@@ -24,6 +24,7 @@
             @can('maestro.clasificar')
                 <a href="{{ route('panel.maestro.cola') }}" class="fw-bold">Por clasificar</a>
                 <a href="{{ route('panel.maestro.avisos') }}" class="fw-bold">Avisos del INVIMA</a>
+                <a href="{{ route('panel.maestro.locales') }}" class="fw-bold">Referencias locales</a>
             @endcan
             @can('productos.ver')
                 <a href="{{ route('panel.productos.lista') }}" class="fw-bold">Productos</a>

@@ -14,10 +14,12 @@ use App\Modules\Catalogo\Livewire\AvisosInvima;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
+use App\Modules\Catalogo\Livewire\CrearReferenciaLocal;
 use App\Modules\Catalogo\Livewire\FichaProducto;
 use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Modules\Catalogo\Livewire\ListaProductos;
+use App\Modules\Catalogo\Livewire\ReferenciasLocales;
 use App\Support\ModuleServiceProvider;
 use Livewire\Livewire;
 
@@ -44,6 +46,8 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         Livewire::component('catalogo.lista-control-especial', ListaControlEspecial::class);
         Livewire::component('catalogo.avisos-invima', AvisosInvima::class);
         Livewire::component('catalogo.alerta-avisos-invima', AlertaAvisosInvima::class);
+        Livewire::component('catalogo.referencias-locales', ReferenciasLocales::class);
+        Livewire::component('catalogo.crear-referencia-local', CrearReferenciaLocal::class);
         Livewire::component('catalogo.activar-medicamento', ActivarMedicamento::class);
         Livewire::component('catalogo.crear-producto', CrearProducto::class);
         Livewire::component('catalogo.lista-codigos-de-barras', ListaCodigosDeBarras::class);

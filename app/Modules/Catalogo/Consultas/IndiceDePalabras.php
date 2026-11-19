@@ -37,7 +37,9 @@ final class IndiceDePalabras
             DB::table('maestro_palabras')->whereIn('catalogo_maestro_id', $maestroIds)->delete();
 
             $filas = [];
-            foreach (CatalogoMaestro::query()->whereKey($maestroIds)->get(['id', ...self::CAMPOS]) as $maestro) {
+            // Sin el global scope: el índice es de todo el maestro, también las referencias locales de
+            // cada droguería (HU-03.6). Quien busca vuelve a leer los resultados con el scope.
+            foreach (CatalogoMaestro::withoutGlobalScope('visibles')->whereKey($maestroIds)->get(['id', ...self::CAMPOS]) as $maestro) {
                 $delNombre = array_flip(TextoDeBusqueda::palabras((string) $maestro->nombre_comercial));
 
                 foreach (self::palabrasDe($maestro) as $palabra) {

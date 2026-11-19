@@ -24,4 +24,15 @@ final class DrogueriaActual
     {
         return $this->id ?? throw new SinDrogueriaActual;
     }
+
+    /**
+     * La droguería, o null si nadie la estableció. Solo para lo compartido que
+     * se ve igual sin droguería, como el maestro del INVIMA: sin droguería se
+     * ven solo sus filas, no las referencias locales de ninguna (HU-03.6).
+     * Para los datos de una droguería, `id()`, que falla cerrado.
+     */
+    public function idSiHay(): ?int
+    {
+        return $this->id;
+    }
 }

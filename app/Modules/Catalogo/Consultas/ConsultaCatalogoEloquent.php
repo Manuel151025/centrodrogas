@@ -42,7 +42,8 @@ final class ConsultaCatalogoEloquent implements ConsultaCatalogo
     public function retirados(): array
     {
         $retirados = [];
-        foreach (Producto::onlyTrashed()->with('maestro')->orderBy('id')->get() as $producto) {
+        // Su maestro sin el global scope: el de un retirado puede ser una referencia local ya fusionada (HU-03.6).
+        foreach (Producto::onlyTrashed()->with(['maestro' => fn ($maestro) => $maestro->withoutGlobalScope('visibles')])->orderBy('id')->get() as $producto) {
             $maestro = $producto->maestro;
             $retirados[$producto->id] = new ProductoRetirado(
                 id: $producto->id,
