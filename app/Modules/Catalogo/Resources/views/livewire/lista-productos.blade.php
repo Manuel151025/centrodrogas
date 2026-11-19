@@ -1,4 +1,9 @@
 <div>
+    <div role="status" aria-live="polite">
+        @if (session('aviso'))
+            <div class="cd-aviso cd-aviso--exito mb-4"><p>{{ session('aviso') }}</p></div>
+        @endif
+    </div>
     <div class="d-flex flex-wrap align-items-end gap-3 mb-4">
         <div style="max-width: 28rem" class="flex-grow-1">
             <label for="buscar" class="form-label">Buscar por nombre o CUM</label>

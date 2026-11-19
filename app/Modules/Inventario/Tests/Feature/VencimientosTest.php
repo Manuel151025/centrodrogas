@@ -296,7 +296,7 @@ it('un producto borrado del catálogo se puede dar de baja cuando sale de la ven
 
     $acta = ($this->darDeBaja)([$lote]);
 
-    expect(ActaBajaItem::query()->where('acta_baja_id', $acta->id)->sole()->producto_nombre)->toBe("Producto retirado del catálogo (#{$this->panales->id})");
+    expect(ActaBajaItem::query()->where('acta_baja_id', $acta->id)->sole()->producto_nombre)->toBe('Pañales etapa 3 (retirado del catálogo)');
 });
 
 it('desde la pantalla: lo de un producto borrado se puede marcar para la baja', function () {
@@ -304,7 +304,8 @@ it('desde la pantalla: lo de un producto borrado se puede marcar para la baja', 
     $this->panales->delete();
 
     Livewire::actingAs($this->regente)->test(PantallaVencimientos::class)
-        ->assertSee("Producto retirado del catálogo (#{$this->panales->id})")
+        ->assertSeeInOrder(['Pañales etapa 3', '(retirado del catálogo)'])
+        ->assertDontSeeHtml('href="'.route('panel.inventario.lotes', $this->panales->id).'"')
         ->assertSeeHtml('id="baja-'.$lote->id.'"');
 });
 
@@ -359,7 +360,7 @@ it('desde la pantalla: el regente marca los vencidos, registra la baja y ve el a
     app(AjustarLote::class)->handle($vencido->id, -1, 'Una caja rota', 'AJ-77', $this->regente->id);
 
     $pantalla = Livewire::actingAs($this->regente)->test(PantallaVencimientos::class)
-        ->assertSeeInOrder(['En los próximos 30 días', 'PRONTO', 'Fuera de la venta por vida útil', 'V-77'])
+        ->assertSeeInOrder(['En los próximos 30 días', 'PRONTO', 'Fuera de la venta', 'V-77'])
         ->set(['seleccion' => ["{$vencido->id}:{$vencido->fresh()->version}"], 'gestor' => 'Ecoresiduos del Sur', 'certificado' => 'CDF-9'])
         ->call('darDeBaja')
         ->assertHasNoErrors();

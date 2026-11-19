@@ -51,18 +51,18 @@
     </section>
 
     <section aria-labelledby="titulo-fuera">
-        <h2 id="titulo-fuera" class="h4 mb-2">Fuera de la venta por vida útil
+        <h2 id="titulo-fuera" class="h4 mb-2">Fuera de la venta
             @if ($fuera !== []) <span class="fw-normal">· {{ $suma($fuera) }} a costo</span> @endif
         </h2>
         @error('lotes') <div id="lotes-error" class="cd-aviso cd-aviso--atencion mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
         @if ($fuera === [])
             <p class="text-secondary">No hay lotes fuera de la venta por vida útil.</p>
         @else
-            <p class="mb-3">Ya no se venden. Sepárelos del estante y entréguelos al gestor de residuos; al entregarlos, el regente registra la baja con el certificado del gestor.</p>
+            <p class="mb-3">Ya no se venden: por vida útil o porque el producto se retiró del catálogo. Sepárelos del estante y entréguelos al gestor de residuos; al entregarlos, el regente registra la baja con el certificado del gestor.</p>
             <form wire:submit="darDeBaja" novalidate aria-label="Dar de baja los vencidos">
                 <div class="cd-tarjeta p-0 overflow-auto mb-3">
                     <table class="table mb-0">
-                        <caption class="visually-hidden">Lotes fuera de la venta por vida útil</caption>
+                        <caption class="visually-hidden">Lotes fuera de la venta</caption>
                         <thead>
                             <tr>
                                 @if ($puedeDarDeBaja) <th scope="col" class="ps-3"><span class="visually-hidden">Dar de baja</span></th> @endif
@@ -84,10 +84,23 @@
                                             @endif
                                         </td>
                                     @endif
-                                    <td @class(['ps-3' => ! $puedeDarDeBaja])><a href="{{ route('panel.inventario.lotes', $l->lote->producto_id) }}">{{ $l->productoNombre }}</a></td>
+                                    <td @class(['ps-3' => ! $puedeDarDeBaja])>
+                                        @if ($l->retirado)
+                                            {{ $l->productoNombre }} <span class="text-secondary">(retirado del catálogo)</span>
+                                        @else
+                                            <a href="{{ route('panel.inventario.lotes', $l->lote->producto_id) }}">{{ $l->productoNombre }}</a>
+                                        @endif
+                                    </td>
                                     <td>{{ $l->lote->numero_lote }}</td>
                                     <td style="font-variant-numeric: tabular-nums">{{ $l->lote->cantidad_actual }}</td>
-                                    <td>{{ $l->ultimoDiaDeVenta->modify('+1 day')->format('d/m/Y') }}</td>
+                                    <td>
+                                        {{-- Un producto retirado salió de la venta el día que se retiró, o antes si ya había vencido. --}}
+                                        @if ($l->retirado && $l->diasParaSalir >= 0)
+                                            {{ (new DateTimeImmutable(\App\Modules\Inventario\Models\Lote::dia($l->retiradoEl)))->format('d/m/Y') }}, al retirarlo
+                                        @else
+                                            {{ $l->ultimoDiaDeVenta->modify('+1 day')->format('d/m/Y') }}
+                                        @endif
+                                    </td>
                                     <td>{{ $l->lote->fecha_vencimiento->format('d/m/Y') }}</td>
                                     <td class="pe-3" style="font-variant-numeric: tabular-nums">{{ $l->valor->paraLeer() }}</td>
                                 </tr>

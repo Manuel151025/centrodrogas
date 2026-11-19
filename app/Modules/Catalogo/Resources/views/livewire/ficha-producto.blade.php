@@ -139,6 +139,8 @@
                                     @endif
                                 @elseif ($h['accion'] === 'producto.publicacion_cambiada')
                                     {{ ($h['despues']['publicado'] ?? false) ? 'Publicado en la tienda' : 'Retirado de la tienda' }}{{ ($h['despues']['destacable'] ?? false) ? ', destacado' : '' }}
+                                @elseif ($h['accion'] === 'producto.retirado')
+                                    Retirado del catálogo
                                 @elseif ($h['accion'] === 'producto.retirado_de_la_tienda')
                                     Retirado de la tienda por el sistema: {{ $h['despues']['por_que'] ?? '' }}
                                 @else
@@ -150,6 +152,16 @@
                     </ul>
                 @endif
             </section>
+
+            @if ($puedePublicar)
+                <section class="cd-tarjeta mt-4" aria-labelledby="titulo-retirar">
+                    <h2 id="titulo-retirar" class="h4 mb-3">Retirar del catálogo</h2>
+                    <p>Si ya no lo vende: sale de la tienda, del panel y del mostrador. Su historia (movimientos, actas y cambios) se conserva. Solo se puede retirar cuando no le quedan unidades que se puedan vender; lo vencido que quede se da de baja en «Vencimientos».</p>
+                    @error('retiro') <div id="retiro-error" class="cd-aviso cd-aviso--atencion mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
+                    <button type="button" class="btn btn-outline-danger btn-lg" wire:click="retirar" wire:loading.attr="disabled" @error('retiro') aria-describedby="retiro-error" @enderror
+                        wire:confirm="¿Retirar este producto del catálogo? Deja de venderse y de aparecer en la tienda.">Retirar del catálogo</button>
+                </section>
+            @endif
         </div>
     </div>
 </div>

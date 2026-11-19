@@ -4,7 +4,7 @@
         <p class="mb-3">Nada sale de la venta en los próximos 30 días.</p>
     @else
         @if ($cuantosFuera > 0)
-            <div class="cd-aviso cd-aviso--atencion mb-3"><p>{{ $cuantosFuera }} {{ $cuantosFuera === 1 ? 'lote ya salió' : 'lotes ya salieron' }} de la venta por vida útil y {{ $cuantosFuera === 1 ? 'espera' : 'esperan' }} la baja.</p></div>
+            <div class="cd-aviso cd-aviso--atencion mb-3"><p>{{ $cuantosFuera }} {{ $cuantosFuera === 1 ? 'lote ya salió' : 'lotes ya salieron' }} de la venta y {{ $cuantosFuera === 1 ? 'espera' : 'esperan' }} la baja.</p></div>
         @endif
         @if ($cuantosPronto > 0)
             <p class="mb-2">Salen de la venta en los próximos 30 días: {{ $cuantosPronto }} {{ $cuantosPronto === 1 ? 'lote' : 'lotes' }}, {{ $valorPronto }} a costo.</p>

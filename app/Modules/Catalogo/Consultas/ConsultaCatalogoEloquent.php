@@ -4,9 +4,11 @@ namespace App\Modules\Catalogo\Consultas;
 
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Contracts\ProductoCatalogo;
+use App\Modules\Catalogo\Contracts\ProductoRetirado;
 use App\Modules\Catalogo\Contracts\RegistroDelProducto;
 use App\Modules\Catalogo\Models\Producto;
 use App\Modules\Shared\Enums\CondicionVenta;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use LogicException;
@@ -20,6 +22,39 @@ final class ConsultaCatalogoEloquent implements ConsultaCatalogo
         }
 
         return Producto::query()->whereKey($productoIds)->noFarmaceuticos()->pluck('id')->all();
+    }
+
+    public function vigentesPorTipo(array $productoIds): array
+    {
+        $tipos = ['medicamentos' => [], 'otros' => []];
+        if ($productoIds === []) {
+            return $tipos;
+        }
+
+        // El global scope deja solo la droguería actual; SoftDeletes, los vigentes.
+        foreach (Producto::query()->whereKey($productoIds)->get(['id', 'catalogo_maestro_id']) as $producto) {
+            $tipos[$producto->esMedicamento() ? 'medicamentos' : 'otros'][] = (int) $producto->id;
+        }
+
+        return $tipos;
+    }
+
+    public function retirados(): array
+    {
+        $retirados = [];
+        foreach (Producto::onlyTrashed()->with('maestro')->orderBy('id')->get() as $producto) {
+            $maestro = $producto->maestro;
+            $retirados[$producto->id] = new ProductoRetirado(
+                id: $producto->id,
+                nombre: $maestro?->nombre_comercial ?? $producto->nombre,
+                esMedicamento: $producto->esMedicamento(),
+                // Un medicamento sin su maestro: en la duda, control especial.
+                esControlEspecial: $producto->esMedicamento() && ($maestro?->condicion_venta->esControlEspecial() ?? true),
+                retiradoEl: DateTimeImmutable::createFromInterface($producto->deleted_at),
+            );
+        }
+
+        return $retirados;
     }
 
     public function registroSanitario(int $productoId, DateTimeInterface $dia): ?RegistroDelProducto

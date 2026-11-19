@@ -38,8 +38,9 @@ use Illuminate\Support\Facades\DB;
  *   documento, el lote en 0 y `vencido`, y una fila en la bitácora.
  * - Lo de control especial no se da de baja aquí: su destrucción tiene un
  *   trámite propio ante el Fondo Nacional de Estupefacientes (M16). Un
- *   producto que el catálogo ya no conoce (borrado) sí: lo que quedó tiene que
- *   salir por algún lado. La misma regla usa el listado (`Vencimientos`).
+ *   producto que el catálogo ya no conoce (retirado, HU-04.9) sí, sea cual
+ *   sea la fecha de su lote: ya no se vende y lo que quedó tiene que salir por
+ *   algún lado. La misma regla usa el listado (`Vencimientos`).
  * - `clave`: la misma baja enviada dos veces devuelve la misma acta, antes o
  *   a la vez: la segunda encuentra los lotes cambiados (o choca con la clave)
  *   y, al buscar la clave fuera de la transacción, encuentra el acta. La misma
@@ -116,6 +117,8 @@ final class DarDeBajaPorVencimiento
 
                 $noFarmaceuticos = array_flip($this->catalogo->noFarmaceuticos(array_values(array_unique($lotes->pluck('producto_id')->all()))));
                 $nombres = [];
+                $deRetirados = [];
+                $retirados = null;
                 foreach ($lotes as $lote) {
                     if ($lote->version !== $vistos[$lote->id]) {
                         throw BajaRechazada::cambio($lote->numero_lote);
@@ -126,19 +129,34 @@ final class DarDeBajaPorVencimiento
                     if (! in_array($lote->estado, [EstadoLote::Disponible, EstadoLote::Vencido], true)) {
                         throw BajaRechazada::dato('lotes', "El lote {$lote->numero_lote} está {$lote->estado->etiqueta()}: no se da de baja por vencimiento.");
                     }
-                    $esMedicamento = ! isset($noFarmaceuticos[$lote->producto_id]);
-                    if ($this->vendibles->alcanza($esMedicamento, $lote->fecha_vencimiento, $hoy)) {
-                        throw BajaRechazada::todaviaSeVende($lote->numero_lote);
-                    }
-                    $ultimoDia = $this->vendibles->ultimoDiaDeVenta($esMedicamento, $lote->fecha_vencimiento);
-                    if ($entregadoEl <= $ultimoDia) {
-                        throw BajaRechazada::dato('entregado_el', "El lote {$lote->numero_lote} se vendía hasta el ".(new DateTimeImmutable($ultimoDia))->format('d/m/Y').': no pudo entregarse al gestor ese día. Revise el día de la entrega.');
-                    }
                     $producto = $this->catalogo->producto($lote->producto_id);
-                    if ($producto?->condicionVenta->esControlEspecial()) {
+                    $retirado = $producto === null ? ($retirados ??= $this->catalogo->retirados())[$lote->producto_id] ?? null : null;
+                    if ($producto === null && $retirado === null) {
+                        throw BajaRechazada::dato('lotes', "El producto del lote {$lote->numero_lote} no está en el catálogo. Vuelva a abrir la lista.");
+                    }
+                    // Un producto retirado del catálogo ya no se vende, sea cual sea la fecha de su lote (HU-04.9):
+                    // no se le exige la regla de vida útil, pero sí que se haya entregado después de recibirlo y de retirarlo.
+                    if ($retirado !== null) {
+                        $desde = max($lote->fecha_ingreso->format('Y-m-d'), Lote::dia($retirado->retiradoEl));
+                        if ($entregadoEl < $desde) {
+                            throw BajaRechazada::dato('entregado_el', "El lote {$lote->numero_lote} todavía no se había recibido o el producto no se había retirado el ".(new DateTimeImmutable($entregadoEl))->format('d/m/Y').'. Revise el día de la entrega.');
+                        }
+                    }
+                    if ($producto !== null) {
+                        $esMedicamento = ! isset($noFarmaceuticos[$lote->producto_id]);
+                        if ($this->vendibles->alcanza($esMedicamento, $lote->fecha_vencimiento, $hoy)) {
+                            throw BajaRechazada::todaviaSeVende($lote->numero_lote);
+                        }
+                        $ultimoDia = $this->vendibles->ultimoDiaDeVenta($esMedicamento, $lote->fecha_vencimiento);
+                        if ($entregadoEl <= $ultimoDia) {
+                            throw BajaRechazada::dato('entregado_el', "El lote {$lote->numero_lote} se vendía hasta el ".(new DateTimeImmutable($ultimoDia))->format('d/m/Y').': no pudo entregarse al gestor ese día. Revise el día de la entrega.');
+                        }
+                    }
+                    if ($producto?->condicionVenta->esControlEspecial() ?? $retirado->esControlEspecial) {
                         throw BajaRechazada::dato('lotes', "El lote {$lote->numero_lote} es de control especial: su destrucción tiene un trámite propio (M16).");
                     }
-                    $nombres[$lote->id] = $producto?->nombre ?? "Producto retirado del catálogo (#{$lote->producto_id})";
+                    $nombres[$lote->id] = $producto?->nombre ?? "{$retirado->nombre} (retirado del catálogo)";
+                    $deRetirados[$lote->id] = $retirado !== null;
                 }
 
                 $acta = (new ActaBaja)->forceFill([
@@ -179,7 +197,7 @@ final class DarDeBajaPorVencimiento
                         'cantidad' => $cantidad,
                         'saldo_anterior' => $cantidad,
                         'saldo_nuevo' => 0,
-                        'motivo' => "Baja por vencimiento, acta {$acta->id}",
+                        'motivo' => $deRetirados[$lote->id] ? "Baja de un producto retirado del catálogo, acta {$acta->id}" : "Baja por vencimiento, acta {$acta->id}",
                         'documento_tipo' => self::DOCUMENTO,
                         'documento_id' => (string) $acta->id,
                         'user_id' => $userId,

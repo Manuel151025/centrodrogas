@@ -41,6 +41,27 @@ interface ConsultaCatalogo
     public function noFarmaceuticos(array $productoIds): array;
 
     /**
+     * De los productos dados, los vigentes de la droguería actual (no
+     * borrados), separados en medicamentos y lo demás, en una sola consulta.
+     * Lo que vende Inventario sale de aquí (`LotesVendibles`): un producto
+     * retirado del catálogo, de otra droguería o inexistente no está en
+     * ninguna de las dos listas y no se vende (HU-04.9).
+     *
+     * @param  list<int>  $productoIds
+     * @return array{medicamentos: list<int>, otros: list<int>}
+     */
+    public function vigentesPorTipo(array $productoIds): array;
+
+    /**
+     * Los productos retirados del catálogo (borrados) de la droguería actual,
+     * para lo que les quedó en inventario: su baja y su nombre en el acta
+     * (HU-04.9).
+     *
+     * @return array<int, ProductoRetirado> [producto_id => producto]
+     */
+    public function retirados(): array;
+
+    /**
      * El registro sanitario del producto ese día, para recibir mercancía
      * (HU-04.3): un medicamento, el de su maestro INVIMA; un producto sin
      * maestro, ninguno conocido y vigente. Null si el producto no es de la

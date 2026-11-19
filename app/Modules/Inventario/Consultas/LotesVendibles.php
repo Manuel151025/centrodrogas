@@ -22,6 +22,9 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * Se decide por fecha y no por estado: un lote `disponible` cuya fecha ya no
  * alcanza no se vende aunque ningún job lo haya marcado `vencido`.
+ *
+ * Y solo de productos vigentes: los lotes de un producto retirado del
+ * catálogo salen de la venta (HU-04.9, decisión del propietario).
  */
 final class LotesVendibles
 {
@@ -38,18 +41,19 @@ final class LotesVendibles
      */
     public function de(array $productoIds, DateTimeInterface $hoy): Builder
     {
-        $noFarmaceuticos = $this->catalogo->noFarmaceuticos($productoIds);
+        // Una sola pregunta a Catalogo: qué productos siguen vigentes y de qué tipo. Un producto
+        // retirado del catálogo (borrado) no está en ninguna lista y no se vende (HU-04.9).
+        $tipos = $this->catalogo->vigentesPorTipo($productoIds);
 
         // `>=` es "alcanza" (ver alcanza()): vencer justo el día mínimo todavía sirve.
         return Lote::query()
-            ->whereIn('producto_id', $productoIds)
             ->conUnidadesDisponibles()
             ->where(fn (Builder $porTipo) => $porTipo
                 ->where(fn (Builder $medicamentos) => $medicamentos
-                    ->whereNotIn('producto_id', $noFarmaceuticos)
+                    ->whereIn('producto_id', $tipos['medicamentos'])
                     ->where('fecha_vencimiento', '>=', $this->vencimientoMinimo(true, $hoy)))
                 ->orWhere(fn (Builder $otros) => $otros
-                    ->whereIn('producto_id', $noFarmaceuticos)
+                    ->whereIn('producto_id', $tipos['otros'])
                     ->where('fecha_vencimiento', '>=', $this->vencimientoMinimo(false, $hoy))));
     }
 

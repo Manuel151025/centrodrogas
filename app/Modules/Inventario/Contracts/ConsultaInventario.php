@@ -22,4 +22,15 @@ interface ConsultaInventario
      * @return array<int, int> [producto_id => unidades]
      */
     public function disponibles(array $productoIds, DateTimeImmutable $hoy): array;
+
+    /**
+     * Unidades en lotes bloqueados (alerta sanitaria, retiro) de cada
+     * producto de la droguería actual: no se venden y tienen su propio camino.
+     * Un producto sin lotes bloqueados aparece con 0 (HU-04.9: no se retira
+     * del catálogo un producto con unidades bloqueadas sin resolver).
+     *
+     * @param  list<int>  $productoIds
+     * @return array<int, int> [producto_id => unidades]
+     */
+    public function bloqueadas(array $productoIds): array;
 }

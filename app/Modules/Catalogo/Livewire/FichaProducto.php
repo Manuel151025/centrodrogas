@@ -4,13 +4,16 @@ namespace App\Modules\Catalogo\Livewire;
 
 use App\Modules\Catalogo\Actions\CambiarPrecio;
 use App\Modules\Catalogo\Actions\PublicarProducto;
+use App\Modules\Catalogo\Actions\RetirarProducto;
 use App\Modules\Catalogo\Consultas\DatosParaElMotor;
 use App\Modules\Catalogo\Consultas\ProductosDelPanel;
 use App\Modules\Catalogo\Exceptions\PrecioRechazado;
 use App\Modules\Catalogo\Exceptions\PublicacionRechazada;
+use App\Modules\Catalogo\Exceptions\RetiroRechazado;
 use App\Modules\Dispensacion\Contracts\Vitrina;
 use App\Modules\Dispensacion\MotorReglasDispensacion;
 use App\Support\Auditoria\HistorialDeAuditoria;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -22,7 +25,8 @@ use Livewire\Component;
  * del administrador; la acción lo vuelve a exigir a quien firma.
  *
  * También qué muestra en la tienda (HU-04.5): publicarlo y destacarlo lo
- * deciden las reglas del motor, en la acción.
+ * deciden las reglas del motor, en la acción. Y retirarlo del catálogo
+ * (HU-04.9): solo si no le quedan unidades que se puedan vender.
  */
 final class FichaProducto extends Component
 {
@@ -108,6 +112,37 @@ final class FichaProducto extends Component
         $this->cargarTienda($productos);
     }
 
+    public function retirar(RetirarProducto $retirar, ProductosDelPanel $productos): void
+    {
+        $this->aviso = null;
+        $this->resetErrorBag();
+        $producto = $productos->uno($this->productoId);
+        if ($producto === null) {
+            // Ya lo retiró alguien (otra pestaña, un doble clic): no es un error.
+            session()->flash('aviso', 'Ese producto ya se había retirado del catálogo.');
+            $this->redirectRoute('panel.productos.lista');
+
+            return;
+        }
+        $nombre = $producto->maestro?->nombre_comercial ?? $producto->nombre;
+
+        try {
+            $retirar->handle($this->productoId, $this->version, (int) auth()->id(), now()->toDateTimeImmutable());
+        } catch (RetiroRechazado|AuthorizationException $rechazo) {
+            if ($rechazo instanceof RetiroRechazado && $rechazo->conflicto) {
+                // Se carga lo actual, como al guardar el precio o publicar: el siguiente intento ya no choca.
+                $this->cargarPrecio($productos);
+                $this->cargarTienda($productos);
+            }
+            $this->addError('retiro', $rechazo->getMessage());
+
+            return;
+        }
+
+        session()->flash('aviso', "«{$nombre}» se retiró del catálogo. Ya no se vende ni aparece en la tienda.");
+        $this->redirectRoute('panel.productos.lista');
+    }
+
     public function render(ProductosDelPanel $productos, HistorialDeAuditoria $historial, MotorReglasDispensacion $motor): View
     {
         $producto = $productos->uno($this->productoId) ?? abort(404);
@@ -121,7 +156,7 @@ final class FichaProducto extends Component
             'sePuedeDestacar' => $motor->puedeExhibirseEn($datos, Vitrina::Destacados)->permitido,
             // Defensa: algo marcado como publicado que el motor ya no deja publicar.
             'publicadoSinPoder' => $producto->publicado && ! $motor->puedePublicarse($datos)->permitido,
-            'historial' => $historial->de('producto', $producto->id, ['producto.precio_cambiado', 'producto.activado', 'producto.reactivado', 'producto.creado', 'producto.publicacion_cambiada', 'producto.retirado_de_la_tienda']),
+            'historial' => $historial->de('producto', $producto->id, ['producto.precio_cambiado', 'producto.activado', 'producto.reactivado', 'producto.creado', 'producto.publicacion_cambiada', 'producto.retirado_de_la_tienda', 'producto.retirado']),
         ])->layout('components.layouts.panel', ['titulo' => $producto->maestro?->nombre_comercial ?? $producto->nombre]);
     }
 

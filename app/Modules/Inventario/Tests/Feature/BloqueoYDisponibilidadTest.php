@@ -135,7 +135,7 @@ it('la disponibilidad suma solo lotes vendibles y responde por varios productos 
 
     expect(($this->disponibles)([$this->producto->id, $otroProducto->id, $sinLotes->id]))
         ->toBe([$this->producto->id => 12, $otroProducto->id => 4, $sinLotes->id => 0])
-        // Una a Catalogo (qué no es medicamento) y una a los lotes, sean cuantos sean los productos.
+        // Una a Catalogo (qué sigue vigente y de qué tipo, HU-04.9) y una a los lotes, sean cuantos sean los productos.
         ->and($consultas)->toBe(2);
 });
 
