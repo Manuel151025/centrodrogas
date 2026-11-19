@@ -1,6 +1,6 @@
 # Centrodrogas — Diagramas
 
-**Documento:** 08 · **Corte:** cierre del sprint 1 · **Fecha:** 12 de noviembre de 2026
+**Documento:** 08 · **Corte:** cierre del sprint 2 · **Fecha:** 19 de noviembre de 2026 · *(sprint 2: el despliegue pasa de diseñado a preparado, §5)*
 **Depende de:** 03 — Arquitectura y Modelo de Datos
 **Se actualiza:** al cerrar cada sprint. Cada diagrama dice si muestra **lo construido** o **lo diseñado** (doc 03), para que nadie confunda un plano con una casa.
 
@@ -228,29 +228,40 @@ stateDiagram-v2
     entregado --> [*]
 ```
 
-## 5. Despliegue — *diseñado* (doc 03 §12)
+## 5. Despliegue — *preparado* (doc 11)
 
-Todavía no hay despliegue ni integración continua (doc 07, deuda #1 y #2).
+El repositorio tiene la imagen, el compose y la compuerta del CI; falta configurar Dokploy (lo hace el propietario, doc 11 §2) y la primera verificación. Sin Redis por ahora: cola, caché y sesiones van en MySQL.
 
 ```mermaid
 flowchart LR
-    Internet((Internet)) --> nginx["nginx del host<br/>80 / 443"] --> Traefik["Traefik<br/>(Dokploy)"]
+    Push["push a main"] --> CI["CI: formato, suite en MySQL 8.4,<br/>auditoría, imagen"]
+    CI -- "si todo pasa: el commit probado" --> Rama["rama produccion"]
+    Rama -- "autodeploy" --> Dokploy
 
-    subgraph VPS["VPS Hostinger · Docker"]
-        Traefik --> App["app<br/>PHP-FPM 8.2 + nginx"]
-        Worker["worker<br/>queue:work"]
-        Scheduler["scheduler<br/>schedule:work"]
-        MySQL[("mysql:8.4<br/>volumen persistente")]
-        Redis[("redis:7<br/>caché · sesiones · colas")]
+    Internet((Internet)) --> Traefik["Traefik (Dokploy)<br/>HTTPS · centrodrogas.manuelcardenas.online"]
+
+    subgraph VPS["VPS · Docker (dokploy-network)"]
+        Dokploy["Dokploy"]
+        subgraph Compose["compose centrodrogas · una imagen"]
+            Migrar["migrar<br/>una vez por despliegue<br/>(usuario migrador)"]
+            App["app<br/>nginx + PHP-FPM 8.2"]
+            Worker["worker<br/>queue:work"]
+            Scheduler["scheduler<br/>schedule:work"]
+        end
+        Archivos[("storage/app<br/>archivo del INVIMA")]
+        MySQL[("MySQL 8.4<br/>servicio aparte de Dokploy")]
+        Traefik --> App
+        Migrar -- "migra y siembra" --> MySQL
+        Migrar -. "terminó bien" .-> App
         App --> MySQL
-        App --> Redis
         Worker --> MySQL
-        Worker --> Redis
-        Scheduler --> Redis
+        Scheduler --> MySQL
+        Scheduler --> Archivos
+        Worker --> Archivos
     end
 
-    Respaldo[("Respaldo cifrado<br/>fuera del VPS")]
-    MySQL -. "diario, 03:00" .-> Respaldo
+    Respaldo[("Copia diaria en S3<br/>fuera del VPS")]
+    MySQL -. "03:00, 30 días" .-> Respaldo
 ```
 
-Al desplegar, `migrate --force` corre con un usuario de MySQL de migración (que puede crear los triggers de `movimientos_inventario`) y la aplicación con otro usuario solo de datos, nunca `root` (doc 03 §6.5, pendiente 7).
+`migrar` es el único contenedor con el usuario que migra (puede crear triggers); la app, el worker y el programador usan otro que solo lee y escribe datos, y el compose les pasa vacías las credenciales de migración. php-fpm escucha solo dentro del contenedor y nginx solo ejecuta `index.php` (doc 11 §1).

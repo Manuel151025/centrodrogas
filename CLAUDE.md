@@ -15,6 +15,7 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 | `08-diagramas.md` | Modelo de datos, venta FEFO, estados del pedido, arquitectura y despliegue (Mermaid) |
 | `09-historias-de-usuario.md` | Historias de usuario por sprint, con criterios Dado/Cuando/Entonces y trazabilidad a RF, reglas y deuda |
 | `10-sistema-de-diseno.md` | Tokens (color con contraste medido, tipografía, espacio), componentes y patrones que la norma condiciona. Código en `resources/css/` |
+| `11-despliegue.md` | Runbook del despliegue en Dokploy: servicios, usuarios de MySQL, variables, primera vez, verificación y cómo volver atrás |
 
 ---
 
@@ -314,7 +315,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | Despliegue preparado (doc 11): Dokploy, compose de cuatro servicios, compuerta por la rama `produccion`; falta configurar Dokploy (lo hace el propietario) | ◐ |
 | 2 | HU-03.6 · referencias locales del maestro: las crea el regente, clasificadas, solo de su droguería; fusión cuando el INVIMA trae su CUM | ✅ |
 | — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
-| 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
+| 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x). Sprint cerrado el 19 de noviembre de 2026; deuda en doc 07 | ✅ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |
