@@ -68,6 +68,7 @@ class CatalogoMaestro extends Model
             'requiere_cadena_frio' => 'boolean',
             'precio_maximo_regulado' => 'decimal:2',
             'vence_registro' => 'immutable_date',
+            'ausente_desde' => 'immutable_date',
             'clasificado_at' => 'immutable_datetime',
             'version' => 'integer',
         ];
@@ -83,10 +84,16 @@ class CatalogoMaestro extends Model
      * su fecha de vencimiento, si la trae, no ha pasado (el último día cuenta).
      * Para recibir mercancía (HU-04.3, decisión del propietario). Qué estados
      * permiten VENDER sigue pendiente de la asesoría legal (doc 03 §6.4 #5).
+     *
+     * Lo que dejó de figurar en el listado de vigentes (también un CUM que el
+     * INVIMA inactivó) no está vigente aunque su última fila dijera «Vigente»
+     * (HU-03.5). El estado se compara sin importar mayúsculas: si el INVIMA
+     * escribe «VIGENTE», no todo el maestro deja de estar vigente.
      */
     public function registroVigenteEn(DateTimeInterface $dia): bool
     {
-        return $this->estado_registro === 'Vigente'
+        return $this->ausente_desde === null
+            && mb_strtolower(trim((string) $this->estado_registro)) === 'vigente'
             && ($this->vence_registro === null || $this->vence_registro->format('Y-m-d') >= $dia->format('Y-m-d'));
     }
 

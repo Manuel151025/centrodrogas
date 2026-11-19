@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Catalogo\Livewire\ActivarMedicamento;
+use App\Modules\Catalogo\Livewire\AvisosInvima;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
@@ -35,5 +36,7 @@ Route::middleware(['panel', 'permiso:maestro.clasificar,productos.editar'])->get
 Route::middleware(['panel', 'permiso:maestro.clasificar'])->prefix('panel/maestro')->name('panel.maestro.')->group(function () {
     Route::get('/', ColaPorClasificar::class)->name('cola');
     Route::get('/control-especial', ListaControlEspecial::class)->name('control-especial');
+    // Lo que cambió en el INVIMA sobre productos de la droguería (HU-03.5).
+    Route::get('/avisos', AvisosInvima::class)->name('avisos');
     Route::get('/{maestro}', ClasificarMedicamento::class)->whereNumber('maestro')->name('clasificar');
 });

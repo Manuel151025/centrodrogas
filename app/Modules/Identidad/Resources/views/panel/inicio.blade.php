@@ -2,6 +2,7 @@
     <p class="fs-5">Hola, {{ $usuario->nombre }}.</p>
 
     @can('maestro.clasificar')
+        <livewire:catalogo.alerta-avisos-invima />
         <div class="cd-tarjeta mb-3">
             <h2 class="h3">Medicamentos por clasificar</h2>
             <p>Lo que llega del INVIMA no se vende en la tienda en línea hasta que decidas su condición de venta y si necesita cadena de frío (y, si lo tiene, su precio máximo regulado).</p>

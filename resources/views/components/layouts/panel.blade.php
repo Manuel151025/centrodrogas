@@ -23,6 +23,7 @@
         <nav aria-label="Panel" class="d-flex align-items-center gap-3 ms-3">
             @can('maestro.clasificar')
                 <a href="{{ route('panel.maestro.cola') }}" class="fw-bold">Por clasificar</a>
+                <a href="{{ route('panel.maestro.avisos') }}" class="fw-bold">Avisos del INVIMA</a>
             @endcan
             @can('productos.ver')
                 <a href="{{ route('panel.productos.lista') }}" class="fw-bold">Productos</a>

@@ -5,13 +5,16 @@ namespace App\Modules\Catalogo\Actions;
 use App\Modules\Catalogo\Consultas\IndiceDePalabras;
 use App\Modules\Catalogo\Data\ResultadoImportacionMaestro;
 use App\Modules\Catalogo\Exceptions\ImportacionEnCurso;
+use App\Modules\Catalogo\Importacion\AvisosDelInvima;
 use App\Modules\Catalogo\Importacion\LectorCumInvima;
+use App\Modules\Catalogo\Models\AvisoInvima;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Shared\Enums\CondicionVenta;
 use App\Support\Auditoria\Bitacora;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Carga en el maestro el CSV de CUM vigentes del INVIMA (HU-03.1, RF03-01).
@@ -34,8 +37,21 @@ use Illuminate\Support\Facades\DB;
  *   dentro de ella: si la importación falla a mitad, todo lo escrito quedó
  *   auditado, y nada auditado quedó sin escribir.
  *
- * Qué pasa con lo que desaparece del archivo (una presentación que deja de
- * comercializarse) es HU-03.5.
+ * La actualización de cada mes (HU-03.5, RF03-06):
+ * - Si cambia el estado del registro o del CUM (de «Vigente» a «Vencido», por
+ *   ejemplo), queda en la bitácora y el regente de cada droguería que tenga
+ *   un producto con esa presentación recibe un aviso en el panel. Si se puede
+ *   vender con un registro vencido sigue esperando la asesoría legal: aquí
+ *   solo se garantiza que el regente se entere.
+ * - Lo que deja de figurar en el listado de vigentes no se borra (lo usan
+ *   productos, actas y movimientos): se marca `ausente_desde` y también avisa.
+ *   Lleva su motivo (inactivo, institucional, muestra médica o ya no figura);
+ *   un error de datos no lo marca. Lo ausente deja de estar vigente para la
+ *   recepción (`registroVigenteEn`). Si vuelve a figurar, se limpia y sus
+ *   avisos de ausencia sin ver se dan por resueltos. Un archivo cortado no
+ *   puede marcar medio maestro como ausente: si falta más del 10 % de lo que
+ *   figuraba, no se marca nada, queda en la bitácora y en el log, y el
+ *   regente lo ve en el panel.
  */
 final class ImportarMaestroInvima
 {
@@ -50,6 +66,12 @@ final class ImportarMaestroInvima
         'codigo_atc', 'estado_registro', 'vence_registro', 'estado_cum',
     ];
 
+    /** Las que, si cambian, avisan al regente (HU-03.5). */
+    private const COLUMNAS_DE_ESTADO = ['estado_registro', 'estado_cum'];
+
+    /** Si falta más que esto de lo que figuraba, el archivo se trata como cortado y no se marca nada ausente. */
+    public const MAXIMO_AUSENTES = 0.10;
+
     /** Las que, si cambian, hacen que la clasificación del regente ya no valga. */
     private const COLUMNAS_CLINICAS = ['principio_activo', 'concentracion', 'forma_farmaceutica', 'via_administracion'];
 
@@ -58,6 +80,7 @@ final class ImportarMaestroInvima
         private readonly Bitacora $bitacora,
         private readonly IndiceDePalabras $indice,
         private readonly RetirarPublicacionesInvalidas $retirar,
+        private readonly AvisosDelInvima $avisos,
     ) {}
 
     /** @param  (Closure(int $procesadas, int $total): void)|null  $avance */
@@ -82,10 +105,11 @@ final class ImportarMaestroInvima
     {
         $lectura = $this->lector->leer($ruta);
         $total = $lectura->total;
-        $creadas = $actualizadas = $reclasificar = $procesadas = 0;
+        $creadas = $actualizadas = $reclasificar = $procesadas = $estados = 0;
+        $vistos = [];
 
-        $escribirBloque = function (array $bloque) use (&$creadas, &$actualizadas, &$reclasificar, &$procesadas, $total, $avance, $userId): void {
-            [$nuevas, $cambiadas, $vuelven] = DB::transaction(function () use ($bloque, $userId): array {
+        $escribirBloque = function (array $bloque) use (&$creadas, &$actualizadas, &$reclasificar, &$procesadas, &$estados, $total, $avance, $userId): void {
+            [$nuevas, $cambiadas, $vuelven, $conEstado] = DB::transaction(function () use ($bloque, $userId): array {
                 $conteo = $this->escribir($bloque, $userId);
 
                 $this->bitacora->registrar('catalogo_maestro.bloque_importado', $userId, 'catalogo_maestro', 'invima', despues: [
@@ -93,6 +117,7 @@ final class ImportarMaestroInvima
                     'creadas' => $conteo[0],
                     'actualizadas' => $conteo[1],
                     'vuelven_a_clasificar' => $conteo[2],
+                    'estados_cambiados' => $conteo[3],
                 ]);
 
                 return $conteo;
@@ -101,6 +126,7 @@ final class ImportarMaestroInvima
             $creadas += $nuevas;
             $actualizadas += $cambiadas;
             $reclasificar += $vuelven;
+            $estados += $conEstado;
             $procesadas += count($bloque);
 
             if ($avance !== null) {
@@ -111,6 +137,7 @@ final class ImportarMaestroInvima
         $bloque = [];
         foreach ($lectura->presentaciones as $cum => $presentacion) {
             $bloque[$cum] = $presentacion;
+            $vistos[$cum] = true;
 
             if (count($bloque) === self::TAMANO_BLOQUE) {
                 $escribirBloque($bloque);
@@ -122,9 +149,11 @@ final class ImportarMaestroInvima
             $escribirBloque($bloque);
         }
 
+        [$ausentes, $archivoCortado] = $this->marcarAusentes($vistos, $lectura->motivosDeAusencia, $userId);
+
         $resultado = new ResultadoImportacionMaestro(
             $lectura->filasLeidas, $total, $creadas, $actualizadas, $total - $creadas - $actualizadas,
-            $reclasificar, $lectura->excluidas, $lectura->omitidas,
+            $reclasificar, $lectura->excluidas, $lectura->omitidas, $estados, $ausentes, $archivoCortado,
         );
 
         $this->bitacora->registrar('catalogo_maestro.importado', $userId, 'catalogo_maestro', 'invima', despues: [
@@ -136,6 +165,9 @@ final class ImportarMaestroInvima
             'vuelven_a_clasificar' => $resultado->vuelvenAClasificar,
             'excluidas_institucionales' => $resultado->excluidas,
             'filas_omitidas' => count($resultado->omitidas),
+            'estados_cambiados' => $resultado->estadosCambiados,
+            'ausentes' => $resultado->ausentes,
+            'ausentes_sin_marcar_por_archivo_cortado' => $resultado->archivoCortado,
         ]);
 
         return $resultado;
@@ -143,7 +175,7 @@ final class ImportarMaestroInvima
 
     /**
      * @param  array<string, array<string, string|null>>  $bloque  por CUM
-     * @return array{int, int, int} creadas, actualizadas y las que vuelven a clasificar
+     * @return array{int, int, int, int} creadas, actualizadas, las que vuelven a clasificar y las que cambiaron de estado
      */
     private function escribir(array $bloque, ?int $userId): array
     {
@@ -156,13 +188,15 @@ final class ImportarMaestroInvima
         $existentes = CatalogoMaestro::query()
             ->whereIn('cum', array_keys($bloque))
             ->lockForUpdate()
-            ->get(['id', 'cum', 'condicion_venta', 'clasificado_at', ...self::COLUMNAS_INVIMA])
+            ->get(['id', 'cum', 'condicion_venta', 'clasificado_at', 'ausente_desde', ...self::COLUMNAS_INVIMA])
             ->keyBy('cum');
 
         $ahora = now();
         $nuevas = $paraIndexar = [];
         $cambiadas = $vuelven = 0;
         $queVuelven = [];
+        $estados = [];
+        $reaparecen = [];
 
         foreach ($bloque as $cum => $datos) {
             $actual = $existentes->get($cum);
@@ -184,8 +218,20 @@ final class ImportarMaestroInvima
                 ARRAY_FILTER_USE_BOTH,
             );
 
+            // Si había dejado de figurar y vuelve, ya no está ausente.
+            if ($actual->ausente_desde !== null) {
+                $cambios['ausente_desde'] = null;
+            }
+
             if ($cambios === []) {
                 continue;
+            }
+
+            if (array_intersect_key($cambios, array_flip(self::COLUMNAS_DE_ESTADO)) !== []) {
+                $estados[$actual->id] = [
+                    'antes' => array_combine(self::COLUMNAS_DE_ESTADO, array_map(fn (string $c): ?string => $this->comoTexto($actual, $c), self::COLUMNAS_DE_ESTADO)),
+                    'despues' => array_combine(self::COLUMNAS_DE_ESTADO, array_map(fn (string $c): ?string => array_key_exists($c, $cambios) ? $cambios[$c] : $this->comoTexto($actual, $c), self::COLUMNAS_DE_ESTADO)),
+                ];
             }
 
             if (! $actual->porClasificar() && array_intersect_key($cambios, array_flip(self::COLUMNAS_CLINICAS)) !== []) {
@@ -201,7 +247,12 @@ final class ImportarMaestroInvima
                 $queVuelven[] = $actual->id;
             }
 
-            CatalogoMaestro::query()->whereKey($actual->id)->update([...$cambios, 'updated_at' => $ahora, 'version' => DB::raw('version + 1')]);
+            // Volver a figurar no cambia nada de lo que el regente clasifica: sin subir `version`.
+            $soloVuelve = array_keys($cambios) === ['ausente_desde'];
+            CatalogoMaestro::query()->whereKey($actual->id)->update([...$cambios, 'updated_at' => $ahora, ...($soloVuelve ? [] : ['version' => DB::raw('version + 1')])]);
+            if ($actual->ausente_desde !== null) {
+                $reaparecen[] = $actual->id;
+            }
             $cambiadas++;
 
             if (array_intersect_key($cambios, array_flip(IndiceDePalabras::CAMPOS)) !== []) {
@@ -224,7 +275,82 @@ final class ImportarMaestroInvima
         // Lo que vuelve a «por clasificar» sale de la tienda hasta que el regente lo revise (HU-04.5).
         $this->retirar->handle($queVuelven, $userId, 'El INVIMA cambió sus datos y el medicamento vuelve a clasificarse.');
 
-        return [count($nuevas), $cambiadas, $vuelven];
+        // El cambio de estado del registro: a la bitácora, y un aviso al regente de cada droguería que lo vende.
+        foreach ($estados as $maestroId => $estado) {
+            $this->bitacora->registrar('catalogo_maestro.estado_cambiado', $userId, 'catalogo_maestro', $maestroId, $estado['antes'], $estado['despues']);
+        }
+        $this->avisos->crear(AvisoInvima::ESTADO_CAMBIADO, $estados);
+
+        // Lo que vuelve a figurar: sus avisos de ausencia sin ver ya no son ciertos.
+        $this->avisos->resolverAusencias($reaparecen);
+
+        return [count($nuevas), $cambiadas, $vuelven, count($estados)];
+    }
+
+    /**
+     * Lo que figuraba y ya no está entre lo vendible del archivo queda marcado
+     * `ausente_desde` hoy, con su motivo (inactivo, institucional, muestra
+     * médica o que ya no figura), su constancia y su aviso; no se borra. Un
+     * CUM inactivo queda además con `estado_cum` «Inactivo». Lo que no entró
+     * por un error de datos (filas que no se pudieron leer) no se marca: no es
+     * un cambio del INVIMA. Si falta más del 10 % de lo que figuraba, el
+     * archivo se trata como cortado y no se marca nada. No sube `version`: no
+     * cambia nada de lo que el regente clasifica.
+     *
+     * @param  array<string, true>  $vistos  los CUM vendibles del archivo
+     * @param  array<string, string>  $motivos  por qué no entró un CUM que sí está en el archivo
+     * @return array{int, bool} cuántos quedaron ausentes y si el archivo pareció cortado
+     */
+    private function marcarAusentes(array $vistos, array $motivos, ?int $userId): array
+    {
+        $figuraban = CatalogoMaestro::query()->whereNull('ausente_desde')->pluck('id', 'cum')->all();
+        $faltan = array_filter(
+            array_diff_key($figuraban, $vistos),
+            fn (string $cum): bool => ($motivos[$cum] ?? null) !== LectorCumInvima::DATOS_INCOMPLETOS,
+            ARRAY_FILTER_USE_KEY,
+        );
+        if ($faltan === []) {
+            return [0, false];
+        }
+
+        if (count($faltan) > self::MAXIMO_AUSENTES * count($figuraban)) {
+            $this->bitacora->registrar('catalogo_maestro.ausentes_sin_marcar', $userId, 'catalogo_maestro', 'invima', despues: [
+                'figuraban' => count($figuraban),
+                'faltan' => count($faltan),
+                'motivo' => 'Falta más del 10 %: el archivo parece cortado. Revise la descarga y vuelva a importar.',
+            ]);
+            Log::warning('Importación del maestro INVIMA: el archivo parece cortado; no se marcó nada como ausente.', ['figuraban' => count($figuraban), 'faltan' => count($faltan)]);
+
+            return [0, true];
+        }
+
+        $hoy = now()->toDateString();
+        $marcados = 0;
+        foreach (array_chunk($faltan, self::TAMANO_BLOQUE, true) as $grupo) {
+            $marcados += DB::transaction(function () use ($grupo, $motivos, $hoy, $userId): int {
+                $maestros = CatalogoMaestro::query()->whereKey(array_values($grupo))->lockForUpdate()->get(['id', 'cum', 'estado_registro', 'estado_cum']);
+
+                $avisos = [];
+                foreach ($maestros as $maestro) {
+                    $motivo = $motivos[$maestro->cum] ?? 'no_figura';
+                    $antes = ['estado_registro' => $maestro->estado_registro, 'estado_cum' => $maestro->estado_cum];
+                    $despues = ['ausente_desde' => $hoy, 'motivo' => $motivo];
+                    $cambios = ['ausente_desde' => $hoy, 'updated_at' => now()];
+                    if ($motivo === LectorCumInvima::AUSENTE_INACTIVO) {
+                        $cambios['estado_cum'] = $despues['estado_cum'] = 'Inactivo';
+                    }
+                    CatalogoMaestro::query()->whereKey($maestro->id)->update($cambios);
+
+                    $this->bitacora->registrar('catalogo_maestro.ausente', $userId, 'catalogo_maestro', $maestro->id, $antes, $despues);
+                    $avisos[$maestro->id] = ['antes' => $antes, 'despues' => $despues];
+                }
+                $this->avisos->crear(AvisoInvima::AUSENTE, $avisos);
+
+                return $maestros->count();
+            });
+        }
+
+        return [$marcados, false];
     }
 
     /** El valor guardado, en la misma forma en que lo entrega el lector. */

@@ -20,5 +20,7 @@ final readonly class LecturaCumInvima
         public array $omitidas,
         public int $excluidas,
         public int $filasLeidas,
+        /** @var array<string, string> por qué no entró un CUM que sí está en el archivo (LectorCumInvima::AUSENTE_*, DATOS_INCOMPLETOS) */
+        public array $motivosDeAusencia = [],
     ) {}
 }

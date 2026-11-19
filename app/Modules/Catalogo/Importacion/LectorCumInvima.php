@@ -35,6 +35,16 @@ use Throwable;
  */
 final class LectorCumInvima
 {
+    /** Por qué no entró un CUM que está en el archivo (HU-03.5). */
+    public const AUSENTE_INACTIVO = 'inactivo';
+
+    public const AUSENTE_MUESTRA_MEDICA = 'muestra_medica';
+
+    public const AUSENTE_INSTITUCIONAL = 'institucional';
+
+    /** Sus filas no se pudieron leer: no es un cambio del INVIMA y no se marca ausente. */
+    public const DATOS_INCOMPLETOS = 'datos_incompletos';
+
     /** Columnas sin las cuales el archivo no es el que se espera. */
     private const COLUMNAS = [
         'expediente', 'producto', 'titular', 'registrosanitario', 'fechavencimiento', 'estadoregistro',
@@ -98,6 +108,9 @@ final class LectorCumInvima
             }
 
             $cums = [];
+            // Por qué no entró un CUM que sí está en el archivo (HU-03.5): lo que la importación marca como
+            // ausente necesita su motivo, y un error de datos no es un cambio del INVIMA.
+            $motivosDeAusencia = [];
             $omitidas = [];
             $excluidas = [];
             $leidas = 0;
@@ -124,18 +137,27 @@ final class LectorCumInvima
                     }
                 }
 
-                if ($fila['estadocum'] !== 'Activo' || $fila['muestramedica'] === 'Si') {
+                $cum = $this->limpiar($fila['expedientecum']).'-'.$this->limpiar($fila['consecutivocum']);
+
+                if ($fila['estadocum'] !== 'Activo') {
+                    $motivosDeAusencia[$cum] ??= self::AUSENTE_INACTIVO;
+
+                    continue;
+                }
+                if ($fila['muestramedica'] === 'Si') {
+                    $motivosDeAusencia[$cum] ??= self::AUSENTE_MUESTRA_MEDICA;
+
                     continue;
                 }
 
                 $motivo = $this->motivoParaOmitir($fila);
                 if ($motivo !== null) {
                     $omitidas[] = ['linea' => $linea, 'motivo' => $motivo];
+                    // Un error de datos: el CUM sigue figurando, aunque esta vez no se pueda leer.
+                    $motivosDeAusencia[$cum] = self::DATOS_INCOMPLETOS;
 
                     continue;
                 }
-
-                $cum = $this->limpiar($fila['expedientecum']).'-'.$this->limpiar($fila['consecutivocum']);
 
                 // Una presentación institucional se excluye entera, aunque lo
                 // diga una sola de sus filas.
@@ -162,6 +184,11 @@ final class LectorCumInvima
         }
 
         $cums = array_diff_key($cums, $excluidas);
+        foreach ($excluidas as $cum => $_) {
+            $motivosDeAusencia[$cum] = self::AUSENTE_INSTITUCIONAL;
+        }
+        // Lo que entró no está ausente, aunque alguna de sus filas no sirviera.
+        $motivosDeAusencia = array_diff_key($motivosDeAusencia, $cums);
 
         if ($cums === []) {
             array_map('fclose', $particiones);
@@ -169,7 +196,7 @@ final class LectorCumInvima
             throw ArchivoInvimaInvalido::sinPresentaciones($leidas);
         }
 
-        return new LecturaCumInvima($this->agrupar($particiones, $excluidas), count($cums), $omitidas, count($excluidas), $leidas);
+        return new LecturaCumInvima($this->agrupar($particiones, $excluidas), count($cums), $omitidas, count($excluidas), $leidas, $motivosDeAusencia);
     }
 
     /**

@@ -74,7 +74,8 @@ final class ConsultaCatalogoEloquent implements ConsultaCatalogo
 
         return new RegistroDelProducto(
             numero: $maestro?->registro_sanitario,
-            estado: $maestro?->estado_registro,
+            // Lo que dejó de figurar lo dice en vez del último estado leído (HU-03.5).
+            estado: $maestro?->ausente_desde !== null ? 'No figura en el listado de vigentes del INVIMA' : $maestro?->estado_registro,
             vence: $maestro?->vence_registro?->format('Y-m-d'),
             vigente: $maestro?->registroVigenteEn($dia) ?? false,
         );

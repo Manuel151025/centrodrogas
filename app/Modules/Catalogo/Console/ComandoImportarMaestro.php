@@ -77,10 +77,15 @@ final class ComandoImportarMaestro extends Command
 
         $barra?->finish();
         $this->newLine(2);
-        $this->table(['Filas leídas', 'Presentaciones', 'Nuevas', 'Actualizadas', 'Sin cambios', 'Vuelven a clasificar', 'Institucionales excluidas', 'Filas omitidas'], [[
+        $this->table(['Filas leídas', 'Presentaciones', 'Nuevas', 'Actualizadas', 'Sin cambios', 'Vuelven a clasificar', 'Cambian de estado', 'Dejan de figurar', 'Institucionales excluidas', 'Filas omitidas'], [[
             $resultado->filasLeidas, $resultado->presentaciones, $resultado->creadas, $resultado->actualizadas,
-            $resultado->sinCambios, $resultado->vuelvenAClasificar, $resultado->excluidas, count($resultado->omitidas),
+            $resultado->sinCambios, $resultado->vuelvenAClasificar, $resultado->estadosCambiados, $resultado->ausentes,
+            $resultado->excluidas, count($resultado->omitidas),
         ]]);
+
+        if ($resultado->archivoCortado) {
+            $this->warn('Falta más del 10 % de lo que figuraba: el archivo parece cortado y no se marcó nada como ausente. Revise la descarga y vuelva a importar.');
+        }
 
         foreach (array_slice($resultado->omitidas, 0, 20) as $omitida) {
             $this->line("  línea {$omitida['linea']}: {$omitida['motivo']}");

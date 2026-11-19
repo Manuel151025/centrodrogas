@@ -9,6 +9,8 @@ use App\Modules\Catalogo\Consultas\ConsultaCatalogoEloquent;
 use App\Modules\Catalogo\Contracts\CodigosDeBarras;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Livewire\ActivarMedicamento;
+use App\Modules\Catalogo\Livewire\AlertaAvisosInvima;
+use App\Modules\Catalogo\Livewire\AvisosInvima;
 use App\Modules\Catalogo\Livewire\ClasificarMedicamento;
 use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
@@ -40,6 +42,8 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         Livewire::component('catalogo.cola-por-clasificar', ColaPorClasificar::class);
         Livewire::component('catalogo.clasificar-medicamento', ClasificarMedicamento::class);
         Livewire::component('catalogo.lista-control-especial', ListaControlEspecial::class);
+        Livewire::component('catalogo.avisos-invima', AvisosInvima::class);
+        Livewire::component('catalogo.alerta-avisos-invima', AlertaAvisosInvima::class);
         Livewire::component('catalogo.activar-medicamento', ActivarMedicamento::class);
         Livewire::component('catalogo.crear-producto', CrearProducto::class);
         Livewire::component('catalogo.lista-codigos-de-barras', ListaCodigosDeBarras::class);

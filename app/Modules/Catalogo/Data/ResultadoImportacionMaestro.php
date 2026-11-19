@@ -14,5 +14,8 @@ final readonly class ResultadoImportacionMaestro
         public int $vuelvenAClasificar,
         public int $excluidas,
         public array $omitidas,
+        public int $estadosCambiados = 0,
+        public int $ausentes = 0,
+        public bool $archivoCortado = false,
     ) {}
 }

@@ -7,6 +7,7 @@ use App\Support\Tenancy\DrogueriaActual;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Importa el maestro en la cola (HU-03.1): leer y agrupar 157.000 filas tarda
@@ -61,6 +62,18 @@ final class ImportarMaestroInvimaJob implements ShouldQueue
             'excluidas_institucionales' => $resultado->excluidas,
             'filas_omitidas' => count($resultado->omitidas),
             'primeras_omitidas' => array_slice($resultado->omitidas, 0, 20),
+            'estados_cambiados' => $resultado->estadosCambiados,
+            'ausentes' => $resultado->ausentes,
+            'archivo_cortado' => $resultado->archivoCortado,
+        ]);
+    }
+
+    /** Corre sola cada mes (HU-03.5): si falla, que quede claro en el log. */
+    public function failed(?Throwable $error): void
+    {
+        Log::error('La importación del maestro INVIMA falló: el maestro no se actualizó este mes.', [
+            'ruta' => $this->ruta,
+            'error' => $error?->getMessage(),
         ]);
     }
 }

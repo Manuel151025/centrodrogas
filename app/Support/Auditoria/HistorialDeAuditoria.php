@@ -50,4 +50,20 @@ final class HistorialDeAuditoria
             ];
         })->values()->all();
     }
+
+    /**
+     * La última vez que pasó algo (por ejemplo, la última importación del
+     * maestro, HU-03.5): cuándo y lo que quedó escrito después. Null si nunca.
+     *
+     * @return array{cuando: DateTimeImmutable, despues: array<string, mixed>}|null
+     */
+    public function ultima(string $accion): ?array
+    {
+        $registro = RegistroAuditoria::query()->where('accion', $accion)->latest('id')->first(['id', 'created_at', 'despues_json']);
+
+        return $registro === null ? null : [
+            'cuando' => DateTimeImmutable::createFromInterface($registro->created_at),
+            'despues' => (array) $registro->despues_json,
+        ];
+    }
 }

@@ -310,6 +310,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-04.7 · vencimientos: alertas desde el último día de venta, fuera de la venta y baja con acta del gestor (solo el regente), mensaje del mostrador | ✅ |
 | 2 | HU-04.8 · stock mínimo: nace `existencias`; alerta en el mínimo o por debajo, contando solo lo vendible | ✅ |
 | 2 | HU-04.9 · retirar un producto: no con unidades vendibles; sus lotes salen de la venta y lo que quede va a baja | ✅ |
+| 2 | HU-03.5 · actualizar el maestro cada mes: avisos al regente por cambio de estado o ausencia; programado el día 5 | ✅ |
 | — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x) | ◻ |
 | 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |

@@ -1,20 +1,37 @@
 <?php
 
 use App\Modules\Catalogo\Actions\ImportarMaestroInvima;
+use App\Modules\Catalogo\Actions\MarcarAvisoVisto;
+use App\Modules\Catalogo\Actions\MarcarTodosLosAvisosVistos;
+use App\Modules\Catalogo\Consultas\AvisosDelPanel;
 use App\Modules\Catalogo\Consultas\ColaPorClasificar;
+use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Exceptions\ArchivoInvimaInvalido;
 use App\Modules\Catalogo\Exceptions\ImportacionEnCurso;
 use App\Modules\Catalogo\Jobs\ImportarMaestroInvimaJob;
+use App\Modules\Catalogo\Livewire\AvisosInvima;
+use App\Modules\Catalogo\Models\AvisoInvima;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Producto;
+use App\Modules\Identidad\Database\Seeders\RolesYPermisosSeeder;
+use App\Modules\Identidad\Enums\RolBase;
+use App\Modules\Identidad\Models\PersonalSanitario;
+use App\Modules\Identidad\Models\User;
+use App\Modules\Inventario\Models\Lote;
 use App\Modules\Shared\Enums\CondicionVenta;
 use App\Support\Auditoria\RegistroAuditoria;
+use App\Support\Tenancy\Drogueria;
 use App\Support\Tenancy\DrogueriaActual;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 
 /*
  * Importación del maestro desde el CSV de CUM vigentes del INVIMA (HU-03.1).
@@ -198,11 +215,12 @@ it('audita cada bloque dentro de su transacción y deja un resumen al final', fu
     [$bloque, $resumen] = RegistroAuditoria::query()->orderBy('id')->get();
 
     expect($bloque->accion)->toBe('catalogo_maestro.bloque_importado')
-        ->and($bloque->despues_json)->toEqual(['presentaciones' => 1, 'creadas' => 1, 'actualizadas' => 0, 'vuelven_a_clasificar' => 0])
+        ->and($bloque->despues_json)->toEqual(['presentaciones' => 1, 'creadas' => 1, 'actualizadas' => 0, 'vuelven_a_clasificar' => 0, 'estados_cambiados' => 0])
         ->and($resumen->accion)->toBe('catalogo_maestro.importado')
         ->and($resumen->despues_json)->toEqual([
             'filas_leidas' => 2, 'presentaciones' => 1, 'creadas' => 1, 'actualizadas' => 0, 'sin_cambios' => 0,
             'vuelven_a_clasificar' => 0, 'excluidas_institucionales' => 0, 'filas_omitidas' => 1,
+            'estados_cambiados' => 0, 'ausentes' => 0, 'ausentes_sin_marcar_por_archivo_cortado' => false,
         ]);
 });
 
@@ -447,4 +465,271 @@ it('lo que vuelve a clasificar porque el INVIMA cambió sus datos clínicos sale
     expect(CatalogoMaestro::sole()->porClasificar())->toBeTrue()
         ->and($producto->fresh()->publicado)->toBeFalse()
         ->and(RegistroAuditoria::query()->where('accion', 'producto.retirado_de_la_tienda')->sole()->despues_json['regla'])->toBe('SIN_CLASIFICAR');
+});
+
+// --- La actualización de cada mes (HU-03.5) ---------------------------------------
+
+/** Diez presentaciones del mismo expediente (consecutivos 1 a 10), con los cambios dados a algunas. */
+function diezPresentaciones(array $cambiosPorConsecutivo = [], array $sin = []): string
+{
+    $filas = [];
+    foreach (range(1, 10) as $i) {
+        if (in_array($i, $sin, true)) {
+            continue;
+        }
+        $filas[] = filaInvima(['consecutivocum' => (string) $i, ...($cambiosPorConsecutivo[$i] ?? [])]);
+    }
+
+    return csvInvima($filas);
+}
+
+it('reimportar no toca el precio, los lotes ni la clasificación de un producto activo', function () {
+    ($this->importar)(csvInvima([filaInvima()]));
+    CatalogoMaestro::query()->update(['condicion_venta' => CondicionVenta::VentaLibre->value, 'requiere_cadena_frio' => false, 'clasificado_at' => now()]);
+    $producto = Producto::factory()->deMaestro(CatalogoMaestro::sole())->create(['precio' => '15900.00']);
+    $lote = Lote::factory()->deProducto($producto->id, $this->drogueria->id)->conUnidades(12)->create();
+
+    ($this->importar)(csvInvima([filaInvima(['producto' => 'LOSARTAN 50 MG OTRO NOMBRE', 'estadoregistro' => 'Vencido'])]));
+
+    expect($producto->fresh()->precio)->toBe('15900.00')
+        ->and([$lote->fresh()->cantidad_actual, $lote->fresh()->version])->toBe([12, 0])
+        ->and(CatalogoMaestro::sole()->condicion_venta)->toBe(CondicionVenta::VentaLibre);
+});
+
+it('si cambia el estado del registro, queda en la bitácora y avisa a cada droguería que vende el producto', function () {
+    ($this->importar)(diezPresentaciones());
+    $losartan = CatalogoMaestro::query()->where('cum', '20077715-1')->sole();
+    $aqui = Producto::factory()->deMaestro($losartan)->create();
+    $otra = Drogueria::factory()->create();
+    $alla = Producto::factory()->deMaestro($losartan)->deDrogueria($otra)->create();
+    $retirado = Producto::factory()->deMaestro(CatalogoMaestro::query()->where('cum', '20077715-2')->sole())->create();
+    $retirado->delete();
+    enDrogueria($this->drogueria);
+
+    $resultado = ($this->importar)(diezPresentaciones([1 => ['estadoregistro' => 'Vencido'], 2 => ['estadoregistro' => 'Vencido']]));
+
+    $auditados = RegistroAuditoria::query()->where('accion', 'catalogo_maestro.estado_cambiado')->orderBy('modelo_id')->get();
+    expect($resultado->estadosCambiados)->toBe(2)
+        ->and($auditados->map(fn ($r) => [$r->antes_json['estado_registro'], $r->despues_json['estado_registro']])->all())->toBe([['Vigente', 'Vencido'], ['Vigente', 'Vencido']])
+        ->and(AvisoInvima::withoutGlobalScopes()->orderBy('id')->get()->map(fn ($a) => [$a->drogueria_id, $a->producto_id, $a->tipo, $a->despues_json['estado_registro']])->all())
+        ->toBe([[$this->drogueria->id, $aqui->id, 'estado_cambiado', 'Vencido'], [$otra->id, $alla->id, 'estado_cambiado', 'Vencido']]);
+});
+
+it('reimportar el mismo archivo no vuelve a avisar', function () {
+    ($this->importar)(diezPresentaciones());
+    Producto::factory()->deMaestro(CatalogoMaestro::query()->where('cum', '20077715-1')->sole())->create();
+
+    ($this->importar)(diezPresentaciones([1 => ['estadoregistro' => 'Vencido']]));
+    ($this->importar)(diezPresentaciones([1 => ['estadoregistro' => 'Vencido']]));
+
+    expect(AvisoInvima::count())->toBe(1);
+});
+
+it('lo que deja de figurar no se borra: queda marcado ausente, con constancia y aviso; si vuelve, se limpia', function () {
+    ($this->importar)(diezPresentaciones());
+    $maestro = CatalogoMaestro::query()->where('cum', '20077715-3')->sole();
+    $producto = Producto::factory()->deMaestro($maestro)->create();
+
+    $resultado = ($this->importar)(diezPresentaciones(sin: [3]));
+
+    expect($resultado->ausentes)->toBe(1)
+        ->and($maestro->fresh()->ausente_desde?->format('Y-m-d'))->toBe(now()->toDateString())
+        ->and(CatalogoMaestro::count())->toBe(10)
+        ->and(RegistroAuditoria::query()->where('accion', 'catalogo_maestro.ausente')->sole()->modelo_id)->toBe((string) $maestro->id)
+        ->and(AvisoInvima::query()->sole()->only(['producto_id', 'tipo']))->toBe(['producto_id' => $producto->id, 'tipo' => 'ausente'])
+        ->and(AvisoInvima::query()->sole()->despues_json['motivo'])->toBe('no_figura')
+        // Lo ausente ya no cuenta como registro vigente: la recepción no lo acepta.
+        ->and(app(ConsultaCatalogo::class)->registroSanitario($producto->id, now())->vigente)->toBeFalse()
+        ->and(app(ConsultaCatalogo::class)->registroSanitario($producto->id, now())->estado)->toBe('No figura en el listado de vigentes del INVIMA');
+
+    // Vuelve a figurar: se limpia, y el aviso que nadie vio se da por resuelto (ya no es cierto) y sale de la pantalla.
+    ($this->importar)(diezPresentaciones());
+    expect($maestro->fresh()->ausente_desde)->toBeNull()
+        ->and(AvisoInvima::count())->toBe(1)
+        ->and(AvisoInvima::query()->sole()->resuelto_at)->not->toBeNull()
+        ->and(app(AvisosDelPanel::class)->pendientes())->toBeEmpty()
+        ->and(app(ConsultaCatalogo::class)->registroSanitario($producto->id, now())->vigente)->toBeTrue();
+
+    // «Enterado de todos» no toca lo resuelto: nadie lo vio.
+    (new RolesYPermisosSeeder)->run();
+    $regente = User::factory()->deDrogueria($this->drogueria)->create();
+    PersonalSanitario::factory()->for($regente, 'usuario')->create();
+    $regente->assignRole(RolBase::DirectorTecnico->value);
+    app(MarcarTodosLosAvisosVistos::class)->handle(AvisoInvima::query()->sole()->id, $regente->id);
+    expect(AvisoInvima::query()->sole()->visto_at)->toBeNull();
+
+    // Uno que el regente ya vio no se da por resuelto si vuelve a figurar: es historia.
+    ($this->importar)(diezPresentaciones(sin: [3]));
+    $visto = AvisoInvima::query()->whereNull('resuelto_at')->sole();
+    app(MarcarAvisoVisto::class)->handle($visto->id, $regente->id);
+    ($this->importar)(diezPresentaciones());
+    expect($visto->fresh()->resuelto_at)->toBeNull()->and($visto->fresh()->visto_por)->toBe($regente->id);
+});
+
+it('marcar ausente o volver a figurar no cambia la versión: el regente que clasifica no choca', function () {
+    ($this->importar)(diezPresentaciones());
+    $maestro = CatalogoMaestro::query()->where('cum', '20077715-3')->sole();
+    $version = $maestro->version;
+
+    ($this->importar)(diezPresentaciones(sin: [3]));
+    expect($maestro->fresh()->version)->toBe($version);
+
+    ($this->importar)(diezPresentaciones());
+    expect($maestro->fresh()->version)->toBe($version);
+});
+
+it('el motivo de cada ausencia, con un maestro donde falta menos del 10 %', function () {
+    $filas = fn (array $cambios = []) => csvInvima(array_map(
+        fn (int $i) => filaInvima(['consecutivocum' => (string) $i, ...($cambios[$i] ?? [])]),
+        range(1, 30),
+    ));
+    ($this->importar)($filas());
+    foreach ([4, 5, 6] as $i) {
+        Producto::factory()->deMaestro(CatalogoMaestro::query()->where('cum', "20077715-{$i}")->sole())->create();
+    }
+
+    $resultado = ($this->importar)($filas([
+        4 => ['estadocum' => 'Inactivo'],
+        5 => ['descripcioncomercial' => 'CAJA X 30 TABLETAS USO INSTITUCIONAL'],
+        6 => ['muestramedica' => 'Si'],
+    ]));
+
+    $motivos = AvisoInvima::query()->with('maestro')->get()->mapWithKeys(fn ($a) => [$a->maestro->cum => $a->despues_json['motivo']])->sortKeys()->all();
+    expect($resultado->ausentes)->toBe(3)
+        ->and($motivos)->toBe(['20077715-4' => 'inactivo', '20077715-5' => 'institucional', '20077715-6' => 'muestra_medica'])
+        ->and(CatalogoMaestro::query()->where('cum', '20077715-4')->sole()->estado_cum)->toBe('Inactivo')
+        ->and(CatalogoMaestro::query()->where('cum', '20077715-5')->sole()->estado_cum)->toBe('Activo');
+});
+
+it('un error de datos en el archivo no marca nada ausente: no es un cambio del INVIMA', function () {
+    ($this->importar)(diezPresentaciones());
+
+    $resultado = ($this->importar)(diezPresentaciones([3 => ['principioactivo' => '']]));
+
+    expect($resultado->ausentes)->toBe(0)
+        ->and(CatalogoMaestro::query()->whereNotNull('ausente_desde')->count())->toBe(0);
+});
+
+it('el estado del registro se compara sin importar mayúsculas', function () {
+    ($this->importar)(csvInvima([filaInvima(['estadoregistro' => 'VIGENTE'])]));
+
+    expect(CatalogoMaestro::sole()->registroVigenteEn(now()))->toBeTrue();
+});
+
+it('si el job falla, queda en el log que el maestro no se actualizó', function () {
+    Log::spy();
+
+    (new ImportarMaestroInvimaJob('/no/existe.csv', $this->drogueria->id, null))->failed(new RuntimeException('se cayó'));
+
+    Log::shouldHaveReceived('error')->withArgs(fn (string $mensaje) => str_contains($mensaje, 'el maestro no se actualizó'))->once();
+});
+
+it('un archivo cortado no marca medio maestro como ausente', function () {
+    ($this->importar)(diezPresentaciones());
+
+    $resultado = ($this->importar)(diezPresentaciones(sin: [7, 8]));   // falta el 20 %
+
+    expect($resultado->ausentes)->toBe(0)->and($resultado->archivoCortado)->toBeTrue()
+        ->and(CatalogoMaestro::query()->whereNotNull('ausente_desde')->count())->toBe(0)
+        ->and(RegistroAuditoria::query()->where('accion', 'catalogo_maestro.ausentes_sin_marcar')->sole()->despues_json['faltan'])->toBe(2);
+});
+
+it('se programa una vez al mes, sin cruzarse con otra', function () {
+    $evento = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'catalogo:importar-maestro'));
+
+    expect($evento)->not->toBeNull()
+        ->and($evento->expression)->toBe('0 2 5 * *')
+        ->and($evento->withoutOverlapping)->toBeTrue();
+});
+
+it('el regente ve los avisos de su droguería y los marca como vistos, con constancia', function () {
+    (new RolesYPermisosSeeder)->run();
+    $regente = User::factory()->deDrogueria($this->drogueria)->create();
+    PersonalSanitario::factory()->for($regente, 'usuario')->create();
+    $regente->assignRole(RolBase::DirectorTecnico->value);
+    $regente->forceFill(['two_factor_secret' => encrypt(app(Google2FA::class)->generateSecretKey()), 'two_factor_recovery_codes' => encrypt('[]'), 'two_factor_confirmed_at' => now()])->save();
+
+    ($this->importar)(diezPresentaciones());
+    $maestro = CatalogoMaestro::query()->where('cum', '20077715-1')->sole();
+    Producto::factory()->deMaestro($maestro)->create();
+    // Otra droguería (inactiva: el sitio responde por una sola) con el mismo medicamento.
+    Producto::factory()->deMaestro($maestro)->deDrogueria(Drogueria::factory()->create(['activa' => false]))->create();
+    enDrogueria($this->drogueria);
+    ($this->importar)(diezPresentaciones([1 => ['estadoregistro' => 'Cancelado']]));
+
+    $this->actingAs($regente)->get(route('panel.inicio'))->assertOk()->assertSee('Tiene un aviso');
+
+    $aviso = AvisoInvima::query()->sole();
+    $ajeno = AvisoInvima::withoutGlobalScopes()->where('drogueria_id', '!=', $this->drogueria->id)->sole();
+    Livewire::actingAs($regente)->test(AvisosInvima::class)
+        ->call('enterado', $ajeno->id);   // el de otra droguería no se encuentra
+    expect($ajeno->fresh()->visto_at)->toBeNull();
+
+    Livewire::actingAs($regente)->test(AvisosInvima::class)
+        ->assertSee('Registro sanitario: de «Vigente» a «Cancelado».')
+        ->call('enterado', $aviso->id)
+        ->assertSee('No hay avisos pendientes.');
+
+    $this->actingAs($regente)->get(route('panel.inicio'))->assertOk()->assertDontSee('Ver los avisos');
+    expect($aviso->fresh()->visto_por)->toBe($regente->id)
+        ->and(RegistroAuditoria::query()->where('accion', 'aviso_invima.visto')->count())->toBe(1)
+        ->and(AvisoInvima::withoutGlobalScopes()->whereNull('visto_at')->count())->toBe(1);   // el de la otra droguería sigue pendiente
+});
+
+it('los avisos son del regente: el administrador no los ve', function () {
+    (new RolesYPermisosSeeder)->run();
+    $administrador = User::factory()->deDrogueria($this->drogueria)->create();
+    $administrador->assignRole(RolBase::Administrador->value);
+
+    Livewire::actingAs($administrador)->test(AvisosInvima::class)->assertForbidden();
+
+    ($this->importar)(diezPresentaciones());
+    Producto::factory()->deMaestro(CatalogoMaestro::query()->where('cum', '20077715-1')->sole())->create();
+    ($this->importar)(diezPresentaciones([1 => ['estadoregistro' => 'Vencido']]));
+    expect(fn () => app(MarcarAvisoVisto::class)->handle(AvisoInvima::query()->sole()->id, $administrador->id))
+        ->toThrow(AuthorizationException::class);
+    expect(AvisoInvima::query()->sole()->visto_at)->toBeNull();
+});
+
+it('el regente marca todos los avisos de una vez, solo los de su droguería', function () {
+    (new RolesYPermisosSeeder)->run();
+    $regente = User::factory()->deDrogueria($this->drogueria)->create();
+    PersonalSanitario::factory()->for($regente, 'usuario')->create();
+    $regente->assignRole(RolBase::DirectorTecnico->value);
+    ($this->importar)(diezPresentaciones());
+    foreach ([1, 2] as $i) {
+        Producto::factory()->deMaestro(CatalogoMaestro::query()->where('cum', "20077715-{$i}")->sole())->create();
+    }
+    Producto::factory()->deMaestro(CatalogoMaestro::query()->where('cum', '20077715-1')->sole())->deDrogueria(Drogueria::factory()->create(['activa' => false]))->create();
+    enDrogueria($this->drogueria);
+    ($this->importar)(diezPresentaciones([1 => ['estadoregistro' => 'Vencido'], 2 => ['estadoregistro' => 'Vencido']]));
+
+    Livewire::actingAs($regente)->test(AvisosInvima::class)
+        ->assertSee('2 avisos pendientes.')
+        ->call('enteradoDeTodos')
+        ->assertSee('Se marcaron 2 avisos como vistos.')
+        ->assertSee('No hay avisos pendientes.');
+
+    expect(AvisoInvima::withoutGlobalScopes()->whereNull('visto_at')->count())->toBe(1)
+        ->and(RegistroAuditoria::query()->where('accion', 'aviso_invima.todos_vistos')->sole()->despues_json['avisos'])->toBe(2);
+});
+
+it('el panel avisa si el maestro no se ha importado, si el archivo vino cortado o si lleva más de 40 días sin actualizarse', function () {
+    (new RolesYPermisosSeeder)->run();
+    $regente = User::factory()->deDrogueria($this->drogueria)->create();
+    PersonalSanitario::factory()->for($regente, 'usuario')->create();
+    $regente->assignRole(RolBase::DirectorTecnico->value);
+    $pantalla = fn () => Livewire::actingAs($regente)->test(AvisosInvima::class);
+
+    $pantalla()->assertSee('todavía no se ha importado');
+
+    ($this->importar)(diezPresentaciones());
+    $pantalla()->assertDontSee('todavía no se ha importado')->assertDontSee('parece cortado')->assertDontSee('no se actualiza desde');
+
+    ($this->importar)(diezPresentaciones(sin: [7, 8]));
+    $pantalla()->assertSee('parece cortado');
+
+    ($this->importar)(diezPresentaciones());
+    $this->travel(41)->days();
+    $pantalla()->assertSee('no se actualiza desde')->assertSee('hace 41 días');
 });
