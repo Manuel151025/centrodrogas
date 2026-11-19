@@ -58,12 +58,15 @@ final class PublicarProducto
         $negado = null;
 
         $producto = DB::transaction(function () use ($productoId, $versionVista, $publicado, $destacable, $userId, &$negado): ?Producto {
+            // Primero el maestro y después el producto, en el mismo orden que clasificar, importar
+            // y fusionar: al revés, dos operaciones cruzadas chocan en un deadlock (doc 07, #22).
+            $maestroId = Producto::query()->whereKey($productoId)->value('catalogo_maestro_id');
+            $maestro = $maestroId === null ? null : CatalogoMaestro::query()->lockForUpdate()->findOrFail($maestroId);
             $producto = Producto::query()->lockForUpdate()->findOrFail($productoId);
+            // Si entretanto cambió de maestro (una fusión), también cambió su versión.
             if ($producto->version !== $versionVista) {
                 throw PublicacionRechazada::desactualizado();
             }
-
-            $maestro = $producto->catalogo_maestro_id === null ? null : CatalogoMaestro::query()->lockForUpdate()->findOrFail($producto->catalogo_maestro_id);
             $datos = DatosParaElMotor::de($producto, $maestro);
 
             if ($publicado && ! ($veredicto = $this->motor->puedePublicarse($datos))->permitido) {
