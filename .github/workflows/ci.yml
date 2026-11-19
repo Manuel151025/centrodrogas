@@ -11,6 +11,8 @@ name: CI
 
 on:
   push:
+    # `produccion` la escribe el propio CI con un commit que ya pasó: no se vuelve a probar.
+    branches-ignore: [produccion]
   pull_request:
 
 permissions:
@@ -100,5 +102,44 @@ jobs:
       # Va aparte de las pruebas: un aviso nuevo pone el build en rojo sin
       # ocultar si la suite pasa. Así se detectaron tarde, a mano, los nueve
       # avisos de noviembre de 2026.
-      - name: composer audit
+      # Lo que va a producción bloquea el despliegue; lo de desarrollo solo avisa.
+      - name: composer audit (producción)
+        run: composer audit --locked --no-dev --no-interaction
+
+      - name: composer audit (desarrollo)
+        continue-on-error: true
         run: composer audit --locked --no-interaction
+
+  # La imagen de producción se construye en cada push: un Dockerfile roto se ve
+  # aquí y no en el servidor (doc 11). No se publica: Dokploy la construye.
+  imagen:
+    name: Imagen de Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker build
+        run: docker build --tag centrodrogas:ci .
+
+  # Despliegue (doc 11): solo desde main y solo si las pruebas, la auditoría
+  # y la imagen pasaron. Empuja a la rama `produccion` el commit exacto que se
+  # probó; Dokploy despliega esa rama (autodeploy encendido solo para ella).
+  # Así no se despliega nada sin probar, ni un commit que llegó después.
+  desplegar:
+    name: Pasar a producción
+    needs: [pruebas, dependencias, imagen]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Empujar el commit probado a produccion
+        run: git push --force origin "${GITHUB_SHA}:refs/heads/produccion"

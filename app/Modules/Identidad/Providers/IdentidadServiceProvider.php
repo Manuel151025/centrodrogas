@@ -3,6 +3,7 @@
 namespace App\Modules\Identidad\Providers;
 
 use App\Modules\Identidad\Console\ComandoCrearAdministrador;
+use App\Modules\Identidad\Console\ComandoRestablecerContrasena;
 use App\Modules\Identidad\Consultas\ConsultaPersonalSanitarioEloquent;
 use App\Modules\Identidad\Consultas\DocumentosLegales;
 use App\Modules\Identidad\Contracts\ConsultaPersonalSanitario;
@@ -77,7 +78,7 @@ class IdentidadServiceProvider extends ModuleServiceProvider
     protected function arrancar(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([ComandoCrearAdministrador::class]);
+            $this->commands([ComandoCrearAdministrador::class, ComandoRestablecerContrasena::class]);
         }
 
         // Una sola política de contraseñas (doc 07 #9): la del administrador.

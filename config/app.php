@@ -42,6 +42,13 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
 
     /*
+    | Si los buscadores pueden indexar el sitio. Falso hasta que la tienda abra
+    | al público (sprint 4): mientras tanto, X-Robots-Tag: noindex
+    | (CabecerasDeSeguridad) y robots.txt lo niegan todo.
+    */
+    'indexable' => (bool) env('SITIO_INDEXABLE', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

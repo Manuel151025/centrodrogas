@@ -1,0 +1,90 @@
+# Despliegue en Dokploy (doc 11). Cuatro servicios con la misma imagen:
+#
+#   migrar     corre una vez por despliegue y termina: migra y siembra. Es el
+#              único con las credenciales del usuario que migra.
+#   app        la web (php-fpm + nginx, puerto 8080). Dokploy le pone el
+#              dominio y el HTTPS (Traefik). Arranca solo si migrar terminó bien.
+#   worker     la cola: la importación del INVIMA.
+#   scheduler  las tareas programadas: la importación de cada mes.
+#
+# La base de datos NO está aquí: es un servicio MySQL de Dokploy aparte, con
+# su volumen y sus copias de seguridad; un despliegue nunca la toca.
+#
+# Las variables vienen del panel de Dokploy (Environment), que las escribe en
+# el .env junto a este archivo. Ver la lista en doc 11.
+
+x-centrodrogas: &centrodrogas
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: centrodrogas:produccion
+  env_file: .env
+  volumes:
+    # Solo storage/app se comparte: el programador descarga el archivo del
+    # INVIMA y el worker lo lee. Las vistas compiladas y la caché son de cada
+    # contenedor (si se compartieran, uno las borraría mientras otro las lee).
+    - archivos:/var/www/html/storage/app
+  networks:
+    - dokploy-network
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+# Los que no migran no reciben las credenciales del usuario que migra: si la
+# app tuviera una falla, no alcanzaría los triggers ni la bitácora. `environment`
+# gana sobre `env_file`.
+x-sin-credenciales-de-migracion: &sin-credenciales-de-migracion
+  DB_MIGRACION_USUARIO: ""
+  DB_MIGRACION_CLAVE: ""
+
+services:
+  migrar:
+    <<: *centrodrogas
+    command: ["migrar"]
+    restart: "no"
+    healthcheck:
+      disable: true
+
+  app:
+    <<: *centrodrogas
+    command: ["web"]
+    restart: unless-stopped
+    environment: *sin-credenciales-de-migracion
+    expose:
+      - "8080"
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *centrodrogas
+    command: ["worker"]
+    restart: unless-stopped
+    environment: *sin-credenciales-de-migracion
+    # Que un despliegue deje terminar la importación en curso (hasta 280 s) en vez de matarla.
+    stop_grace_period: 300s
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+
+  scheduler:
+    <<: *centrodrogas
+    command: ["scheduler"]
+    restart: unless-stopped
+    environment: *sin-credenciales-de-migracion
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+
+volumes:
+  archivos:
+
+networks:
+  dokploy-network:
+    external: true

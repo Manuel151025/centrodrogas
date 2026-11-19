@@ -1,0 +1,25 @@
+# Lo que no entra en la imagen (doc 11).
+.git
+.github
+.env
+.env.*
+!.env.example
+node_modules
+vendor
+public/build
+public/hot
+public/storage
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/private/*
+bootstrap/cache/*.php
+tests
+docs
+.phpunit.cache
+.phpunit.result.cache
+*.log
+docker-compose*.yml
+Dockerfile
+.dockerignore

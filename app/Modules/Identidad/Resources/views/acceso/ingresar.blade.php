@@ -23,8 +23,13 @@
 
         <button type="submit" class="btn btn-primary btn-lg w-100">Ingresar</button>
 
-        <p class="mt-3 mb-0 text-center">
-            <a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a>
-        </p>
+        @if (Route::has('password.request'))
+            <p class="mt-3 mb-0 text-center">
+                <a href="{{ route('password.request') }}">¿Olvidaste tu contraseña?</a>
+            </p>
+        @else
+            {{-- Sin correo todavía (doc 11): la contraseña la restablece el administrador. --}}
+            <p class="mt-3 mb-0 text-center text-secondary">¿Olvidaste tu contraseña? Pídele al administrador que la restablezca.</p>
+        @endif
     </form>
 </x-layouts.acceso>

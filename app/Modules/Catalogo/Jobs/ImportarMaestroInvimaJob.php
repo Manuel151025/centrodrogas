@@ -71,9 +71,11 @@ final class ImportarMaestroInvimaJob implements ShouldQueue
     /** Corre sola cada mes (HU-03.5): si falla, que quede claro en el log. */
     public function failed(?Throwable $error): void
     {
+        // La clase y el código, no el mensaje: si fue un error de SQL, el mensaje lleva los valores.
         Log::error('La importación del maestro INVIMA falló: el maestro no se actualizó este mes.', [
             'ruta' => $this->ruta,
-            'error' => $error?->getMessage(),
+            'error' => $error === null ? null : $error::class,
+            'codigo' => $error?->getCode(),
         ]);
     }
 }

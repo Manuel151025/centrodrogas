@@ -45,7 +45,11 @@ return [
     'views' => true,
 
     'features' => [
-        Features::resetPasswords(),
+        // Recuperar la contraseña manda un correo: mientras el correo vaya al log
+        // (hasta configurar el SMTP, doc 11), no se ofrece. Si no, el usuario
+        // esperaría un correo que no llega, y el enlace con su token quedaría en
+        // los logs.
+        ...(env('MAIL_MAILER', 'log') === 'log' ? [] : [Features::resetPasswords()]),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

@@ -1,2 +1,3 @@
+# Hasta que la tienda abra al publico (sprint 4), nada se indexa. Ver SITIO_INDEXABLE.
 User-agent: *
-Disallow:
+Disallow: /

@@ -621,7 +621,10 @@ it('si el job falla, queda en el log que el maestro no se actualizó', function 
 
     (new ImportarMaestroInvimaJob('/no/existe.csv', $this->drogueria->id, null))->failed(new RuntimeException('se cayó'));
 
-    Log::shouldHaveReceived('error')->withArgs(fn (string $mensaje) => str_contains($mensaje, 'el maestro no se actualizó'))->once();
+    // La clase del error, no su mensaje: si fuera de SQL, llevaría los valores.
+    Log::shouldHaveReceived('error')->withArgs(fn (string $mensaje, array $contexto) => str_contains($mensaje, 'el maestro no se actualizó')
+        && $contexto['error'] === RuntimeException::class
+        && ! str_contains(json_encode($contexto), 'se cayó'))->once();
 });
 
 it('un archivo cortado no marca medio maestro como ausente', function () {
