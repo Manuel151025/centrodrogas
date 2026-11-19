@@ -56,28 +56,28 @@
                     </div>
                 @endif
 
-                <fieldset class="mb-3">
+                <fieldset class="mb-3" @error('condicion') aria-describedby="condicion-error" aria-invalid="true" @enderror>
                     <legend class="form-label fs-6">Condición de venta</legend>
                     @foreach ($condiciones as $opcion)
                         <div class="form-check mb-2">
-                            <input id="condicion-{{ $opcion->value }}" type="radio" class="form-check-input" value="{{ $opcion->value }}" wire:model="condicion">
+                            <input id="condicion-{{ $opcion->value }}" type="radio" name="condicion" class="form-check-input" value="{{ $opcion->value }}" wire:model="condicion">
                             <label for="condicion-{{ $opcion->value }}" class="form-check-label">{{ $opcion->etiqueta() }}</label>
                         </div>
                     @endforeach
-                    @error('condicion') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    @error('condicion') <div id="condicion-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div> @enderror
                 </fieldset>
 
-                <fieldset class="mb-3">
+                <fieldset class="mb-3" @error('cadenaFrio') aria-describedby="cadenaFrio-error" aria-invalid="true" @enderror>
                     <legend class="form-label fs-6">¿Necesita cadena de frío (nevera)?</legend>
                     <div class="form-check mb-2">
-                        <input id="frio-si" type="radio" class="form-check-input" value="si" wire:model="cadenaFrio">
+                        <input id="frio-si" type="radio" name="cadenaFrio" class="form-check-input" value="si" wire:model="cadenaFrio">
                         <label for="frio-si" class="form-check-label">Sí: solo se retira en la droguería</label>
                     </div>
                     <div class="form-check mb-2">
-                        <input id="frio-no" type="radio" class="form-check-input" value="no" wire:model="cadenaFrio">
+                        <input id="frio-no" type="radio" name="cadenaFrio" class="form-check-input" value="no" wire:model="cadenaFrio">
                         <label for="frio-no" class="form-check-label">No</label>
                     </div>
-                    @error('cadenaFrio') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    @error('cadenaFrio') <div id="cadenaFrio-error" class="invalid-feedback d-block" role="alert">{{ $message }}</div> @enderror
                 </fieldset>
 
                 <div class="mb-3">

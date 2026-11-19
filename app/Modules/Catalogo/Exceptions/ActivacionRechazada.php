@@ -25,6 +25,11 @@ final class ActivacionRechazada extends DomainException
         return new self("El precio ({$precio}) supera el precio máximo regulado de este medicamento ({$maximo}).", 'precio');
     }
 
+    public static function localPorFusionar(): self
+    {
+        return new self('El INVIMA ya trae esta referencia local: el regente tiene que fusionarla antes. Si la activa ahora, quedarían dos productos del mismo medicamento.', 'maestro');
+    }
+
     public static function yaActivo(int $productoId): self
     {
         return new self('Este medicamento ya está activo en la droguería.', 'maestro', $productoId);

@@ -12,7 +12,9 @@ use App\Modules\Catalogo\Consultas\BuscarEnMaestro;
 use App\Modules\Catalogo\Contracts\CodigosDeBarras;
 use App\Modules\Catalogo\Contracts\ConsultaCatalogo;
 use App\Modules\Catalogo\Data\DatosReferenciaLocal;
+use App\Modules\Catalogo\Exceptions\ActivacionRechazada;
 use App\Modules\Catalogo\Exceptions\ReferenciaLocalRechazada;
+use App\Modules\Catalogo\Livewire\ActivarMedicamento;
 use App\Modules\Catalogo\Livewire\AlertaAvisosInvima;
 use App\Modules\Catalogo\Livewire\CrearReferenciaLocal as PantallaCrear;
 use App\Modules\Catalogo\Livewire\ReferenciasLocales as PantallaLocales;
@@ -32,6 +34,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 
 /*
  * Referencias locales del maestro (HU-03.6, RF03-07): un medicamento que
@@ -341,6 +344,22 @@ it('fusionar o descartar lo decide solo el regente, y solo sobre las de su drogu
     $regenteDeOtra->assignRole(RolBase::DirectorTecnico->value);
     expect(fn () => app(FusionarReferenciaLocal::class)->handle($local->id, $regenteDeOtra->id))->toThrow(ModelNotFoundException::class)
         ->and(fn () => app(DescartarFusion::class)->handle($local->id, $regenteDeOtra->id))->toThrow(ModelNotFoundException::class);
+});
+
+it('una local que el INVIMA ya trae no se activa: se fusiona primero; la pantalla de activar lo dice', function () {
+    $local = ($this->crear)();
+    ($this->importar)([1 => 'ACETAMINOFEN 500 MG NUEVO']);
+
+    expect(fn () => app(ActivarProductoDesdeMaestro::class)->handle($local->id, '9500', $this->administrador->id))
+        ->toThrow(ActivacionRechazada::class, 'tiene que fusionarla antes');
+
+    $administrador = $this->administrador;
+    $administrador->forceFill(['two_factor_secret' => encrypt(app(Google2FA::class)->generateSecretKey()), 'two_factor_recovery_codes' => encrypt('[]'), 'two_factor_confirmed_at' => now()])->save();
+    Livewire::actingAs($administrador)->test(ActivarMedicamento::class)
+        ->set('buscar', 'dolorfin')
+        ->assertSee('Referencia local')
+        ->assertSee('El INVIMA ya la trae')
+        ->assertDontSeeHtml('wire:click="elegir('.$local->id.')"');
 });
 
 // --- Corregir -----------------------------------------------------------------------------

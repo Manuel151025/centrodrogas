@@ -36,7 +36,13 @@
                             <tr wire:key="resultado-{{ $resultado->id }}" @class(['table-active' => $resultado->id === $elegido])>
                                 <td class="ps-3">
                                     <span class="fw-bold">{{ $resultado->nombre_comercial }}</span>
-                                    <div class="text-secondary small">CUM {{ $resultado->cum }}</div>
+                                    @if ($resultado->esLocal())
+                                        <div class="small"><span class="fw-bold">Referencia local</span> de esta droguería
+                                            @if ($resultado->cum_invima) · CUM {{ $resultado->cum_invima }} @endif
+                                        </div>
+                                    @else
+                                        <div class="text-secondary small">CUM {{ $resultado->cum }}</div>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="fw-bold">{{ \Illuminate\Support\Str::limit($resultado->principio_activo, 60) }}</span>
@@ -45,7 +51,9 @@
                                 <td>{{ $resultado->forma_farmaceutica }}</td>
                                 <td>{{ $resultado->laboratorio }}</td>
                                 <td class="pe-3 text-end">
-                                    @if (isset($activos[$resultado->id]))
+                                    @if ($resultado->esLocal() && $resultado->fusion_propuesta_con !== null)
+                                        <span class="small">El INVIMA ya la trae: el regente la fusiona en «Referencias locales».</span>
+                                    @elseif (isset($activos[$resultado->id]))
                                         <a href="{{ route('panel.productos.ficha', $activos[$resultado->id]) }}" class="btn btn-outline-primary">Ya activo: ver<span class="visually-hidden"> {{ $resultado->nombre_comercial }}</span></a>
                                     @else
                                         <button type="button" class="btn btn-outline-primary" wire:click="elegir({{ $resultado->id }})">

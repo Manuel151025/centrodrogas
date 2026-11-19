@@ -81,6 +81,10 @@ final class ActivarProductoDesdeMaestro
     private function activar(int $maestroId, string $precio, Categoria $categoria, int $userId): Producto
     {
         $maestro = CatalogoMaestro::query()->lockForUpdate()->findOrFail($maestroId);
+        // Una referencia local que el INVIMA ya trae se fusiona primero (HU-03.6): si no, quedarían dos productos.
+        if ($maestro->esLocal() && $maestro->fusion_propuesta_con !== null) {
+            throw ActivacionRechazada::localPorFusionar();
+        }
         $this->exigirPrecioPermitido($maestro, $precio);
 
         $existente = Producto::withTrashed()->where('catalogo_maestro_id', $maestro->id)->first();
