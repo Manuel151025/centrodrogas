@@ -6,7 +6,7 @@
 
 Decisiones del propietario (19 de noviembre de 2026): Dokploy en el VPS, como los otros proyectos; la aplicación como *Compose* desde el repositorio; MySQL como servicio de base de datos de Dokploy, aparte; el subdominio `centrodrogas.manuelcardenas.online` (registro A → `2.25.154.18`, ya resuelve); el correo, antes de la demo. Lo primero que sale es el **panel para el personal**: la tienda abre al público en el sprint 4, y hasta entonces nada se indexa en los buscadores.
 
-**Estado (19-11-2026): desplegado.** `https://centrodrogas.manuelcardenas.online` responde con HTTPS y las cabeceras de §5; la app ve la IP real del cliente (comprobado con la sesión del administrador); administrador #1 creado con los dos pasos; maestro del INVIMA importado (36 973 registros en 23 s, 2 022 institucionales excluidos, ninguna fila omitida). Falta: las copias de seguridad (§2.2) y los pendientes de §7.
+**Estado (19-11-2026): desplegado.** `https://centrodrogas.manuelcardenas.online` responde con HTTPS y las cabeceras de §5; la app ve la IP real del cliente (comprobado con la sesión del administrador); administrador #1 creado con los dos pasos; maestro del INVIMA importado (36 973 registros en 23 s, 2 022 institucionales excluidos, ninguna fila omitida). Falta: terminar las copias de seguridad (§2.6) y los pendientes de §7. El servidor tiene una actualización del kernel que pide reiniciar: hacerlo en un horario tranquilo, porque tumba todos los sitios del VPS unos minutos.
 
 ---
 
@@ -77,7 +77,7 @@ DROP USER 'el-usuario-de-dokploy'@'%';
 
 **Las claves, siempre con `openssl rand -hex 32`**: sin `$` ni comillas, que el compose interpretaría.
 
-**Copias de seguridad:** *Backups* del servicio → un destino S3 (Backblaze B2 o Cloudflare R2 tienen plan gratuito) y una copia diaria a las 3:00 a. m. con retención de 30 días. **Antes de que el regente empiece a clasificar el maestro:** su trabajo y las actas no se pueden perder. Probar una restauración una vez.
+**Copias de seguridad:** en este VPS van desde el servidor (§2.6): la cuenta de Dokploy no puede crear destinos S3. Con una cuenta que sí pueda: *Backups* del servicio → un destino S3 (Backblaze B2 o Cloudflare R2 tienen plan gratuito) y una copia diaria a las 3:00 a. m. con retención de 30 días. **Antes de que el regente empiece a clasificar el maestro:** su trabajo y las actas no se pueden perder. Probar una restauración una vez.
 
 ### 2.3 Quién llega a la app, y la IP del cliente
 
@@ -184,6 +184,30 @@ sudo certbot --nginx -d centrodrogas.manuelcardenas.online --redirect
 ```
 
 `certbot` agrega el `listen 443 ssl` con el certificado, deja el puerto 80 redirigiendo a HTTPS y programa la renovación, como en los otros sitios del servidor. `X-Forwarded-Proto https` va fijo porque, después de `certbot`, ese bloque solo atiende HTTPS.
+
+### 2.6 Las copias desde el servidor
+
+Root corre cada noche [`docker/servidor/copia-centrodrogas.sh`](../docker/servidor/copia-centrodrogas.sh):
+1. `mysqldump --single-transaction` dentro del contenedor MySQL, con `centrodrogas_copias@localhost` (solo `SELECT, SHOW VIEW, TRIGGER, LOCK TABLES`);
+2. comprueba la copia (`gzip -t` y «Dump completed»);
+3. la sube con rclone al remoto `copias`, un *crypt* sobre Backblaze B2 (bucket privado `centrodrogas-copias-qge83w`, solo la última versión de cada archivo), así que sale cifrada del servidor;
+4. borra las de más de 30 días.
+
+**Dónde está cada secreto:**
+- la clave del usuario de copias, en `/etc/centrodrogas-copias.env` (root, 600), generada en el servidor y nunca mostrada;
+- la llave de B2 (restringida al bucket) y la clave del cifrado, en la configuración de rclone de root.
+
+**La clave del cifrado y la llave de B2 también van en el gestor de contraseñas del responsable:** sin la del cifrado, las copias no sirven si se pierde el servidor.
+
+**Avance (19-11-2026):**
+
+| Paso | Estado |
+|---|---|
+| Bucket y llave de B2 | Hechos |
+| Usuario de copias en MySQL y archivo `.env` | Hechos |
+| rclone 1.60.1 instalado | Hecho |
+| Remotos `b2` y `copias` | Creados, pero **B2 responde `401 bad_auth_token`**: la llave guardada no es la correcta (vacía, cruzada o con un espacio). Revisar el largo de `account` (25, empieza por `00`) y de `key` (31) con `rclone config dump`, sin imprimirlos, y volver a crearlos |
+| Pendiente | Copiar el script a `/usr/local/sbin/`, el cron diario, la primera copia manual y **una restauración de prueba** en una base aparte |
 
 ## 3. Cada despliegue
 
