@@ -6,6 +6,8 @@
 
 Decisiones del propietario (19 de noviembre de 2026): Dokploy en el VPS, como los otros proyectos; la aplicación como *Compose* desde el repositorio; MySQL como servicio de base de datos de Dokploy, aparte; el subdominio `centrodrogas.manuelcardenas.online` (registro A → `2.25.154.18`, ya resuelve); el correo, antes de la demo. Lo primero que sale es el **panel para el personal**: la tienda abre al público en el sprint 4, y hasta entonces nada se indexa en los buscadores.
 
+**Estado (19-11-2026): desplegado.** `https://centrodrogas.manuelcardenas.online` responde con HTTPS y las cabeceras de §5; la app ve la IP real del cliente (comprobado con la sesión del administrador); administrador #1 creado con los dos pasos; maestro del INVIMA importado (36 973 registros en 23 s, 2 022 institucionales excluidos, ninguna fila omitida). Falta: las copias de seguridad (§2.2) y los pendientes de §7.
+
 ---
 
 ## 1. Qué corre
