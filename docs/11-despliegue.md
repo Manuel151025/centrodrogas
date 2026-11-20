@@ -1,6 +1,6 @@
 # Centrodrogas — Despliegue
 
-**Documento:** 11 · **Versión:** 1.1 · **Fecha:** 19 de noviembre de 2026 · *v1.1: lo que encontró la revisión de seguridad (php-fpm solo local, credenciales de migración solo en `migrar`, compuerta por la rama `produccion`, código de solo lectura)*
+**Documento:** 11 · **Versión:** 1.2 · **Fecha:** 19 de noviembre de 2026 · *v1.2: lo que se encontró al desplegar (MySQL con *Command* vacío, el nginx del sistema delante en vez de Traefik, datos de la droguería pendientes)* · *v1.1: lo que encontró la revisión de seguridad (php-fpm solo local, credenciales de migración solo en `migrar`, compuerta por la rama `produccion`, código de solo lectura)*
 **Depende de:** 03 — Arquitectura (§12, despliegue e integración continua)
 **Para:** quien despliega y opera el servidor.
 
@@ -11,9 +11,10 @@ Decisiones del propietario (19 de noviembre de 2026): Dokploy en el VPS, como lo
 ## 1. Qué corre
 
 ```
-Internet ─► Traefik (Dokploy, HTTPS con Let's Encrypt)
+Internet ─► nginx del VPS (80/443, HTTPS con certbot; el mismo de los otros proyectos)
               │
-              ▼  centrodrogas.manuelcardenas.online → app:8080
+              ▼  centrodrogas.manuelcardenas.online → 127.0.0.1:9180 → app:8080
+              (sin pasar por el Traefik de Dokploy: ver §2.3)
    ┌──────────────── compose «centrodrogas» (rama produccion) ────────────────┐
    │ migrar     corre una vez por despliegue y termina: migra y siembra         │
    │ app        nginx + php-fpm 8.2 (php-fpm solo escucha dentro del contenedor)│
@@ -49,11 +50,15 @@ En Dokploy, dentro de un proyecto nuevo **Centrodrogas**: *Create Service → Da
 | Base de datos | `centrodrogas` |
 | Clave de root | larga, generada (`openssl rand -hex 32`); se guarda en el gestor de contraseñas y **no va a la aplicación** |
 | Puerto externo | **ninguno**: solo la red interna |
-| Comando / argumentos (avanzado) | `--log-bin-trust-function-creators=1` |
+| *Advanced → Command* | **vacío** |
+| *Advanced → Arguments* | una sola fila: `--log-bin-trust-function-creators=1` |
 
-El argumento permite crear los triggers sin el privilegio SUPER (sin él, `migrate` falla con el error 1419). Al arrancar, en la terminal del servicio MySQL (*Docker Terminal*, `mysql -u root -p`), crear los dos usuarios (doc 03 §6.5, pendiente 7) y quitar el que creó Dokploy, que tiene todos los permisos y nadie usa:
+Dokploy pasa *Command* como el `ENTRYPOINT` del contenedor (partido por espacios) y *Arguments* como su `CMD`. Con *Command* vacío queda el script de entrada de la imagen, que al ver un argumento que empieza por `-` lo antepone con `mysqld`. Con algo en *Command* (la opción, o un espacio de más) el contenedor sale con el código 127 y se reinicia sin parar. El argumento permite crear los triggers sin el privilegio SUPER (sin él, `migrate` falla con el error 1419). Al arrancar, en la terminal del servicio MySQL (*Docker Terminal*, `mysql -u root -p`), crear los dos usuarios (doc 03 §6.5, pendiente 7) y quitar el que creó Dokploy, que tiene todos los permisos y nadie usa:
 
 ```sql
+-- Primero, que el argumento llegó: debe dar 1.
+SELECT @@log_bin_trust_function_creators;
+
 -- El que migra: crea y cambia tablas y triggers. Solo lo usa el servicio `migrar`.
 CREATE USER 'centrodrogas_migrador'@'%' IDENTIFIED BY 'clave-generada-1';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES, TRIGGER
@@ -72,21 +77,25 @@ DROP USER 'el-usuario-de-dokploy'@'%';
 
 **Copias de seguridad:** *Backups* del servicio → un destino S3 (Backblaze B2 o Cloudflare R2 tienen plan gratuito) y una copia diaria a las 3:00 a. m. con retención de 30 días. **Antes de que el regente empiece a clasificar el maestro:** su trabajo y las actas no se pueden perder. Probar una restauración una vez.
 
-### 2.3 La red de confianza
+### 2.3 Quién llega a la app, y la IP del cliente
 
-Traefik llega a la app por la red `dokploy-network`. Solo esa red debe poder decir cuál es la IP del cliente (`X-Forwarded-For`): confiar en todos los rangos privados dejaría que otro contenedor inventara IPs y se saltara el límite de intentos de ingreso. En el servidor (terminal de Dokploy, *Settings → Server → Terminal*, o por SSH):
+**En este VPS, los puertos 80 y 443 son de un nginx del sistema** (Ubuntu, con certbot), que atiende todos los sitios del servidor. El Traefik de Dokploy está detrás, en `9080`/`9443`, y los otros proyectos le llegan con `proxy_pass http://127.0.0.1:9080`. **Centrodrogas no pasa por Traefik:** Traefik no confía en el nginx del sistema, así que reescribiría `X-Forwarded-For` (todos los clientes tendrían la misma IP: el límite de intentos de ingreso bloquearía a todos a la vez, y la bitácora no diría desde dónde) y `X-Forwarded-Proto` (Laravel creería que es `http` y armaría enlaces sin HTTPS). Cambiar la configuración de Traefik tocaría los sitios de los demás.
+
+Por eso el compose publica la app **solo en `127.0.0.1:9180`** (variable `PUERTO_LOCAL` si hiciera falta otro), y el nginx del sistema le pasa las peticiones ahí, con el HTTPS y las cabeceras que fija él mismo (§2.5). A ese puerto solo llega el propio servidor: Docker lo conecta con la app desde la puerta de enlace de `docker_gwbridge`, y esa es la única dirección de la que la app acepta `X-Forwarded-*`:
 
 ```sh
-docker network inspect dokploy-network --format '{{(index .IPAM.Config 0).Subnet}}'
+docker network inspect docker_gwbridge --format '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Esa subred (por ejemplo `10.0.1.0/24`) es `PROXIES_DE_CONFIANZA`.
+**En este servidor (19-11-2026): `172.16.8.1`** → `PROXIES_DE_CONFIANZA=172.16.8.1`. Confiar en todos los rangos privados dejaría que otro contenedor inventara IPs y se saltara el límite de intentos. Se comprueba con la bitácora (§5, «La IP real»).
+
+Sin terminal del servidor, la puerta de enlace se lee desde la terminal de cualquier contenedor de Dokploy: `cat /proc/net/route`, la fila de `eth1` con destino `00000000` (en hexadecimal y con los bytes al revés: `010810AC` → `172.16.8.1`).
 
 ### 2.4 La aplicación
 
 *Create Service → Compose*, desde el repositorio de GitHub (con la integración de GitHub de Dokploy, porque es privado), **rama `produccion`**, archivo `./docker-compose.yml`, **autodeploy encendido**. A `produccion` solo llega lo que pasó el CI (§3): Dokploy despliega cada vez que el CI la mueve.
 
-**Domains:** servicio `app`, puerto `8080`, host `centrodrogas.manuelcardenas.online`, HTTPS con Let's Encrypt.
+**Domains: ninguno.** El dominio y el HTTPS los pone el nginx del sistema (§2.5). Un dominio en Dokploy haría que Traefik también sirviera la app por `9080`, que en este VPS está abierto a internet: una entrada sin HTTPS y sin las cabeceras de §2.5.
 
 **Environment** (Dokploy lo escribe en el `.env` junto al compose; nunca entra en la imagen ni en git):
 
@@ -100,7 +109,7 @@ APP_LOCALE=es
 APP_FALLBACK_LOCALE=es
 
 SITIO_INDEXABLE=false           # true cuando la tienda abra (sprint 4)
-PROXIES_DE_CONFIANZA=           # la subred de dokploy-network (§2.3), no todos los rangos privados
+PROXIES_DE_CONFIANZA=           # la puerta de enlace de docker_gwbridge (§2.3), no todos los rangos privados
 LOG_CHANNEL=stderr
 LOG_LEVEL=info
 
@@ -140,6 +149,40 @@ DROGUERIA_URL_ETS=
 
 `APP_KEY` e `IDENTIDAD_CLAVE_HUELLA` cifran y firman datos: si se pierden, lo cifrado no se recupera. Guardarlas también fuera del servidor (un gestor de contraseñas).
 
+### 2.5 El nginx del sistema y el HTTPS
+
+Por SSH, una sola vez. El sitio, en `/etc/nginx/sites-available/centrodrogas.manuelcardenas.online`:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name centrodrogas.manuelcardenas.online;
+
+    client_max_body_size 20m;
+
+    location / {
+        proxy_pass http://127.0.0.1:9180;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # Se reemplazan, no se agregan: el cliente no puede colar una IP ni un esquema.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_read_timeout 120s;
+    }
+}
+```
+
+```sh
+sudo ln -s /etc/nginx/sites-available/centrodrogas.manuelcardenas.online /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d centrodrogas.manuelcardenas.online --redirect
+```
+
+`certbot` agrega el `listen 443 ssl` con el certificado, deja el puerto 80 redirigiendo a HTTPS y programa la renovación, como en los otros sitios del servidor. `X-Forwarded-Proto https` va fijo porque, después de `certbot`, ese bloque solo atiende HTTPS.
+
 ## 3. Cada despliegue
 
 1. Merge (o avance) a `main` y push.
@@ -173,7 +216,7 @@ su-exec www-data php artisan identidad:restablecer-contrasena --email=correo@de.
 | Qué | Cómo | Esperado |
 |---|---|---|
 | Salud | `https://centrodrogas.manuelcardenas.online/up` | 200 |
-| HTTPS | `http://…` | redirige a `https://` (Traefik) |
+| HTTPS | `http://…` | redirige a `https://` (nginx del sistema, `certbot --redirect`) |
 | Cabeceras | `curl -sI https://…/up` | `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow` |
 | Buscadores | `https://…/robots.txt` | `Disallow: /` |
 | Solo `index.php` | `https://…/cualquier.php` | 404 |
@@ -200,3 +243,5 @@ Dokploy no guarda imágenes anteriores de un compose: cada despliegue construye 
 | 5 | **Monitoreo:** un aviso si `/up` deja de responder (Uptime Kuma en el mismo Dokploy, o uno externo) y si fallan los jobs | Antes de clientes | — |
 | 6 | `failed_jobs` guarda el texto completo de la excepción de un job que falla (puede llevar el SQL con valores). Está en la base, con los mismos controles que los datos, no en los logs; revisarlo con la retención | Con el #3 | — |
 | 7 | El dominio propio de la droguería, si lo compra: se agrega en *Domains* y se cambia `APP_URL`, sin perder datos | Cuando lo compre | Propietario |
+| 8 | **Datos reales del establecimiento.** El primer despliegue (19-11-2026) sembró la droguería con razón social y NIT marcados como pendientes, y sin dirección, teléfonos ni correo. Hoy ninguna pantalla los muestra. Cambiar las `DROGUERIA_*` del entorno **no** los corrige: el sembrador solo actúa si no hay droguería. Se corrigen con un `UPDATE droguerias …` en la terminal de MySQL, o en la pantalla de la droguería (M18) cuando exista | Antes de abrir la tienda (sprint 4) | Propietario |
+| 9 | **Puertos del VPS abiertos a internet** (visto el 19-11-2026): el panel de Dokploy en `:3010` (sin HTTPS: la clave del panel viaja en claro) y Traefik en `:9080`/`:9443` responden desde afuera, saltándose el nginx del sistema. No afecta a Centrodrogas (no tiene dominio en Traefik y su puerto es solo de `127.0.0.1`), pero sí a la cuenta de Dokploy que la despliega. Cerrarlos a internet: Docker se salta `ufw`, así que va con reglas en la cadena `DOCKER-USER` o publicando esos puertos en `127.0.0.1`. Es del servidor compartido: decidirlo con quien lo administra | Pronto | Dueño del VPS |

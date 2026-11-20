@@ -25,7 +25,7 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 - **Blade + Livewire 4 + Alpine.js + Bootstrap 5** — no SPA, no build complejo
 - `spatie/laravel-permission` · Pest con `pest-plugin-arch` · Pint
 - Redis en producción para cache, sesiones y colas; en local, drivers de base de datos
-- Despliegue: Docker + Dokploy + Traefik en VPS Hostinger, con `mysql:8.4`
+- Despliegue: Docker + Dokploy en VPS Hostinger, con `mysql:8.4`; delante, el nginx del sistema con certbot (no Traefik: doc 11 §2.3)
 - Idioma del código, la base de datos y la interfaz: **español**
 
 > Convenciones de **Livewire 4 y Laravel 12**. Si una guía o un ejemplo usa API de Livewire 3, adáptalo.

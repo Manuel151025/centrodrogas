@@ -2,8 +2,9 @@
 #
 #   migrar     corre una vez por despliegue y termina: migra y siembra. Es el
 #              único con las credenciales del usuario que migra.
-#   app        la web (php-fpm + nginx, puerto 8080). Dokploy le pone el
-#              dominio y el HTTPS (Traefik). Arranca solo si migrar terminó bien.
+#   app        la web (php-fpm + nginx, puerto 8080, publicado solo en
+#              127.0.0.1:9180). El nginx del VPS le pone el dominio y el HTTPS
+#              (certbot). Arranca solo si migrar terminó bien.
 #   worker     la cola: la importación del INVIMA.
 #   scheduler  las tareas programadas: la importación de cada mes.
 #
@@ -52,8 +53,12 @@ services:
     command: ["web"]
     restart: unless-stopped
     environment: *sin-credenciales-de-migracion
-    expose:
-      - "8080"
+    # En este VPS los puertos 80/443 son de un nginx del sistema (con certbot),
+    # no de Traefik: ese nginx pone el HTTPS y le pasa las peticiones a la app
+    # por este puerto, que solo existe en 127.0.0.1 (doc 11 §2.4). Sin pasar por
+    # Traefik, que reescribiría X-Forwarded-For y X-Forwarded-Proto.
+    ports:
+      - "127.0.0.1:${PUERTO_LOCAL:-9180}:8080"
     depends_on:
       migrar:
         condition: service_completed_successfully
