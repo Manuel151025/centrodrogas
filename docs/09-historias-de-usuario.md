@@ -566,9 +566,9 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 | Registro diario de temperatura y humedad del área y la nevera | Sprint 3 si alcanza; si no, sprint 4 con el regente | Res. 1403 de 2007; no depende de M05 (doc 03 §6.5 pendiente 2) |
 | Datos reales de la droguería y correo | Antes de la demo (sprint 4) | Decisión del propietario (doc 11 §7 #1 y #8) |
 
-## Decisiones que necesita el propietario para aprobar el sprint 3
+## Decisiones del propietario al aprobar (22 de noviembre de 2026)
 
-1. **¿La importación nunca crea inventario?** Propuesta: sí, nunca. Solo productos y precios (S3-3).
-2. **¿El inventario inicial lo firma el regente**, con un acta propia y un movimiento `inventario_inicial`? Propuesta: sí, como la recepción, pero sin proveedor ni factura.
-3. **¿Una fila que se parece a un medicamento va siempre a revisión**, aunque sean muchas? Propuesta: sí; es el lado seguro de R03 (S3-1).
-4. **¿Quién importa?** Propuesta: solo el administrador, porque crea productos y pone precios. El inventario inicial: el regente, o alguien con `inventario.registrar_entrada` y la firma final del regente.
+1. **La importación nunca crea inventario:** solo productos y precios (S3-3).
+2. **Lo que ya está en los estantes entra por un inventario inicial con acta firmada por el regente**, con su propio movimiento `inventario_inicial`, sin proveedor ni factura (HU-05.7).
+3. **Una fila que se parece a un medicamento va siempre a revisión**, aunque sean muchas (S3-1).
+4. **Importa el administrador; el inventario inicial lo firma el regente.** En Centrodrogas los dos son el propietario, con una sola cuenta que tiene los dos roles. El sistema los sigue tratando por separado: importar pide los permisos del administrador, y firmar el acta, el registro sanitario vigente del regente.
