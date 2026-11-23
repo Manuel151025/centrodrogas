@@ -412,7 +412,9 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### Deuda de arranque · Monitoreo (#21)
+### Deuda de arranque · Monitoreo (#21) ✅
+
+*Hecha el 22 de noviembre de 2026: dos monitores en UptimeRobot (`/up` y `/login`, porque `/login` también prueba la base) y Healthchecks.io para la copia diaria (doc 11 §5.1). El aviso de falla del script se probó con una mutación.*
 
 **Como** desarrollador, **quiero** enterarme cuando el sitio deja de responder o la copia diaria no llega, **para** no descubrirlo cuando un cliente se queje.
 

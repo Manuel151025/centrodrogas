@@ -317,6 +317,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x). Sprint cerrado el 19 de noviembre de 2026; deuda en doc 07 | ✅ |
 | 3 | PHP 8.4 en desarrollo, CI e imagen (doc 07 #18) | ✅ |
+| 3 | Apertura del sprint: riesgos (doc 01 §13.3) e historias de M05 (doc 09) | ✅ |
+| 3 | Monitoreo: UptimeRobot (`/up` y `/login`) y Healthchecks.io para la copia diaria (doc 07 #21) | ✅ |
 | 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026) | ◻ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |

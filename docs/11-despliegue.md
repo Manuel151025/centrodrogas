@@ -275,6 +275,18 @@ su-exec www-data php artisan identidad:restablecer-contrasena --email=correo@de.
 | Sin datos en el log | un error de base de datos | «Error de base de datos» con el SQL con `?`, sin valores |
 | Copias | en el VPS: `sudo tail /var/log/centrodrogas-copias.log` y `sudo rclone ls copias:` | una línea `OK` por día y 30 copias como máximo; una restauración probada (§2.6) |
 
+### 5.1 Monitoreo
+
+Servicios externos gratuitos, para que avisen aunque se caiga el VPS entero (decisión del propietario, 22-11-2026). Los avisos llegan al correo del desarrollador.
+
+| Qué | Dónde | Cuándo avisa |
+|---|---|---|
+| La app | UptimeRobot, monitor «Centrodrogas · app (/up)», cada 5 min | `/up` no responde 200 |
+| La base y las sesiones | UptimeRobot, «Centrodrogas · base de datos (/login)», cada 5 min | `/login` falla. Abre una sesión, que se guarda en MySQL: si la base se cae, `/up` puede seguir en verde y este no |
+| La copia diaria | Healthchecks.io, «Centrodrogas · copia diaria», cron `0 3 * * *` en `America/Bogota`, gracia de 1 h | la copia no avisa que terminó antes de las 4:00 a. m., o avisa que falló. El script manda `/start`, el ping de éxito y `/fail` |
+
+La URL de ping de Healthchecks está en `/etc/centrodrogas-copias.env` (`COPIAS_AVISO_URL`), no en el repositorio: quien la tenga puede marcar la copia como hecha. Para cambiarla: borrar el check y crearlo de nuevo, y reemplazar la línea con `read -rs`, como en §2.6.
+
 ## 6. Volver atrás
 
 Dokploy no guarda imágenes anteriores de un compose: cada despliegue construye de nuevo. Para deshacer un despliegue, **revertir el commit en `main` y hacer push**: el CI prueba la reversión y la pasa a `produccion`. Si el despliegue que se deshace traía migraciones, la reversión del código no las deshace: restaurar la copia manual del paso 3.4, o corregir hacia adelante con una migración nueva, que casi siempre es lo más sano.
@@ -287,7 +299,7 @@ Dokploy no guarda imágenes anteriores de un compose: cada despliegue construye 
 | 2 | ✅ *Hecho el 22-11-2026: PHP 8.4 en desarrollo, CI e imagen (ADR-01).* ~~PHP 8.2 deja de recibir parches de seguridad el 31 de diciembre de 2026~~ | — | — |
 | 3 | **Retención de la bitácora** (doc 03 §6.2 pendiente 1): cuánto se guarda y cómo se purga; también de los logs de Docker | Antes de clientes | Asesoría legal |
 | 4 | **CSP de scripts** con nonce: hoy las cabeceras cubren marcos, formularios y objetos, no los scripts en línea de Livewire y Alpine | Con la tienda (sprint 4) | — |
-| 5 | **Monitoreo:** un aviso si `/up` deja de responder (Uptime Kuma en el mismo Dokploy, o uno externo) y si fallan los jobs | Antes de clientes | — |
+| 5 | ✅ *Hecho el 22-11-2026 (§5.1).* ~~Monitoreo~~ | — | — |
 | 6 | `failed_jobs` guarda el texto completo de la excepción de un job que falla (puede llevar el SQL con valores). Está en la base, con los mismos controles que los datos, no en los logs; revisarlo con la retención | Con el #3 | — |
 | 7 | El dominio propio de la droguería, si lo compra: se agrega en *Domains* y se cambia `APP_URL`, sin perder datos | Cuando lo compre | Propietario |
 | 8 | **Datos reales del establecimiento.** El primer despliegue (19-11-2026) sembró la droguería con razón social y NIT marcados como pendientes, y sin dirección, teléfonos ni correo. Hoy ninguna pantalla los muestra. Cambiar las `DROGUERIA_*` del entorno **no** los corrige: el sembrador solo actúa si no hay droguería. Se corrigen con un `UPDATE droguerias …` en la terminal de MySQL, o en la pantalla de la droguería (M18) cuando exista | Antes de abrir la tienda (sprint 4) | Propietario |
