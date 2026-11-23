@@ -16,6 +16,7 @@
         @if (auth()->user()->can('productos.crear') && auth()->user()->can('precios.editar'))
             <a href="{{ route('panel.productos.activar') }}" class="btn btn-outline-primary btn-lg">Activar medicamento</a>
             <a href="{{ route('panel.productos.nuevo') }}" class="btn btn-outline-primary btn-lg">Nuevo producto</a>
+            <a href="{{ route('panel.productos.importar') }}" class="btn btn-outline-primary btn-lg">Importar lista</a>
         @endif
     </div>
 

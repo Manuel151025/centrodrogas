@@ -428,7 +428,9 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### HU-05.1 · Subir una lista y ver cómo quedaría
+### HU-05.1 · Subir una lista y ver cómo quedaría ✅
+
+*Hecha el 23 de noviembre de 2026 (doc 03 §6.4). La revisión con contexto limpio encontró nueve fallas, corregidas antes del commit. El criterio 3 queda a medias: la vista previa muestra los valores y los errores de cada fila, y «lo que haría» (crear, activar, actualizar o revisar) llega con HU-05.2.*
 
 **Como** administrador, **quiero** subir un Excel o CSV, decir qué columna es qué y ver las primeras filas antes de confirmar, **para** cargar productos sin escribirlos uno por uno y sin sorpresas.
 
@@ -436,13 +438,15 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 **Criterios de aceptación**
 
-1. **Dado** un .xlsx, .xls o .csv de hasta 5 MB y 5 000 filas, **cuando** lo subo, **entonces** el sistema muestra los encabezados y me deja asignar cada columna a un campo: código de barras, CUM, nombre, marca, presentación, precio de venta, categoría. Lo que no se asigna se ignora.
+1. **Dado** un .xlsx o .csv de hasta 5 MB y 5 000 filas, **cuando** lo subo, **entonces** el sistema muestra los encabezados y me deja asignar cada columna a un campo: código de barras, CUM, nombre, marca, presentación, precio de venta, categoría. Lo que no se asigna se ignora.
 2. **Dado** un archivo con varias hojas o con los encabezados más abajo de la primera fila, **entonces** elijo la hoja y la fila de encabezados.
 3. **Dado** el mapeo, **cuando** pido la vista previa, **entonces** veo las primeras 20 filas con lo que haría cada una y sus errores marcados en la celda que falla.
 4. **Dado** un precio escrito «$ 12.500» o «12.500,00», **entonces** se lee como 12500.00. Un código de barras en notación científica (`7,70212E+12`) es un error de la fila, nunca un código inventado.
 5. **Dado** un archivo que no es lo que dice su extensión, que pasa del límite, o un .xlsx con entidades externas o que se infla al descomprimir, **entonces** se rechaza sin leerlo entero.
 6. **Dado** el archivo subido, **entonces** queda en disco privado con nombre aleatorio y se borra al terminar o al cancelar la importación. Las fórmulas no se evalúan: se lee el valor guardado.
 7. **Dado** un usuario sin `productos.crear` y `precios.editar`, **entonces** no ve la pantalla. Lo tiene el administrador.
+
+*Decisión al construirla (23 de noviembre de 2026): el .xls de Excel 97-2003 no se lee; la pantalla le pide a la persona guardarlo como .xlsx. El lector por flujo (OpenSpout) no lo abre, y el que sí lo abre carga el libro entero y evalúa fórmulas (doc 03 §6.4).*
 
 ---
 

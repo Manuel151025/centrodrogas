@@ -3,6 +3,7 @@
 namespace App\Modules\Catalogo\Providers;
 
 use App\Modules\Catalogo\Console\ComandoImportarMaestro;
+use App\Modules\Catalogo\Console\ComandoLimpiarImportaciones;
 use App\Modules\Catalogo\Console\ComandoReindexarMaestro;
 use App\Modules\Catalogo\Consultas\CodigosDeBarrasEloquent;
 use App\Modules\Catalogo\Consultas\ConsultaCatalogoEloquent;
@@ -16,6 +17,7 @@ use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
 use App\Modules\Catalogo\Livewire\CrearReferenciaLocal;
 use App\Modules\Catalogo\Livewire\FichaProducto;
+use App\Modules\Catalogo\Livewire\ImportarLista;
 use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Modules\Catalogo\Livewire\ListaProductos;
@@ -37,7 +39,7 @@ class CatalogoServiceProvider extends ModuleServiceProvider
     protected function arrancar(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([ComandoImportarMaestro::class, ComandoReindexarMaestro::class]);
+            $this->commands([ComandoImportarMaestro::class, ComandoReindexarMaestro::class, ComandoLimpiarImportaciones::class]);
         }
 
         // Fuera de App\Livewire, Livewire necesita saber cómo se llaman.
@@ -53,5 +55,6 @@ class CatalogoServiceProvider extends ModuleServiceProvider
         Livewire::component('catalogo.lista-codigos-de-barras', ListaCodigosDeBarras::class);
         Livewire::component('catalogo.lista-productos', ListaProductos::class);
         Livewire::component('catalogo.ficha-producto', FichaProducto::class);
+        Livewire::component('catalogo.importar-lista', ImportarLista::class);
     }
 }

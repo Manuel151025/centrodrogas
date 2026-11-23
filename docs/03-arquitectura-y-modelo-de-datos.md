@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.30 · **Fecha:** 22 de noviembre de 2026 · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.31 · **Fecha:** 23 de noviembre de 2026 · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -793,6 +793,78 @@ busquedas
 | 2 | El buscador y la ficha no distinguen una local de una del INVIMA (no dice «local»), y una local con propuesta pendiente sigue apareciendo al activar | Con las pantallas del maestro | — |
 | 3 | Cuando los dos productos están vivos, la fusión pide retirar el de la local (vender o ajustar sus unidades antes). Pasar sus lotes al de la del INVIMA sería otra historia | Si se pide | Regente |
 | 4 | El índice de palabras guarda también las locales de otras droguerías y las fusionadas: no se muestran, pero ocupan candidatos del buscador. Con pocas locales no se nota | Si se nota | — |
+
+**Cómo quedó subir una lista y ver cómo quedaría (HU-05.1)** *(v2.31, sprint 3)*. RF05-01 y RF05-02; riesgos S3-4 y S3-5 (doc 01 §13.3). Antes de construir pasó por la skill de seguridad (subida de archivos).
+
+```sql
+importaciones                          -- una lista subida (M05), por droguería
+  id, drogueria_id, user_id, archivo_nombre, archivo_ruta (nulo si ya se borró),
+  archivo_huella (SHA-256 del archivo como llegó), formato (xlsx|csv),
+  hojas (json, leídas al subir), hoja, fila_encabezados,
+  categoria_id (por defecto; clave compuesta con la droguería), mapeo (json),
+  estado (borrador|cancelada; HU-05.3 y HU-05.4 agregan los suyos), timestamps
+  INDEX(drogueria_id, estado, updated_at), INDEX(drogueria_id, archivo_huella)
+```
+
+- **Formatos: .xlsx y .csv, nada más.** El lector es OpenSpout 5: lee por flujo sin cargar el libro en memoria y exige PHP 8.4. No abre el .xls de Excel 97-2003; se le pide a la persona guardarlo como .xlsx. PhpSpreadsheet sí lo abre, pero carga el libro entero y evalúa fórmulas: más superficie para lo mismo.
+- **El archivo se revisa antes de abrirlo** (`Importacion\ArchivoDeLista`):
+  - tipo real con `finfo`, no por la extensión;
+  - hasta 5 MB.
+  - **Un .xlsx es un zip:** se miran sus entradas sin descomprimir. Se rechaza:
+    - si pasa de 40 MB descomprimido, o de 15 MB solo en cadenas compartidas, que el lector lee enteras cada vez que abre el libro (la revisión midió 6 s y 120 MB por apertura con 55 MB);
+    - si alguna parte se comprime más de 200 veces (zip bomba);
+    - si tiene más de mil entradas, partes cifradas o no tiene `[Content_Types].xml` y `xl/workbook.xml`.
+  - **Un .csv** con un byte nulo en cualquier parte no es texto. El «Texto Unicode» de Excel (UTF-16 con BOM) sí se acepta.
+- **Un CSV se guarda ya en UTF-8** (`ArchivoDeLista::csvEnUtf8`), decidido con el archivo entero: una «Ñ» en la última fila también cuenta. Lo que no es UTF-8 se lee como Windows-1252. Así el lector no depende de cómo convierta `iconv` en cada sistema (la imagen es Alpine, con musl, y el CI es glibc).
+- **Al leer** (`Importacion\LectorDeListas`):
+  - **Fórmulas:** de una celda con fórmula se toma el valor que guardó Excel, nunca la fórmula.
+  - **XML:** se abre con `LIBXML_NONET`, y PHP 8 no carga entidades externas (hay prueba de XXE).
+  - **Tipos:** cada celda conserva su tipo. Un número de Excel llega como número y no pasa por la regla colombiana del punto de miles, que es para lo escrito: un precio calculado de 950,125 no se vuelve 950 125.
+  - **Topes:** 5 000 filas de datos (más 20 arriba, para un título y los encabezados), contando solo las filas con algo escrito. Una lista de 300 productos con bordes hasta la fila 10 000 no es una de 10 000. Las columnas vacías del final se quitan, y con datos en más de 100 columnas se rechaza. Las filas vacías se conservan, para que los números de fila sean los de Excel.
+  - **Errores:** un archivo dañado es un error para la persona, también si PHP lo avisa con una advertencia (XMLReader o zlib, que Laravel convierte en `ErrorException`). Un error de programación no se disfraza de archivo dañado. *Bajo PHPUnit las advertencias se las queda PHPUnit: la prueba instala un manejador como el de producción para ejercitar ese camino.*
+  - **Separador de un CSV:** de «;», «,» y tabulador, el que aparece en más de sus primeras 30 líneas, sin contar lo que va entre comillas. Un título con comas arriba no lo decide.
+- **Al subir** se recorre la primera hoja completa: que se lee y que no pasa del tope se sabe al subir, no al importar. Elegir otra hoja la recorre al pedir la vista previa. Una hoja con un nombre de más de 100 caracteres (Excel no pasa de 31) se rechaza.
+- **Cada fila se interpreta celda por celda** (`Importacion\InterpreteDeFilas`), con las mismas reglas del panel:
+  - **Código de barras:** con `Gtin`. Uno en notación científica (`7,70212E+12`) o con decimales es un error de la fila, nunca un código inventado.
+  - **CUM:** como lo normaliza `CumYRegistro`.
+  - **Largos:** los de `CrearProductoNoFarmaceutico`.
+  - **Precio:** con `PrecioDeLista`.
+    - Escrito: acepta además el signo, la sigla y el punto de miles colombiano («$ 12.500», «12.500,50»); rechaza lo ambiguo («12,500») y más de 10 cifras.
+    - Número de Excel: se redondea al centavo (decisión tomada al construirlo).
+  - **Texto inválido:** un byte que no es UTF-8 se reemplaza antes de limpiar el texto; si no, la celda quedaba vacía sin aviso.
+  - **Categoría:** por su nombre sin tildes ni mayúsculas, entre las de `CategoriasParaProductos`. Una celda que empiece por «medicamento» se ignora: no es un error, pero **tampoco dice que la fila sea un medicamento**, porque eso lo decide el maestro en HU-05.2, nunca una celda que se escribe (S3-1).
+  - **Fila incompleta:** una fila sin código, CUM ni nombre, o sin precio, tiene error. Una fila vacía en las columnas asignadas se salta.
+- **El mapeo** exige el precio y al menos el código, el CUM o el nombre, y una columna por dato. Se guarda en el borrador al pedir la vista previa: la importación (HU-05.3) leerá lo mismo que se vio.
+  - Las columnas se sugieren por su encabezado (`CampoDeLista::sinonimos`), solo cuando no es ambiguo (S3-2).
+  - «Precio» a secas no sugiere el precio de venta: en la lista de un proveedor suele ser su precio, el costo de la droguería. Tampoco «Costo».
+  - «Código» y «Referencia» no sugieren nada: suelen ser el código interno.
+- **No hay campos de inventario** en el mapeo: la importación nunca crea inventario (decisión del propietario, 22-11-2026; S3-3).
+- **Dónde queda el archivo:** en `storage/app/private/importaciones/<uuid>.<formato>`.
+  - Se borra al cancelar.
+  - Un borrador olvidado se cancela solo al día siguiente (`catalogo:limpiar-importaciones`, 3:30 a. m., en todas las droguerías).
+  - La subida temporal de Livewire va al disco privado: hasta 5 MB y 10 por minuto por persona (`config/livewire.php`). Se borra apenas se copia, junto con el `.json` de metadatos, que Livewire no borra solo.
+  - Si guardar falla (disco lleno), no nace el borrador.
+- **Quién:** `productos.crear` y `precios.editar` (el administrador), en la ruta, al montar el componente y en cada acción (`Firmante`).
+- **Pantalla:** `/panel/productos/importar`, enlazada desde la lista de productos. Todavía no importa: muestra la vista previa. Qué haría cada fila es HU-05.2, y la confirmación, HU-05.3.
+- **Revisión con contexto limpio:** encontró nueve fallas, todas corregidas con su prueba y su mutación:
+  1. una celda con tilde vacía sin aviso;
+  2. un .xlsx dañado daba error 500;
+  3. los números de Excel pasaban por la regla del punto de miles;
+  4. el tope de filas no se revisaba al subir, y contaba filas vacías y columnas de estilo;
+  5. errores de subida en inglés o con la clave de traducción;
+  6. el separador lo decidía solo la primera línea;
+  7. un nombre de hoja largo daba error 500;
+  8. el mensaje del precio de muchas cifras era el del cero;
+  9. no se revisaba si el archivo se guardó.
+
+  También señaló la sugerencia de «Precio» y la de la categoría «Medicamentos» (S3-1 y S3-2), ya corregidas.
+
+**Pendientes de HU-05.1:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Probar la lectura de un CSV en Windows-1252 dentro de la imagen de producción (Alpine): hoy se convierte con `mbstring`, que no depende de `iconv`, pero no se ha corrido allí | Con el primer despliegue de M05 | — |
+| 2 | Si algún día el compose usa `read_only`, OpenSpout y Livewire necesitan un `/tmp` escribible (`tmpfs`) | Si se cambia | — |
 
 **Cómo quedó la clasificación del regente (HU-03.2)** *(v2.12, sprint 2)*. La primera pantalla del panel: `/panel/maestro` (cola), `/panel/maestro/{id}` (ficha) y `/panel/maestro/control-especial` (lista).
 

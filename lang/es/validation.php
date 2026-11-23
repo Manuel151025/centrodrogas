@@ -23,7 +23,10 @@ return [
     'max' => [
         'numeric' => ':Attribute no puede ser mayor que :max.',
         'string' => ':Attribute no puede tener más de :max caracteres.',
+        'file' => ':Attribute no puede pasar de :max KB.',
     ],
+    'file' => ':Attribute tiene que ser un archivo.',
+    'uploaded' => 'No se pudo subir :attribute: puede que pase de 5 MB o que se hayan subido muchos archivos seguidos. Espere un minuto e intente otra vez.',
     'current_password' => 'La contraseña no es correcta.',
 
     'password' => [
@@ -34,7 +37,15 @@ return [
         'uncompromised' => 'Esa contraseña apareció en una filtración de datos: elige otra.',
     ],
 
+    // Las subidas temporales de Livewire se validan como «files.*» (config/livewire.php, en KB) y
+    // luego el error se le pasa a la propiedad. Hoy la única es la lista de productos (HU-05.1).
+    'custom' => [
+        'files.*' => ['max' => 'El archivo pasa de 5 MB. Divídalo en partes o quite las hojas y columnas que no son de productos.'],
+        'archivo' => ['max' => 'El archivo pasa de 5 MB. Divídalo en partes o quite las hojas y columnas que no son de productos.'],
+    ],
+
     'attributes' => [
+        'archivo' => 'el archivo',
         'email' => 'el correo',
         'password' => 'la contraseña',
         'password_confirmation' => 'la confirmación de la contraseña',

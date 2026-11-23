@@ -7,6 +7,7 @@ use App\Modules\Catalogo\Livewire\ColaPorClasificar;
 use App\Modules\Catalogo\Livewire\CrearProducto;
 use App\Modules\Catalogo\Livewire\CrearReferenciaLocal;
 use App\Modules\Catalogo\Livewire\FichaProducto;
+use App\Modules\Catalogo\Livewire\ImportarLista;
 use App\Modules\Catalogo\Livewire\ListaCodigosDeBarras;
 use App\Modules\Catalogo\Livewire\ListaControlEspecial;
 use App\Modules\Catalogo\Livewire\ListaProductos;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['panel', 'permiso:productos.crear', 'permiso:precios.editar'])->prefix('panel/productos')->name('panel.productos.')->group(function () {
     Route::get('/activar', ActivarMedicamento::class)->name('activar');
     Route::get('/nuevo', CrearProducto::class)->name('nuevo');
+    // Importar una lista en Excel o CSV (M05, HU-05.1).
+    Route::get('/importar', ImportarLista::class)->name('importar');
 });
 
 // La lista y la ficha de productos (HU-04.4): las ve quien ve productos; el

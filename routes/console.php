@@ -21,3 +21,13 @@ Schedule::command('catalogo:importar-maestro')
     ->withoutOverlapping()
     ->onOneServer()
     ->onFailure(fn () => Log::error('La importación programada del maestro INVIMA no pudo empezar (descarga o droguería): revise el log.'));
+
+/*
+ * Una lista de productos subida y olvidada como borrador no se queda en el
+ * servidor: al día siguiente se cancela y se borra su archivo (HU-05.1).
+ */
+Schedule::command('catalogo:limpiar-importaciones')
+    ->dailyAt('03:30')
+    ->timezone('America/Bogota')
+    ->withoutOverlapping()
+    ->onOneServer();
