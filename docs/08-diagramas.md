@@ -244,7 +244,7 @@ flowchart LR
         Dokploy["Dokploy"]
         subgraph Compose["compose centrodrogas · una imagen"]
             Migrar["migrar<br/>una vez por despliegue<br/>(usuario migrador)"]
-            App["app<br/>nginx + PHP-FPM 8.2"]
+            App["app<br/>nginx + PHP-FPM 8.4"]
             Worker["worker<br/>queue:work"]
             Scheduler["scheduler<br/>schedule:work"]
         end

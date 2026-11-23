@@ -1,7 +1,6 @@
 # Imagen de Centrodrogas (doc 11). Una sola imagen para los cuatro papeles:
-# migrar, web, worker y scheduler (docker/arrancar.sh). PHP 8.2, el mismo de
-# desarrollo y del CI (ADR-01; su soporte de seguridad termina el 31 de
-# diciembre de 2026: pendiente en doc 11).
+# migrar, web, worker y scheduler (docker/arrancar.sh). PHP 8.4, el mismo de
+# desarrollo y del CI (ADR-01); parches de seguridad hasta finales de 2028.
 
 # --- Dependencias de PHP, sin las de desarrollo ------------------------------
 FROM composer:2 AS dependencias
@@ -21,7 +20,7 @@ COPY resources ./resources
 RUN npm run build
 
 # --- La imagen final ----------------------------------------------------------
-FROM php:8.2-fpm-alpine
+FROM php:8.4-fpm-alpine
 
 RUN apk add --no-cache nginx supervisor su-exec icu-libs libzip \
     && apk add --no-cache --virtual .compilar $PHPIZE_DEPS icu-dev libzip-dev \

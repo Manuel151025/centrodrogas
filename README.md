@@ -12,7 +12,7 @@ No es una tienda común. La ley colombiana decide buena parte del diseño: un me
 
 ### Requisitos
 
-- **PHP 8.2** con `pdo_mysql`, y Composer 2
+- **PHP 8.4** con `pdo_mysql`, `intl` y `gd`, y Composer 2
 - **MySQL 8.4** escuchando en el puerto **3307**. Si tienes XAMPP, su MariaDB sigue en el 3306 y no se usa: las pruebas verifican que corren en MySQL 8.4 y fallan en otro motor.
 
 ### Instalación
@@ -110,4 +110,4 @@ El detalle, con el porqué de cada regla, está en [CLAUDE.md](CLAUDE.md) y en e
 
 ## Stack
 
-Laravel 12 sobre PHP 8.2 · MySQL 8.4 · Blade, Livewire 4 y Alpine.js · `spatie/laravel-permission` · Pest con `pest-plugin-arch` · Pint. En producción: Docker con Dokploy y Traefik en un VPS, `mysql:8.4` y Redis para caché, sesiones y colas.
+Laravel 12 sobre PHP 8.4 · MySQL 8.4 · Blade, Livewire 4 y Alpine.js · `spatie/laravel-permission` · Pest con `pest-plugin-arch` · Pint. En producción: Docker con Dokploy en un VPS, detrás del nginx del sistema, con `mysql:8.4`. La caché, las sesiones y las colas van en la base de datos.

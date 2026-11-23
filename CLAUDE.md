@@ -21,7 +21,7 @@ Plataforma de e-commerce para la droguería Centrodrogas (Florencia, Caquetá). 
 
 ## Stack real instalado
 
-- **Laravel 12** sobre **PHP 8.2** · **MySQL 8.4** (local en el puerto **3307**; el MariaDB de XAMPP sigue en 3306 y no se usa aquí)
+- **Laravel 12** sobre **PHP 8.4** (en local va aparte del PHP de XAMPP, en `C:\Users\manue\herramientas\php84`, primero en el PATH de la terminal de VS Code) · **MySQL 8.4** (local en el puerto **3307**; el MariaDB de XAMPP sigue en 3306 y no se usa aquí)
 - **Blade + Livewire 4 + Alpine.js + Bootstrap 5** — no SPA, no build complejo
 - `spatie/laravel-permission` · Pest con `pest-plugin-arch` · Pint
 - Redis en producción para cache, sesiones y colas; en local, drivers de base de datos
@@ -312,11 +312,12 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 2 | HU-04.8 · stock mínimo: nace `existencias`; alerta en el mínimo o por debajo, contando solo lo vendible | ✅ |
 | 2 | HU-04.9 · retirar un producto: no con unidades vendibles; sus lotes salen de la venta y lo que quede va a baja | ✅ |
 | 2 | HU-03.5 · actualizar el maestro cada mes: avisos al regente por cambio de estado o ausencia; programado el día 5 | ✅ |
-| 2 | Despliegue preparado (doc 11): Dokploy, compose de cuatro servicios, compuerta por la rama `produccion`; falta configurar Dokploy (lo hace el propietario) | ◐ |
+| 2 | Despliegue (doc 11): en producción en `centrodrogas.manuelcardenas.online` (Dokploy, detrás del nginx del VPS), copias diarias cifradas en B2 con restauración probada | ✅ |
 | 2 | HU-03.6 · referencias locales del maestro: las crea el regente, clasificadas, solo de su droguería; fusión cuando el INVIMA trae su CUM | ✅ |
 | — | Propuesta y prototipo del asistente para personas mayores; decidido: página que se instala (ADR-14) | ✅ |
 | 2 | M03 + M04 · catálogo maestro, productos, lotes, vencimientos (doc 09, HU-03.x y HU-04.x). Sprint cerrado el 19 de noviembre de 2026; deuda en doc 07 | ✅ |
-| 3 | M05 · carga masiva (Excel, código de barras, foto de factura) | ◻ |
+| 3 | PHP 8.4 en desarrollo, CI e imagen (doc 07 #18) | ✅ |
+| 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026) | ◻ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |
 | 6 | M13 · mostrador con concurrencia real | ◻ |

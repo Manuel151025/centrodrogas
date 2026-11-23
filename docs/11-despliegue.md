@@ -19,7 +19,7 @@ Internet ─► nginx del VPS (80/443, HTTPS con certbot; el mismo de los otros 
               (sin pasar por el Traefik de Dokploy: ver §2.3)
    ┌──────────────── compose «centrodrogas» (rama produccion) ────────────────┐
    │ migrar     corre una vez por despliegue y termina: migra y siembra         │
-   │ app        nginx + php-fpm 8.2 (php-fpm solo escucha dentro del contenedor)│
+   │ app        nginx + php-fpm 8.4 (php-fpm solo escucha dentro del contenedor)│
    │ worker     queue:work (la importación del INVIMA)                          │
    │ scheduler  schedule:work (la importación del día 5)                        │
    │            volumen compartido: storage/app (el archivo del INVIMA)         │
@@ -284,7 +284,7 @@ Dokploy no guarda imágenes anteriores de un compose: cada despliegue construye 
 | # | Pendiente | Cuándo | Quién decide |
 |---|---|---|---|
 | 1 | **Correo:** un servicio SMTP (Brevo, Resend) con el dominio verificado; con `MAIL_MAILER` distinto de `log`, la recuperación por enlace se enciende sola | Antes de la demo | Propietario |
-| 2 | **PHP 8.2 deja de recibir parches de seguridad el 31 de diciembre de 2026.** Pasar a 8.3 o 8.4 en desarrollo, CI e imagen a la vez (ADR-01: producción usa la de desarrollo) | Sprint 3, antes de fin de año | — |
+| 2 | ✅ *Hecho el 22-11-2026: PHP 8.4 en desarrollo, CI e imagen (ADR-01).* ~~PHP 8.2 deja de recibir parches de seguridad el 31 de diciembre de 2026~~ | — | — |
 | 3 | **Retención de la bitácora** (doc 03 §6.2 pendiente 1): cuánto se guarda y cómo se purga; también de los logs de Docker | Antes de clientes | Asesoría legal |
 | 4 | **CSP de scripts** con nonce: hoy las cabeceras cubren marcos, formularios y objetos, no los scripts en línea de Livewire y Alpine | Con la tienda (sprint 4) | — |
 | 5 | **Monitoreo:** un aviso si `/up` deja de responder (Uptime Kuma en el mismo Dokploy, o uno externo) y si fallan los jobs | Antes de clientes | — |
