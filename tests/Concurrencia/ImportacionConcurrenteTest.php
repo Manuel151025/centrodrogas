@@ -40,7 +40,7 @@ beforeEach(function () {
     (new RolesYPermisosSeeder)->run();
     $this->administrador = User::factory()->deDrogueria($this->drogueria)->create();
     $this->administrador->assignRole(RolBase::Administrador->value);
-    Categoria::factory()->create(['nombre' => 'Pañales', 'slug' => 'panales', 'activa' => true]);
+    $this->panales = Categoria::factory()->create(['nombre' => 'Pañales', 'slug' => 'panales', 'activa' => true]);
 
     $this->entorno = ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => DB::connection()->getDatabaseName(), 'DB_URL' => ''];
     $this->deadlocks = fn (): int => (int) DB::selectOne("select count as n from information_schema.innodb_metrics where name = 'lock_deadlocks'")->n;
@@ -51,7 +51,7 @@ it('dos workers con la misma lista a la vez: cada producto se crea o cambia una 
     $nuevos = 10;
     $lineas = '';
     foreach (range(1, $cambian) as $i) {
-        Producto::factory()->create(['nombre' => "Toallas {$i}", 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+        Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => "Toallas {$i}", 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
         $lineas .= "Toallas {$i};8900;Pañales\n";
         if ($i <= $nuevos) {
             $lineas .= "Pañales etapa {$i};45900;Pañales\n";

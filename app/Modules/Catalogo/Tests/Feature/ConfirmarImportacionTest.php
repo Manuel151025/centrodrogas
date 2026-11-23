@@ -90,7 +90,7 @@ beforeEach(function () {
 });
 
 it('importa lo que dijo el análisis: crea, activa y cambia precios con las acciones del panel', function () {
-    $toallas = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+    $toallas = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
     $importacion = ($this->analizar)(";20077715-1;Dolex;;3000;\n;;Toallas húmedas;;8900;\n;;Pañales etapa 3;Winny;45900;Pañales\n");
 
     $importada = ($this->importar)($importacion);
@@ -110,7 +110,7 @@ it('importa lo que dijo el análisis: crea, activa y cambia precios con las acci
 });
 
 it('cada cambio queda en la bitácora a nombre de quien confirmó, y la importación con sus conteos', function () {
-    Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+    Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
     $importacion = ($this->analizar)(";20077715-1;Dolex;;3000;\n;;Toallas húmedas;;8900;\n;;Pañales etapa 3;;45900;Pañales\n;;Sin categoría;;100;\n");
 
     ($this->importar)($importacion);
@@ -151,7 +151,7 @@ it('lo que no se importa dice por qué: sin resolver, con error u omitida, y no 
 });
 
 it('si se decidió dejar los duplicados como están, su precio no cambia', function () {
-    $toallas = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+    $toallas = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
     $importacion = ($this->analizar)(";;Toallas húmedas;;8900;\n");
     app(DecidirDuplicados::class)->handle($importacion->id, DecisionDuplicados::Ignorar, $this->administrador->id);
 
@@ -162,7 +162,7 @@ it('si se decidió dejar los duplicados como están, su precio no cambia', funct
 });
 
 it('un precio que cambió en el panel después del análisis no se pisa: la fila falla y dice por qué (S3-8)', function () {
-    $toallas = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+    $toallas = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
     $importacion = ($this->analizar)(";;Toallas húmedas;;8900;\n");
     $toallas->forceFill(['precio' => '8500.00'])->save();
 
@@ -173,8 +173,8 @@ it('un precio que cambió en el panel después del análisis no se pisa: la fila
 });
 
 it('el precio tachado de una promoción se conserva si sigue siendo mayor que el nuevo; si no, se quita', function () {
-    $sigue = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00', 'precio_anterior' => '9500.00']);
-    $termina = Producto::factory()->create(['nombre' => 'Crema antipañalitis', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00', 'precio_anterior' => '9500.00']);
+    $sigue = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00', 'precio_anterior' => '9500.00']);
+    $termina = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Crema antipañalitis', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00', 'precio_anterior' => '9500.00']);
     $importacion = ($this->analizar)(";;Toallas húmedas;;8900;\n;;Crema antipañalitis;;9900;\n");
 
     ($this->importar)($importacion);
@@ -186,7 +186,7 @@ it('el precio tachado de una promoción se conserva si sigue siendo mayor que el
 });
 
 it('un producto que se retiró después del análisis no revive: la fila falla', function () {
-    $toallas = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+    $toallas = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
     $importacion = ($this->analizar)(";;Toallas húmedas;;8900;\n");
     $toallas->delete();
 
@@ -208,7 +208,7 @@ describe('códigos de barras', function () {
     });
 
     it('a un producto sin cambios también se le enseña el código nuevo; la fila sigue «sin cambios»', function () {
-        $toallas = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+        $toallas = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
         $importacion = ($this->analizar)("7702123456780;;Toallas húmedas;;8000;\n");
 
         ($this->importar)($importacion);
@@ -219,7 +219,7 @@ describe('códigos de barras', function () {
 
     it('si el código ya es de otro producto, el producto se crea igual y la fila dice que el código no se asoció', function () {
         $importacion = ($this->analizar)("7702123456780;;Pañales etapa 3;;45900;Pañales\n");
-        $otro = Producto::factory()->create(['nombre' => 'Toallas húmedas']);
+        $otro = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas']);
         (new CodigoBarras)->forceFill(['codigo' => '07702123456780', 'producto_id' => $otro->id, 'asociado_por' => $this->administrador->id])->save();
 
         ($this->importar)($importacion);
@@ -316,7 +316,7 @@ describe('repetir sin efecto', function () {
 
     it('lo que alguien creó o activó en el panel después del análisis no se duplica ni se toca', function () {
         $importacion = ($this->analizar)(";;Pañales etapa 3;;45900;Pañales\n;20077715-1;Dolex;;3000;\n");
-        $panal = Producto::factory()->create(['nombre' => 'Pañales etapa 3', 'marca' => null, 'presentacion' => null, 'precio' => '40000.00']);
+        $panal = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Pañales etapa 3', 'marca' => null, 'presentacion' => null, 'precio' => '40000.00']);
         $dolex = Producto::factory()->deMaestro($this->acetaminofen)->create(['precio' => '2800.00']);
 
         ($this->importar)($importacion);
@@ -512,7 +512,7 @@ describe('el reporte', function () {
     });
 
     it('el resumen cuenta creados, activados y precios cambiados', function () {
-        Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+        Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
         $importacion = ($this->analizar)(";20077715-1;Dolex;;3000;\n;;Toallas húmedas;;8900;\n;;Pañales etapa 3;;45900;Pañales\n;;Pañales etapa 4;;46900;Pañales\n;;Sin categoría;;1;\n");
         ($this->importar)($importacion);
 
@@ -549,7 +549,7 @@ it('desde la pantalla: importa, muestra lo que pasó y descarga el reporte; la U
 });
 
 it('desde la pantalla: con los duplicados «como están», el resumen no dice que cambian de precio', function () {
-    Producto::factory()->create(['nombre' => 'Toallas', 'marca' => null, 'presentacion' => null, 'precio' => '9000.00']);
+    Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas', 'marca' => null, 'presentacion' => null, 'precio' => '9000.00']);
     $archivo = UploadedFile::fake()->createWithContent('lista.csv', "Descripción;Precio de venta;Categoría\nToallas;8000;Pañales\n");
 
     Livewire::actingAs($this->administrador)->test(ImportarLista::class)
@@ -598,7 +598,7 @@ it('un error del sistema en una fila no detiene la lista: esa fila no se importa
 });
 
 it('el mismo nombre con otra marca es otro producto: se crea, y el de la otra marca no se toca', function () {
-    $winny = Producto::factory()->create(['nombre' => 'Pañales etapa 3', 'marca' => 'Winny', 'presentacion' => null, 'precio' => '45900.00']);
+    $winny = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Pañales etapa 3', 'marca' => 'Winny', 'presentacion' => null, 'precio' => '45900.00']);
     $importacion = ($this->analizar)(";;Pañales etapa 3;Huggies;52900;Pañales\n");
 
     ($this->importar)($importacion);
@@ -633,7 +633,7 @@ it('un medicamento retirado que la lista trae vuelve a activarse, y la fila lo d
 });
 
 it('si alguien cambia el producto mientras se importa (version), no se pisa y precio_antes no se anota', function () {
-    $toallas = Producto::factory()->create(['nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+    $toallas = Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => 'Toallas húmedas', 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
     $importacion = ($this->analizar)(";;Toallas húmedas;;8900;\n");
     Queue::fake();
     app(ConfirmarImportacion::class)->handle($importacion->id, $this->administrador->id);
