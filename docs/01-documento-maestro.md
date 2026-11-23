@@ -1,6 +1,6 @@
 # Centrodrogas — Documento Maestro del Proyecto
 
-**Versión:** 1.2 (borrador de arranque)
+**Versión:** 1.3 · *v1.3 (22 de noviembre de 2026): riesgos del sprint 3 (§13.3)*
 **Fecha:** 29 de agosto de 2026 · *v1.1: incorpora la Resolución 1896 de 2023 y acota la cobertura de entrega*
 **Autor:** Manuel Andrés Cárdenas Suárez
 **Estado:** Pre-validación con el cliente (el propietario de Centrodrogas aún no ha sido entrevistado)
@@ -440,16 +440,16 @@ Se revisa al abrir cada sprint (skill `operations:risk-assessment`). Nivel = pro
 
 ### 13.1 Riesgos del proyecto
 
-| Riesgo | Nivel | Mitigación | Estado (sprint 2) |
+| Riesgo | Nivel | Mitigación | Estado (sprint 3) |
 |---|---|---|---|
 | El propietario no valida el proyecto o no tiene presupuesto | Crítico | **Hacer la Fase 0 antes de construir nada.** No invertir semanas en código sin acuerdo | Mitigado: el propietario participa y decide (vida útil, domicilios, clasificación de lo exhibible) |
-| El catálogo no se mantiene actualizado | Crítico | Que la carga sea trivial (§6) + inventario unificado con el mostrador, para que actualizar sea consecuencia de vender, no una tarea extra | Abierto: se juega en M03, M04 y M05 (ver 13.2) |
+| El catálogo no se mantiene actualizado | Crítico | Que la carga sea trivial (§6) + inventario unificado con el mostrador, para que actualizar sea consecuencia de vender, no una tarea extra | Abierto: M03 y M04 cerrados en el sprint 2; se juega en M05, la carga masiva (ver 13.3) |
 | El OCR de fórmulas manuscritas falla más de lo esperado | Alto | Validación humana desde el diseño; vender "ahorro de tiempo", no "lectura automática" | Abierto (sprint 7) |
 | Incumplimiento normativo | Alto | Motor de reglas en el dominio, revisión con el director técnico, bloqueo duro de control especial | Parcial: R01–R06, R08 (vigencia) y R12 en el motor con pruebas; tres preguntas esperan asesoría legal (doc 07) |
-| Fuga de datos de salud | Alto | Cifrado, acceso mínimo, auditoría, purga, consentimiento explícito | Parcial: documento cifrado y consentimientos versionados; falta `auditoria` (doc 07 #4) |
+| Fuga de datos de salud | Alto | Cifrado, acceso mínimo, auditoría, purga, consentimiento explícito | Parcial: documento cifrado, consentimientos versionados, bitácora `auditoria` inmutable y copias cifradas fuera del servidor; la política de datos, antes del primer cliente |
 | Baja adopción de pago en línea en Caquetá | Medio | Contraentrega desde el día uno | Abierto (sprint 5) |
 | Alcance que crece sin control | Medio | Fases con criterio de aceptación explícito y firmado | Abierto |
-| Dependencia de una sola persona (tú) | Medio | Documentación, pruebas automatizadas, código legible | Parcial: README, diagramas y deuda documentados; la integración continua corre desde el sprint 2 |
+| Dependencia de una sola persona (tú) | Medio | Documentación, pruebas automatizadas, código legible | Parcial: README, diagramas, deuda y runbook de despliegue documentados; CI con compuerta a producción |
 
 ### 13.2 Riesgos del sprint 2 (M03 catálogo maestro + M04 productos e inventario)
 
@@ -468,6 +468,22 @@ Hallazgo que los origina: el conjunto de datos abiertos **«Código Único de Me
 | S2-9 | ~~**La integración continua no está verificada.**~~ **Cerrado** el 13 de noviembre de 2026: el primer build en GitHub salió en verde (pruebas en MySQL 8.4 y `composer audit`) | — | — | — | — | — |
 
 **Decisión del propietario sobre S2-1** (13 de noviembre de 2026): todo registro del maestro entra como `bajo_formula` y *por clasificar*; solo el regente lo pasa a `venta_libre`; control especial se cruza con el listado del FNE y lo confirma el regente.
+
+### 13.3 Riesgos del sprint 3 (M05 carga masiva)
+
+Alcance decidido el 22 de noviembre de 2026: importar listas en Excel o CSV y dar de alta con la cámara del celular. Las fotos con IA (factura del proveedor, caja sin código) quedan para M10, que también las necesita, midiendo antes el costo. No hay listas reales de proveedores todavía: el importador se diseña para cualquier Excel o CSV y se prueba con listas reales cuando el propietario las consiga.
+
+| # | Riesgo | Prob. | Imp. | Nivel | Mitigación | Responsable |
+|---|---|---|---|---|---|---|
+| S3-1 | **Un medicamento entra como producto no farmacéutico por una fila del Excel.** Lo no farmacéutico se exhibe: la tienda mostraría un medicamento en portada o categorías (R03), sin la ficha limitada de R04, y quizá uno bajo fórmula o de control especial (R01, R02) | Alta | Alto | **Crítico** | Un medicamento **solo** entra emparejado con el maestro (CUM o código de barras aprendido) y queda *por clasificar* si no lo está. Una fila que no empareja y se parece a medicamentos del maestro **no se crea**: va a una lista de revisión, como en HU-04.2. La importación nunca confirma «no es medicamento» por su cuenta | Desarrollador · administrador |
+| S3-2 | **Un mapeo equivocado cambia cientos de precios** (la columna del costo tomada por la del precio de venta, o un archivo con precios viejos) | Media | Alto | **Alto** | Vista previa con los errores marcados y el resumen de lo que cambiaría (cuántos precios suben o bajan y cuánto), antes de confirmar. Cada precio pasa por `CambiarPrecio`, con R05 y la bitácora. La importación se deshace entera en 24 horas | Desarrollador · administrador |
+| S3-3 | **Entrar inventario sin recepción técnica.** Una columna de existencias en el Excel crearía lotes sin acta, sin revisar el vencimiento ni el registro INVIMA (Res. 1403 de 2007) | Alta | Alto | **Crítico** | La importación crea productos y precios, **nunca inventario**. La mercancía que llega entra por la recepción (HU-04.3). Lo que ya está en los estantes el día que arranca el sistema entra por un **inventario inicial** con acta, lote por lote, con las mismas reglas de la recepción (vencimiento, registro, 30 días) | Desarrollador · regente |
+| S3-4 | **Archivo malicioso o enorme**: un .xlsx que es un zip bomba, XML con entidades externas, o un CSV con fórmulas (`=HYPERLINK(...)`) que se ejecutan al abrir el reporte de errores en Excel | Media | Medio | **Medio** | Lector por flujo que no evalúa fórmulas ni resuelve entidades, límite de tamaño y de filas, archivo en disco privado con nombre aleatorio, borrado al terminar. El reporte descargable escapa lo que empieza por `=`, `+`, `-` o `@`. Revisión con la skill de seguridad antes de construir la subida | Desarrollador |
+| S3-5 | **Las listas reales no se parecen al formato genérico**: varias hojas, encabezados en la fila 4, precios con «$» y puntos de miles, códigos de barras convertidos a notación científica por Excel | Alta | Medio | **Alto** | Mapeo de columnas manual con la vista previa; lectura de números en formato colombiano. Un EAN en notación científica es una fila con error, no un código inventado. Probar con listas reales en cuanto lleguen, antes de cerrar el sprint | Desarrollador · propietario |
+| S3-6 | **Repetir la importación duplica productos** o la deja a medias si el worker se reinicia en la mitad (un despliegue) | Media | Medio | **Medio** | Cada fila es idempotente: busca primero por código de barras, CUM o producto ya creado por esta importación. El trabajo se parte en tramos que se pueden reanudar. Criterio de aceptación del doc 04: repetir el mismo archivo no duplica | Desarrollador |
+| S3-7 | **La cámara del celular no lee bien** en equipos de gama baja, con poca luz o sin la API `BarcodeDetector` | Media | Medio | **Medio** | Lector en el navegador con respaldo (biblioteca de lectura por software) y siempre la opción de escribir el código. El lector láser del mostrador ya funciona (HU-03.4). Medir con el celular real de quien va a cargar | Desarrollador |
+| S3-8 | **Una importación choca con alguien que edita el mismo producto** en el panel | Baja | Medio | **Bajo** | Cada fila usa las mismas acciones que el panel, con su `version` y sus bloqueos en el orden maestro → producto (doc 07 #22). Un conflicto es una fila con error en el reporte, no un precio pisado | Desarrollador |
+| S3-9 | **La meta de M05 (500 referencias en menos de 2 horas) no se cumple** porque el cuello de botella es clasificar medicamentos (S2-7), no cargarlos | Media | Medio | **Medio** | Medir con el propietario: cuánto tarda cargar 50 productos y cuánto clasificarlos. Empezar por lo no farmacéutico y por las referencias de más rotación | Propietario · desarrollador |
 
 ---
 

@@ -1,6 +1,6 @@
 # Centrodrogas — Historias de usuario
 
-**Documento:** 09 · **Versión:** 1.0 · **Fecha:** 13 de noviembre de 2026
+**Documento:** 09 · **Versión:** 1.1 · **Fecha:** 22 de noviembre de 2026 · *v1.1: sprint 3, M05 carga masiva*
 **Depende de:** 01 §13 (riesgos) · 03 (modelo de datos y pendientes) · 04 (requisitos) · 07 (deuda técnica)
 **Se actualiza:** al abrir cada sprint, con las historias de los módulos que tocan (skill `engineering:documentation`).
 
@@ -378,3 +378,197 @@ Decisiones tomadas durante HU-03.1 (13 de noviembre de 2026), con el archivo rea
 - El laboratorio que se muestra es el titular sin la razón social.
 - El archivo se descarga solo de datos.gov.co (o se pasa uno local).
 - **Lo que está por clasificar no se vende ni se publica**: entre lo que llega hay medicamentos de control especial que el INVIMA no marca.
+
+---
+
+## Sprint 3 · M05 carga masiva
+
+### Lo que cambió al abrir el sprint
+
+Decisiones del propietario (22 de noviembre de 2026):
+- **Alcance:** importar listas en Excel o CSV y dar de alta con la cámara del celular. Leer fotos con IA (la factura del proveedor, RF05-08, y la caja sin código, RF05-07) queda para M10, que necesita el mismo servicio, y se mide antes el costo.
+- **Formato genérico:** todavía no hay listas reales de proveedores. El importador sirve para cualquier Excel o CSV con mapeo de columnas, y se prueba con listas reales cuando lleguen (riesgo S3-5).
+
+Al leer el doc 04 con lo construido en el sprint 2 aparecen dos restricciones que atraviesan las historias:
+
+1. **Ningún medicamento entra por una fila suelta.** Lo no farmacéutico se exhibe. Un medicamento que la importación creara como no farmacéutico llegaría a la portada (R03) con una ficha que no respeta R04 (riesgo S3-1). Un medicamento solo entra emparejado con el maestro, por CUM o por un código de barras ya aprendido. Lo que no empareja y se parece a un medicamento va a revisión, como en HU-04.2.
+2. **La importación no crea inventario.** Las existencias entran por la recepción técnica, con acta (HU-04.3, Res. 1403 de 2007). RF05-06 pide «stock, lote y vencimiento» al dar de alta con el celular. Eso se resuelve con un **inventario inicial** con acta, para lo que ya está en los estantes el día que arranca el sistema (riesgo S3-3). Las compras siguientes entran por la recepción.
+
+### Orden propuesto
+
+| Orden | Historia | Tamaño |
+|---|---|---|
+| 0 | Deuda de arranque: monitoreo (#21) | S |
+| 1 | HU-05.1 · Subir una lista y ver cómo quedaría | M |
+| 2 | HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar | L |
+| 3 | HU-05.3 · Importar en segundo plano, con reporte de errores | M |
+| 4 | HU-05.4 · Deshacer una importación en las 24 horas siguientes | M |
+| 5 | HU-05.5 · Recordar el mapeo de cada proveedor | S |
+| 6 | HU-05.6 · Dar de alta con la cámara del celular | L |
+| 7 | HU-05.7 · Inventario inicial, lote por lote | L |
+| 8 | Deuda: actualizaciones menores (#15) | S |
+
+Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4**, siempre que el inventario real se cargue antes de abrir la tienda. HU-05.5 es la más barata de aplazar.
+
+---
+
+### Deuda de arranque · Monitoreo (#21)
+
+**Como** desarrollador, **quiero** enterarme cuando el sitio deja de responder o la copia diaria no llega, **para** no descubrirlo cuando un cliente se queje.
+
+**Traza:** doc 07 #21 · doc 11 §7 #5. *Decisión del propietario (22 de noviembre de 2026): servicios externos gratuitos, sin instalar nada en el VPS.*
+
+**Criterios de aceptación**
+
+1. **Dado** que `/up` no responde dos veces seguidas, **entonces** llega un correo (UptimeRobot, cada 5 minutos).
+2. **Dado** que la copia de la base no termina en `OK` antes de las 4:00 a. m., **entonces** llega un correo (Healthchecks.io). El script de copia avisa al empezar, al terminar y al fallar.
+3. **Dado** el doc 11, **entonces** dice dónde están los monitores y quién recibe los avisos.
+
+---
+
+### HU-05.1 · Subir una lista y ver cómo quedaría
+
+**Como** administrador, **quiero** subir un Excel o CSV, decir qué columna es qué y ver las primeras filas antes de confirmar, **para** cargar productos sin escribirlos uno por uno y sin sorpresas.
+
+**Traza:** RF05-01, RF05-02 · riesgos S3-2, S3-4, S3-5. *Antes de construir: skill `seguridad-y-privacidad` sobre la subida.*
+
+**Criterios de aceptación**
+
+1. **Dado** un .xlsx, .xls o .csv de hasta 5 MB y 5 000 filas, **cuando** lo subo, **entonces** el sistema muestra los encabezados y me deja asignar cada columna a un campo: código de barras, CUM, nombre, marca, presentación, precio de venta, categoría. Lo que no se asigna se ignora.
+2. **Dado** un archivo con varias hojas o con los encabezados más abajo de la primera fila, **entonces** elijo la hoja y la fila de encabezados.
+3. **Dado** el mapeo, **cuando** pido la vista previa, **entonces** veo las primeras 20 filas con lo que haría cada una y sus errores marcados en la celda que falla.
+4. **Dado** un precio escrito «$ 12.500» o «12.500,00», **entonces** se lee como 12500.00. Un código de barras en notación científica (`7,70212E+12`) es un error de la fila, nunca un código inventado.
+5. **Dado** un archivo que no es lo que dice su extensión, que pasa del límite, o un .xlsx con entidades externas o que se infla al descomprimir, **entonces** se rechaza sin leerlo entero.
+6. **Dado** el archivo subido, **entonces** queda en disco privado con nombre aleatorio y se borra al terminar o al cancelar la importación. Las fórmulas no se evalúan: se lee el valor guardado.
+7. **Dado** un usuario sin `productos.crear` y `precios.editar`, **entonces** no ve la pantalla. Lo tiene el administrador.
+
+---
+
+### HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar
+
+**Como** administrador, **quiero** que cada fila se empareje con lo que ya existe y decidir por lote qué hacer con los duplicados, **para** que la importación no duplique productos ni meta medicamentos por la puerta equivocada.
+
+**Traza:** RF05-03 · R03, R04, R05 · riesgos S3-1, S3-2, S3-6 · HU-04.1, HU-04.2, HU-04.4, HU-03.4.
+
+**Criterios de aceptación**
+
+1. **Dada** una fila con un código de barras o un CUM de un producto que ya existe en mi droguería, **entonces** es un *duplicado*. Para todos los duplicados elijo una de cuatro acciones: actualizar solo el precio, actualizar todo lo editable, ignorar o, en la vista previa, decidir fila por fila.
+2. **Dada** una fila cuyo CUM o código de barras aprendido corresponde a un medicamento del maestro que no he activado, **entonces** se activa como en HU-04.1: categoría oculta «Medicamentos», nombre y datos leídos del maestro (R04), y *por clasificar* si el regente no lo ha clasificado. El nombre de la fila no se usa.
+3. **Dada** una fila sin CUM ni código que empareje, **cuando** su nombre se parece a medicamentos del maestro, **entonces** **no se crea**. Va a «Para revisar», con los medicamentos parecidos. El administrador decide en esa lista: la empareja con uno del maestro, o confirma que no es un medicamento, y esa confirmación queda en la bitácora (HU-04.2 criterio 4). La importación nunca confirma por su cuenta (S3-1).
+4. **Dada** una fila que no se parece a ningún medicamento, **entonces** se crea como producto no farmacéutico en la categoría mapeada, que debe ser una de las iniciales, nunca «Medicamentos».
+5. **Dado** un precio por encima del máximo regulado, **entonces** la fila falla con el mensaje de R05. Las demás siguen.
+6. **Dado** un código de barras en la fila, **entonces** queda asociado al producto, con quién importó (HU-03.4). Si ya pertenece a otro producto, la fila falla y dice a cuál.
+7. **Dada** la vista previa, **entonces** muestra el resumen antes de confirmar: cuántos se crean, cuántos se activan, cuántos cambian de precio (cuántos suben y cuántos bajan), cuántos van a revisión y cuántos fallan (S3-2).
+8. **Dado** el mismo archivo importado dos veces, **entonces** la segunda vez no crea nada nuevo: todo sale como duplicado (criterio del doc 04).
+9. **Dada** una columna de existencias, lote o vencimiento en el archivo, **entonces** no se ofrece en el mapeo: el inventario entra por la recepción o por el inventario inicial (S3-3).
+
+---
+
+### HU-05.3 · Importar en segundo plano, con reporte de errores
+
+**Como** administrador, **quiero** que una lista grande se importe sin bloquear la pantalla y me diga exactamente qué filas fallaron y por qué, **para** corregir solo esas.
+
+**Traza:** RF05-05, RF05-10 · riesgos S3-4, S3-6, S3-8 · CLAUDE.md (nada de más de 1 segundo en la petición).
+
+**Criterios de aceptación**
+
+1. **Dado** un archivo de 800 filas, **cuando** confirmo, **entonces** la importación corre en la cola y la pantalla muestra el avance, sin bloquear la interfaz.
+2. **Dado** que el worker se reinicia a mitad (un despliegue), **entonces** la importación sigue desde el último tramo terminado, sin repetir filas.
+3. **Dada** una importación terminada, **entonces** descargo un reporte en CSV con cada fila que falló o fue a revisión, su número en el archivo original y el motivo. Lo que empieza por `=`, `+`, `-` o `@` va escapado, para que Excel no lo ejecute.
+4. **Dada** una importación, **entonces** queda registrada con quién, cuándo, el archivo (nombre y huella), el proveedor si lo hay, cuántas filas, cuántas creadas, actualizadas, en revisión y con error (RF05-10).
+5. **Dado** un producto que alguien edita en el panel mientras la importación lo actualiza, **entonces** gana quien llegó primero y la otra fila sale en el reporte como conflicto (`version`). Los bloqueos van en el orden maestro → producto (doc 07 #22).
+6. **Dada** una fila que falla, **entonces** las demás siguen; ninguna fila deja un producto a medias.
+
+---
+
+### HU-05.4 · Deshacer una importación en las 24 horas siguientes
+
+**Como** administrador, **quiero** deshacer una importación entera si me equivoqué de archivo o de mapeo, **para** no corregir cientos de productos a mano.
+
+**Traza:** RF05-11 · riesgo S3-2 · tablas inmutables (CLAUDE.md).
+
+**Criterios de aceptación**
+
+1. **Dada** una importación de hace menos de 24 horas, **cuando** la deshago, **entonces** los productos que creó se retiran (HU-04.9), los precios que cambió vuelven al anterior y los códigos que asoció se quitan. Todo queda en la bitácora con el `correlation_id` de la reversión.
+2. **Dado** un producto creado por la importación que ya tiene lotes o movimientos, **o** un precio que alguien cambió otra vez después, **entonces** ese producto no se toca y la reversión lo lista como «no se pudo deshacer» con el motivo. Lo inmutable no se borra.
+3. **Dada** una importación de hace más de 24 horas o ya deshecha, **entonces** no se ofrece deshacerla.
+4. **Dada** una reversión, **entonces** se puede repetir sin efecto: deshacer dos veces es deshacer una.
+
+---
+
+### HU-05.5 · Recordar el mapeo de cada proveedor
+
+**Como** administrador, **quiero** que la próxima lista del mismo proveedor ya venga con las columnas asignadas, **para** importarla en dos clics.
+
+**Traza:** RF05-04 · HU-04.3a (proveedores y `formato_lista`).
+
+**Criterios de aceptación**
+
+1. **Dada** una importación con proveedor, **cuando** termina, **entonces** su mapeo (hoja, fila de encabezados y columnas por nombre de encabezado) queda como plantilla de ese proveedor.
+2. **Dado** un archivo nuevo del mismo proveedor con los mismos encabezados, **entonces** el mapeo viene puesto y voy directo a la vista previa.
+3. **Dado** un archivo con un encabezado que la plantilla no conoce o que falta, **entonces** el sistema lo señala y me pide asignarlo; no adivina.
+
+---
+
+### HU-05.6 · Dar de alta con la cámara del celular
+
+**Como** administrador, **quiero** escanear con el celular el código de barras de una caja y que el sistema me diga si ya la conoce, **para** armar el catálogo caminando por los estantes.
+
+**Traza:** RF05-06, RF05-09 · riesgos S3-1, S3-7 · HU-03.3, HU-03.4, HU-04.1, HU-04.2.
+
+**Criterios de aceptación**
+
+1. **Dado** el panel abierto en el celular, **cuando** abro «Escanear», **entonces** la cámara lee EAN-13, EAN-8, UPC-A y GTIN-14. Si el navegador no tiene `BarcodeDetector`, lee con una biblioteca de respaldo. Siempre puedo escribir el código a mano.
+2. **Dado** un código que ya es de un producto de mi droguería, **entonces** veo el producto y puedo cambiarle el precio (HU-04.4).
+3. **Dado** un código que no conozco, **entonces** busco en el maestro por nombre (HU-03.3) para activar el medicamento con su precio y asociarle el código, o lo creo como no farmacéutico con la verificación de HU-04.2. «Crear como copia de…» precarga marca, categoría y presentación de un producto parecido (RF05-09).
+4. **Dado** que el criterio del doc 04 pide 50 productos en menos de 10 minutos por alguien con 15 minutos de capacitación, **entonces** se mide con el celular real de quien va a cargar, y el resultado queda en el doc 03.
+5. **Dado** que la cámara pide permiso, **entonces** el panel no guarda imágenes: solo lee el código.
+
+---
+
+### HU-05.7 · Inventario inicial, lote por lote
+
+**Como** regente, **quiero** registrar lo que ya hay en los estantes el día que arranca el sistema, con su lote y su vencimiento, **para** que el inventario sea real desde el principio sin saltarme la revisión que exige la norma.
+
+**Traza:** RF05-06 (stock, lote y vencimiento) · R12 · riesgo S3-3 · HU-04.3 · Res. 1403 de 2007. *Nueva: la importación no crea inventario y la recepción exige un proveedor y una factura que el stock viejo no tiene.*
+
+**Criterios de aceptación**
+
+1. **Dado** un producto activo, **cuando** registro sus unidades en el estante, **entonces** entra lote por lote, con número de lote, vencimiento, cantidad y costo si lo sé, como un movimiento nuevo `inventario_inicial` (+1). La tabla de movimientos sigue siendo inmutable.
+2. **Dado** un lote vencido o con menos vida útil de la que exige R12, **entonces** se registra en el acta como **no apto**: no entra a la venta y queda listo para baja (HU-04.7), en vez de desaparecer sin rastro.
+3. **Dado** un medicamento por clasificar o de control especial, **entonces** se aplica lo mismo que en la recepción (HU-04.3 criterio 9).
+4. **Dado** un inventario inicial, **entonces** queda un acta firmada por el regente, consultable como las de recepción, con lo que entró y lo no apto.
+5. **Dado** que el inventario inicial es para arrancar, **entonces** cada producto tiene uno solo. Después, las diferencias se corrigen con un ajuste (HU-04.6), y lo que llega, con la recepción.
+6. **Dado** el celular, **entonces** se puede hacer escaneando la caja (HU-05.6) y escribiendo lote, vencimiento y cantidad.
+
+---
+
+### Deuda · Actualizaciones menores (#15)
+
+**Como** desarrollador, **quiero** subir las dependencias menores en un paso aparte, **para** no mezclar sus cambios con los de una historia.
+
+**Traza:** doc 07 #15.
+
+**Criterios de aceptación**
+
+1. **Dado** `composer update` (Fortify 1.31 → 1.43, que trae `laravel/passkeys`; Symfony 7.4 → 8.1 en varios componentes; google2fa 8 → 9), **entonces** va en su propio commit, con la suite completa, el ingreso con los dos pasos probado a mano y `composer audit` limpio.
+2. **Dado** algo que cambie el ingreso (passkeys), **entonces** no se activa sin decisión del propietario.
+
+---
+
+## Lo que queda fuera del sprint 3
+
+| Qué | Dónde va | Por qué |
+|---|---|---|
+| Leer la foto de la factura del proveedor (RF05-08) y de la caja sin código (RF05-07) | Con M10 (fórmulas), sprint 7 | Necesitan el mismo servicio de IA que las fórmulas, de pago por uso. Primero se mide el costo, y va detrás de una interfaz (`LectorDeDocumentos`) |
+| Importar el precio máximo regulado de las circulares de la Comisión Nacional de Precios | Pendiente de evaluar | Riesgo S2-5. Formato y frecuencia de la fuente sin revisar |
+| Listas en PDF del proveedor | Con la lectura de documentos | El formato `pdf` de HU-04.3a necesita extracción de tablas |
+| Registro diario de temperatura y humedad del área y la nevera | Sprint 3 si alcanza; si no, sprint 4 con el regente | Res. 1403 de 2007; no depende de M05 (doc 03 §6.5 pendiente 2) |
+| Datos reales de la droguería y correo | Antes de la demo (sprint 4) | Decisión del propietario (doc 11 §7 #1 y #8) |
+
+## Decisiones que necesita el propietario para aprobar el sprint 3
+
+1. **¿La importación nunca crea inventario?** Propuesta: sí, nunca. Solo productos y precios (S3-3).
+2. **¿El inventario inicial lo firma el regente**, con un acta propia y un movimiento `inventario_inicial`? Propuesta: sí, como la recepción, pero sin proveedor ni factura.
+3. **¿Una fila que se parece a un medicamento va siempre a revisión**, aunque sean muchas? Propuesta: sí; es el lado seguro de R03 (S3-1).
+4. **¿Quién importa?** Propuesta: solo el administrador, porque crea productos y pone precios. El inventario inicial: el regente, o alguien con `inventario.registrar_entrada` y la firma final del regente.
