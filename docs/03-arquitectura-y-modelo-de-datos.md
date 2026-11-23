@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.34 · **Fecha:** 23 de noviembre de 2026 · *v2.34: deshacer una importación en las 24 horas siguientes (HU-05.4, §6.4)* · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.35 · **Fecha:** 23 de noviembre de 2026 · *v2.35: recordar el mapeo de cada proveedor (HU-05.5, §6.4)* · *v2.34: deshacer una importación en las 24 horas siguientes (HU-05.4, §6.4)* · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -1022,7 +1022,7 @@ importaciones                          -- gana: confirmado_por, confirmado_at, t
 
 | # | Pendiente | Cuándo | Quién decide |
 |---|---|---|---|
-| 1 | El proveedor de la lista no se registra (criterio 4): no hay todavía cómo elegirlo | Con HU-05.5 (plantillas por proveedor) | — |
+| 1 | ✅ *Hecho en HU-05.5: la lista guarda su proveedor, y la bitácora `importacion.terminada` lo lleva.* ~~El proveedor de la lista no se registra (criterio 4)~~ | Con HU-05.5 | — |
 | 2 | Dentro de la transacción de la fila, los reintentos internos de las acciones (el slug de `CrearProductoNoFarmaceutico`, el deadlock de `ActivarProductoDesdeMaestro`) no corren: una carrera con el panel en el mismo instante se vuelve un error pasajero que repite el job, o una fila «no se pudo importar» | Si se nota | — |
 | 3 | Al importar, una fila `crear` que no pasó por revisión solo vuelve a mirar los parecidos exactos, no la regla de comienzo de palabra: si el maestro cambia entre el análisis y la importación, ese caso pasaría (S3-1, probabilidad baja) | Con la primera lista real | — |
 
@@ -1089,6 +1089,48 @@ importaciones                          -- gana: deshecha_por, deshacer_at, deshe
 | 1 | Publicar un producto después de importarlo también le sube la `version`: deshacer ya no lo retira («alguien lo cambió»). Es el lado seguro, pero si el propietario publica en seguida lo que importa, deshacer servirá poco para los productos nuevos | Con la primera lista real | Propietario |
 | 2 | Una recepción simultánea a la reversión puede dejar un producto retirado con un lote nuevo: la misma carrera que ya acepta `RetirarProducto` (doc 07 #25) | Si pasa | — |
 | 3 | La prueba del `correlation_id` corre con la cola `sync`: que el Context viaje en la carga del job de la cola `database` es el mecanismo estándar de Laravel, y además el job lo vuelve a poner desde la importación | — | — |
+
+**Cómo quedó recordar el mapeo de cada proveedor (HU-05.5)** *(v2.35, sprint 3)*. RF05-04; HU-04.3a.
+
+```sql
+importaciones                          -- gana: proveedor_id (clave compuesta a proveedores), encabezados (json)
+                                       -- INDEX(drogueria_id, proveedor_id, estado, terminado_at)
+```
+
+- **El proveedor de la lista** se elige antes de subir el archivo o después, mientras se mapea (`SubirLista`, `ElegirProveedorDeLista`): uno activo de la droguería. Catalogo los pide por un contrato nuevo de Inventario, `ConsultaProveedores` (`activos()`, `nombre()`), sin importar su modelo. La importación lo guarda, y la bitácora `importacion.terminada` y las pantallas lo muestran: queda resuelto el pendiente #1 de HU-05.3.
+- **No hay tabla de plantillas.** *Desviación del modelo del §6.4, que traía `plantillas_importacion` y `importaciones.plantilla_id`.*
+  - La plantilla de un proveedor es **su última lista importada en la que algo se importó** (`ListasSubidas::plantillaDe`), con su hoja, su fila de encabezados, su mapeo y la fila de encabezados entera (`importaciones.encabezados`, que guarda `MapearLista` cuando todavía tiene el archivo).
+  - *La revisión encontró que una tabla aparte guardaba también el mapeo de una importación que después se deshizo, justamente por mapear mal, y el de una en la que todo falló.* Derivada, una lista deshecha (HU-05.4) o sin nada importado no cuenta, y vuelve la anterior.
+- **Cómo se pone sobre un archivo nuevo** (`ListasSubidas::segunPlantilla`):
+  - La hoja con el mismo nombre, sin tildes ni mayúsculas. Si el libro ya no la trae, se abre la primera y se dice.
+  - La fila de encabezados de la plantilla.
+  - Cada dato en la columna con **el mismo encabezado**, donde esté. Las columnas se recuerdan por nombre, no por posición.
+  - Si la persona cambia la hoja o la fila, o elige el proveedor después de subir, la plantilla se pone otra vez sobre lo elegido. Al recargar la página también vuelve.
+- **No adivina (criterio 3).** Un dato cuyo encabezado ya no está, o está dos veces, o no tenía encabezado, queda sin asignar: se dice por qué y su selector se marca con el error. También se señalan:
+  - los encabezados nuevos;
+  - los que la lista anterior tenía (asignados o no) y ya no vienen, porque que desaparezca «Costo» es la señal de que el proveedor reorganizó la lista;
+  - la hoja que no apareció;
+  - la categoría por defecto que ya no se puede usar;
+  - por qué no se pudieron leer los encabezados.
+
+  Con la plantilla no se usan los sinónimos de la sugerencia de HU-05.1.
+- **Directo a la vista previa (criterio 2)** solo al subir y solo si todo calza: mapeo completo, los mismos encabezados, la misma hoja y la categoría vigente. El aviso dice de qué proveedor, qué hoja y qué fila se usaron. Cambiar el mapeo a mano quita el «como en la última lista».
+- *Decisión al construirla:* un dato cuya columna no tenía encabezado nunca permite ir directo, aunque el archivo sea idéntico: el criterio 1 recuerda las columnas por nombre.
+- **Revisión con contexto limpio:** encontró 14 puntos.
+  - Corregidos con su prueba y su mutación:
+    - la plantilla de una importación deshecha;
+    - la hoja que no aparecía y se cambiaba en silencio;
+    - la plantilla perdida al recargar;
+    - los encabezados no asignados que desaparecen;
+    - la plantilla perdida al cambiar la fila o la hoja, y el proveedor que no se podía elegir después;
+    - la categoría que se perdía en silencio;
+    - el proveedor en la bitácora y en las pantallas;
+    - el motivo real de una fila de encabezados que no se lee;
+    - las lecturas de más (la plantilla devuelve las columnas ya leídas);
+    - la carrera al guardar la plantilla, que desapareció con la tabla;
+    - los textos y la accesibilidad;
+    - la regla de nombres de este documento.
+- **Mutaciones:** 28 sobre el diseño final, y 15 sobre el primero, el de la tabla. Dos equivalentes, quitadas: la guarda de un encabezado vacío, que nunca se indexa, y el aviso en `completa()`, que ya implica un mapeo vacío. Una sobreviviente mostró que faltaba la prueba de elegir a mano la hoja que cambió de nombre.
 
 **Cómo quedó la clasificación del regente (HU-03.2)** *(v2.12, sprint 2)*. La primera pantalla del panel: `/panel/maestro` (cola), `/panel/maestro/{id}` (ficha) y `/panel/maestro/control-especial` (lista).
 
@@ -1314,15 +1356,9 @@ movimientos_inventario                 -- INMUTABLE
   INDEX(producto_id, created_at), INDEX(drogueria_id, created_at)
   -- triggers BEFORE UPDATE y BEFORE DELETE que fallan: inmutable en la base
 
-plantillas_importacion
-  id, drogueria_id, proveedor_id, nombre, mapeo_json,
-  fila_encabezado, delimitador, created_by, timestamps
-
-importaciones
-  id, drogueria_id, proveedor_id, plantilla_id, archivo_ruta,
-  estado(pendiente|procesando|completada|fallida),
-  total_filas, procesadas, creadas, actualizadas, con_error,
-  reporte_errores_ruta, user_id, started_at, finished_at, timestamps
+-- importaciones e importacion_filas: como quedaron en HU-05.1 a HU-05.5 (§6.4).
+-- No hay plantillas_importacion: la plantilla de un proveedor es su última
+-- lista importada (HU-05.5).
 ```
 
 **Cómo quedó en el paso 5** *(v2.5)*. Existen `proveedores`, `lotes` y `movimientos_inventario`; las acciones `RegistrarEntrada` (recepción técnica), `DescontarPorFefo` y `BloquearLote` (retiro por alerta sanitaria); y el contrato `ConsultaInventario::disponibles(ids, hoy)`. Decisiones:

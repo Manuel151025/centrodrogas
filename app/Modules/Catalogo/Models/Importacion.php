@@ -37,6 +37,8 @@ class Importacion extends Model
             'confirmado_at' => 'immutable_datetime',
             'terminado_at' => 'immutable_datetime',
             'deshacer_at' => 'immutable_datetime',
+            'proveedor_id' => 'integer',
+            'encabezados' => 'array',
             'deshecha_at' => 'immutable_datetime',
         ];
     }

@@ -403,7 +403,7 @@ Al leer el doc 04 con lo construido en el sprint 2 aparecen dos restricciones qu
 | 2 | HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar | L |
 | 3 | HU-05.3 · Importar en segundo plano, con reporte de errores ✅ | M |
 | 4 | HU-05.4 · Deshacer una importación en las 24 horas siguientes ✅ | M |
-| 5 | HU-05.5 · Recordar el mapeo de cada proveedor | S |
+| 5 | HU-05.5 · Recordar el mapeo de cada proveedor ✅ | S |
 | 6 | HU-05.6 · Dar de alta con la cámara del celular | L |
 | 7 | HU-05.7 · Inventario inicial, lote por lote | L |
 | 8 | Deuda: actualizaciones menores (#15) | S |
@@ -518,7 +518,13 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### HU-05.5 · Recordar el mapeo de cada proveedor
+### HU-05.5 · Recordar el mapeo de cada proveedor ✅
+
+*Hecha el 23 de noviembre de 2026 (doc 03 §6.4). La revisión con contexto limpio encontró 14 puntos, corregidos antes del commit. Desviaciones decididas al construirla:*
+- *La plantilla no se guarda aparte: es la última lista importada del proveedor en la que algo se importó. Así, deshacer una importación mal mapeada también se lleva su plantilla.*
+- *«Los mismos encabezados» se cuenta con todos los de la lista anterior: uno que desaparece también se señala.*
+- *Un dato cuya columna no tenía encabezado se pide asignarlo cada vez.*
+- *El proveedor también se puede elegir después de subir el archivo.*
 
 **Como** administrador, **quiero** que la próxima lista del mismo proveedor ya venga con las columnas asignadas, **para** importarla en dos clics.
 

@@ -8,6 +8,7 @@ use App\Modules\Catalogo\Importacion\ArchivoDeLista;
 use App\Modules\Catalogo\Importacion\FormatoLista;
 use App\Modules\Catalogo\Importacion\LectorDeListas;
 use App\Modules\Catalogo\Models\Importacion;
+use App\Modules\Inventario\Contracts\ConsultaProveedores;
 use App\Support\Autorizacion\Firmante;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -35,17 +36,22 @@ final class SubirLista
     public function __construct(
         private readonly Firmante $firmante,
         private readonly LectorDeListas $lector,
+        private readonly ConsultaProveedores $proveedores,
     ) {}
 
     /**
      * @param  string  $ruta  el archivo recibido (temporal)
      * @param  string  $nombreOriginal  como se llamaba en el equipo de quien lo subió
+     * @param  int|null  $proveedorId  de qué proveedor es, si se dice: su plantilla se aplica (HU-05.5)
      *
      * @throws ListaRechazada
      */
-    public function handle(string $ruta, string $nombreOriginal, int $userId): Importacion
+    public function handle(string $ruta, string $nombreOriginal, int $userId, ?int $proveedorId = null): Importacion
     {
         $this->firmante->exigir($userId, 'Solo el administrador importa listas de productos.', 'productos.crear', 'precios.editar');
+        if ($proveedorId !== null && ! array_key_exists($proveedorId, $this->proveedores->activos())) {
+            throw ListaRechazada::dato('proveedor', 'Elija uno de los proveedores de la lista.');
+        }
 
         $formato = ArchivoDeLista::verificar($ruta, $nombreOriginal);
         $huella = (string) hash_file('sha256', $ruta);
@@ -70,6 +76,7 @@ final class SubirLista
             $importacion = new Importacion;
             $importacion->forceFill([
                 'user_id' => $userId,
+                'proveedor_id' => $proveedorId,
                 'archivo_nombre' => self::nombreParaMostrar($nombreOriginal),
                 'archivo_ruta' => $destino,
                 'archivo_huella' => $huella,

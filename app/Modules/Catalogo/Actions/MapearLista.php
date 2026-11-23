@@ -7,6 +7,7 @@ use App\Modules\Catalogo\Consultas\ListasSubidas;
 use App\Modules\Catalogo\Enums\EstadoImportacion;
 use App\Modules\Catalogo\Exceptions\ListaRechazada;
 use App\Modules\Catalogo\Importacion\CampoDeLista;
+use App\Modules\Catalogo\Importacion\ColumnaDeLista;
 use App\Modules\Catalogo\Importacion\VistaPreviaDeLista;
 use App\Modules\Catalogo\Models\Importacion;
 use App\Modules\Catalogo\Models\ImportacionFila;
@@ -55,7 +56,8 @@ final class MapearLista
 
         // Otro mapeo es otra lista: el análisis anterior ya no vale (HU-05.2). Con la importación
         // bloqueada, como al cancelar: un análisis en curso no guarda otro tramo después.
-        DB::transaction(function () use ($importacion, $hoja, $filaEncabezados, $limpio, $categoriaId): void {
+        $encabezados = array_map(fn (ColumnaDeLista $columna): string => $columna->encabezado, $columnas);
+        DB::transaction(function () use ($importacion, $hoja, $filaEncabezados, $limpio, $categoriaId, $encabezados): void {
             // Dentro del bloqueo se vuelve a mirar: entre la lectura y aquí la pudo analizar o cancelar otra pestaña.
             $bloqueada = Importacion::query()->lockForUpdate()->find($importacion->id);
             if ($bloqueada === null || ! $bloqueada->estado->editable()) {
@@ -69,6 +71,7 @@ final class MapearLista
                 'hoja' => $hoja,
                 'fila_encabezados' => $filaEncabezados,
                 'mapeo' => $limpio,
+                'encabezados' => $encabezados,
                 'categoria_id' => $categoriaId,
             ])->save();
         });

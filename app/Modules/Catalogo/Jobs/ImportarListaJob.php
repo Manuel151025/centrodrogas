@@ -144,6 +144,7 @@ final class ImportarListaJob implements ShouldQueue
             $bitacora->registrar('importacion.terminada', $importacion->confirmado_por, 'importacion', $importacion->id, despues: [
                 'archivo' => $importacion->archivo_nombre,
                 'huella' => $importacion->archivo_huella,
+                'proveedor_id' => $importacion->proveedor_id,
                 'filas' => (int) $importacion->filas_analizadas,
                 ...$resumen['porResultado'],
                 'creados' => $resumen['creados'],

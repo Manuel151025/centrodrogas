@@ -15,6 +15,19 @@
 
     @if ($importacionId === null)
         <div class="cd-tarjeta" style="max-width: 36rem">
+            @if ($proveedores !== [])
+                <label for="proveedor" class="form-label">¿De qué proveedor es la lista?</label>
+                <select id="proveedor" wire:model="proveedor" aria-describedby="{{ $describe('proveedor', 'proveedor-ayuda') }}"
+                    @error('proveedor') aria-invalid="true" @enderror
+                    @class(['form-select', 'form-select-lg', 'is-invalid' => $errors->has('proveedor')])>
+                    <option value="">No es de un proveedor, o no lo sé</option>
+                    @foreach ($proveedores as $id => $nombre)
+                        <option value="{{ $id }}">{{ $nombre }}</option>
+                    @endforeach
+                </select>
+                <div id="proveedor-ayuda" class="form-text mb-3">Si lo elige, la próxima lista de ese proveedor llegará con las columnas ya asignadas.</div>
+                @error('proveedor') <div id="proveedor-error" class="invalid-feedback d-block mb-3">{{ $message }}</div> @enderror
+            @endif
             <label for="archivo" class="form-label">Archivo de la lista</label>
             <input id="archivo" type="file" wire:model="archivo" accept=".xlsx,.csv"
                 aria-describedby="{{ $describe('archivo', 'archivo-ayuda') }}" @error('archivo') aria-invalid="true" @enderror
@@ -32,7 +45,7 @@
                     @foreach ($recientes as $reciente)
                         <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom" wire:key="reciente-{{ $reciente->id }}">
                             <a href="{{ route('panel.productos.importar', ['lista' => $reciente->id]) }}" class="fw-bold">{{ $reciente->archivo_nombre }}</a>
-                            <span class="text-secondary">· {{ $reciente->estado->etiqueta() }} · {{ $reciente->updated_at->locale('es')->translatedFormat('d/m/Y g:i a') }}</span>
+                            <span class="text-secondary">· {{ implode(' · ', array_filter([$reciente->proveedor_id === null ? null : ($nombresDeProveedores[$reciente->proveedor_id] ?? null), $reciente->estado->etiqueta(), $reciente->updated_at->locale('es')->translatedFormat('d/m/Y g:i a')])) }}</span>
                         </li>
                     @endforeach
                 </ul>
@@ -51,7 +64,9 @@
         @endphp
         <section class="cd-tarjeta" aria-labelledby="importacion-titulo" @if ($trabajando) wire:poll.2s @endif>
             <h2 id="importacion-titulo" class="h5">{{ $titulo }}</h2>
-            <p><span class="text-secondary">Archivo:</span> <strong>{{ $nombreArchivo }}</strong></p>
+            <p><span class="text-secondary">Archivo:</span> <strong>{{ $nombreArchivo }}</strong>
+                @if ($nombreProveedor !== '') <span class="text-secondary ms-3">Proveedor:</span> <strong>{{ $nombreProveedor }}</strong> @endif
+            </p>
 
             <p class="visually-hidden" role="status" aria-live="polite">{{ $titulo }}.</p>
 
@@ -130,11 +145,63 @@
         <div class="cd-tarjeta mb-4">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
                 <p class="mb-0"><span class="text-secondary">Archivo:</span> <strong>{{ $nombreArchivo }}</strong></p>
+                @if ($proveedores !== [])
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="proveedor-lista" class="text-secondary mb-0">Proveedor:</label>
+                        <select id="proveedor-lista" wire:model.live="proveedor" style="max-width: 18rem"
+                            @if ($errors->has('proveedor')) aria-invalid="true" aria-describedby="proveedor-lista-error" @endif
+                            @class(['form-select', 'is-invalid' => $errors->has('proveedor')])>
+                            <option value="">Ninguno</option>
+                            @foreach ($proveedores as $id => $nombre)
+                                <option value="{{ $id }}">{{ $nombre }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @elseif ($nombreProveedor !== '')
+                    <p class="mb-0"><span class="text-secondary">Proveedor:</span> <strong>{{ $nombreProveedor }}</strong></p>
+                @endif
                 <button type="button" class="btn btn-outline-secondary ms-auto" wire:click="cancelar"
                     wire:confirm="¿Descartar esta lista? El archivo se borra del sistema.">Descartar y subir otra</button>
             </div>
 
             @error('archivo') <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
+            @if ($importacionId !== null)
+                @error('proveedor') <div id="proveedor-lista-error" class="text-danger mb-3" role="alert">{{ $message }}</div> @enderror
+            @endif
+
+            @if ($plantilla !== null)
+                {{-- HU-05.5: las columnas de la última lista de este proveedor. --}}
+                <div class="cd-aviso mb-3">
+                    @php
+                        $donde = ($plantilla['hoja'] !== null ? 'hoja «'.$plantilla['hoja'].'», ' : '').'encabezados en la fila '.$plantilla['fila'];
+                    @endphp
+                    @if ($plantilla['completa'])
+                        <p>Las columnas se asignaron como en la última lista de {{ $plantilla['proveedor'] }} ({{ $donde }}). Revise la vista previa antes de seguir.</p>
+                    @else
+                        <p class="mb-2">Se usaron las columnas de la última lista de {{ $plantilla['proveedor'] }} ({{ $donde }}), pero este archivo cambió. Revise:</p>
+                        <ul class="mb-0">
+                            @if ($plantilla['aviso'] !== null)
+                                <li>{{ $plantilla['aviso'] }}</li>
+                            @endif
+                            @if ($plantilla['hojaFalta'] !== null)
+                                <li>La hoja «{{ $plantilla['hojaFalta'] }}» ya no está en el libro: se abrió «{{ $hoja }}». Elija la hoja correcta.</li>
+                            @endif
+                            @foreach ($plantilla['faltan'] as $dato => $mensaje)
+                                <li><strong>{{ $dato }}</strong>: {{ $mensaje }}</li>
+                            @endforeach
+                            @if ($plantilla['desaparecidas'] !== [])
+                                <li>Ya no vienen estas columnas: {{ implode(', ', array_map(fn ($e) => '«'.$e.'»', $plantilla['desaparecidas'])) }}. Revise que los datos sigan donde deben.</li>
+                            @endif
+                            @if ($plantilla['nuevas'] !== [])
+                                <li>Columnas nuevas en esta lista: {{ implode(', ', array_map(fn ($e) => '«'.$e.'»', $plantilla['nuevas'])) }}. Asígnelas si traen alguno de los datos.</li>
+                            @endif
+                            @if ($plantilla['categoriaPerdida'] !== null)
+                                <li>La categoría por defecto de la lista anterior («{{ $plantilla['categoriaPerdida'] }}») ya no se puede usar: elija otra.</li>
+                            @endif
+                        </ul>
+                    @endif
+                </div>
+            @endif
 
             <div class="row g-3 mb-3" style="max-width: 40rem">
                 @if (count($hojas) > 1)
@@ -162,7 +229,9 @@
 
             @if ($columnas !== [])
                 <h2 class="h5 mt-4">¿Qué columna es cada dato?</h2>
-                <p class="text-secondary">Sugerimos algunas por su encabezado: revíselas. Lo que no esté en el archivo, déjelo en «No está».</p>
+                @if ($plantilla === null)
+                    <p class="text-secondary">Sugerimos algunas por su encabezado: revíselas. Lo que no esté en el archivo, déjelo en «No está».</p>
+                @endif
 
                 <div class="row g-3" style="max-width: 56rem">
                     @foreach ($campos as $campo)

@@ -323,6 +323,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 3 | HU-05.2 · qué hace cada fila: análisis en la cola por tramos, emparejar con el maestro (CUM, código, referencias locales), duplicados, y revisión de todo lo que parezca medicamento | ✅ |
 | 3 | HU-05.3 · importar en la cola con las acciones del panel: cada fila en su transacción, nada se pisa si cambió después del análisis, reporte en Excel y listas recientes | ✅ |
 | 3 | HU-05.4 · deshacer una importación en las 24 horas siguientes: retira, devuelve precios y quita códigos con las acciones del panel; lo que cambió o tuvo inventario después no se toca | ✅ |
+| 3 | HU-05.5 · el mapeo de cada proveedor: la última lista importada es su plantilla; la siguiente llega con las columnas por nombre y lo que cambió se señala, no se adivina | ✅ |
 | 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026) | ◐ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |

@@ -3,7 +3,9 @@
 namespace App\Modules\Inventario\Providers;
 
 use App\Modules\Inventario\Consultas\ConsultaInventarioEloquent;
+use App\Modules\Inventario\Consultas\ConsultaProveedoresEloquent;
 use App\Modules\Inventario\Contracts\ConsultaInventario;
+use App\Modules\Inventario\Contracts\ConsultaProveedores;
 use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\AlertaVencimientos;
@@ -24,6 +26,7 @@ class InventarioServiceProvider extends ModuleServiceProvider
     protected function registrarBindings(): void
     {
         $this->app->bind(ConsultaInventario::class, ConsultaInventarioEloquent::class);
+        $this->app->bind(ConsultaProveedores::class, ConsultaProveedoresEloquent::class);
     }
 
     protected function arrancar(): void
