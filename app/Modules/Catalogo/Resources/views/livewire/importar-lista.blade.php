@@ -39,12 +39,21 @@
             </section>
         @endif
     @elseif ($enImportacion)
-        {{-- HU-05.3: la lista se está importando o ya se importó. --}}
-        <section class="cd-tarjeta" aria-labelledby="importacion-titulo" @if ($estado === EstadoImportacion::Importando) wire:poll.2s @endif>
-            <h2 id="importacion-titulo" class="h5">{{ $estado === EstadoImportacion::Importada ? 'Lista importada' : 'Importando la lista' }}</h2>
+        {{-- HU-05.3 y HU-05.4: la lista se está importando, ya se importó, se está deshaciendo o se deshizo. --}}
+        @php
+            $titulo = match ($estado) {
+                EstadoImportacion::Importando => 'Importando la lista',
+                EstadoImportacion::Importada => 'Lista importada',
+                EstadoImportacion::Deshaciendo => 'Deshaciendo la importación',
+                default => 'Importación deshecha',
+            };
+            $trabajando = in_array($estado, [EstadoImportacion::Importando, EstadoImportacion::Deshaciendo], true);
+        @endphp
+        <section class="cd-tarjeta" aria-labelledby="importacion-titulo" @if ($trabajando) wire:poll.2s @endif>
+            <h2 id="importacion-titulo" class="h5">{{ $titulo }}</h2>
             <p><span class="text-secondary">Archivo:</span> <strong>{{ $nombreArchivo }}</strong></p>
 
-            <p class="visually-hidden" role="status" aria-live="polite">{{ $estado === EstadoImportacion::Importada ? 'Importación terminada.' : 'Importando la lista.' }}</p>
+            <p class="visually-hidden" role="status" aria-live="polite">{{ $titulo }}.</p>
 
             @if ($estado === EstadoImportacion::Importando)
                 @if ($errorImportacion !== null)
@@ -58,9 +67,35 @@
                     <p class="text-secondary mt-2 mb-0">Puede cerrar esta pantalla: la lista se sigue importando. La encuentra después en «Listas recientes», al entrar a importar.</p>
                 @endif
                 @error('importar') <div class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
+            @elseif ($estado === EstadoImportacion::Deshaciendo)
+                @if ($errorDeshacer !== null)
+                    <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $errorDeshacer }}</p></div>
+                    <button type="button" class="btn btn-primary btn-lg" wire:click="deshacer" wire:loading.attr="disabled" wire:target="deshacer">Reanudar</button>
+                @else
+                    <label for="avance-deshacer" class="form-label mb-1">
+                        {{ number_format($deshacer['deshechas'] + $deshacer['noSePudo'], 0, ',', '.') }} de {{ number_format($deshacer['total'], 0, ',', '.') }} filas revisadas
+                    </label>
+                    <progress id="avance-deshacer" class="w-100" max="{{ max(1, $deshacer['total']) }}" value="{{ $deshacer['deshechas'] + $deshacer['noSePudo'] }}"></progress>
+                    <p class="text-secondary mt-2 mb-0">Puede cerrar esta pantalla: se sigue deshaciendo.</p>
+                @endif
+                @error('deshacer') <div class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
             @else
+                @if ($estado === EstadoImportacion::Deshecha)
+                    <div class="cd-aviso mb-3">
+                        <p class="mb-0">
+                            @if ($deshacer['deshechas'] === 0)
+                                No se deshizo ninguna fila.
+                            @else
+                                Se deshizo lo que la importación hizo en {{ $deshacer['deshechas'] }} {{ $deshacer['deshechas'] === 1 ? 'fila' : 'filas' }}.
+                            @endif
+                            @if ($deshacer['noSePudo'] > 0)
+                                <strong>{{ $deshacer['noSePudo'] === 1 ? '1 fila no se pudo deshacer' : $deshacer['noSePudo'].' filas no se pudieron deshacer' }}</strong>: el reporte dice por qué.
+                            @endif
+                        </p>
+                    </div>
+                @endif
                 <table class="table mb-3" style="max-width: 36rem">
-                    <caption>Lo que pasó con cada fila</caption>
+                    <caption>{{ $estado === EstadoImportacion::Deshecha ? 'Lo que había hecho la importación, antes de deshacerla' : 'Lo que hizo la importación' }}</caption>
                     <tbody>
                         <tr><th scope="row" class="fw-normal">Productos creados</th><td class="text-end fw-bold">{{ $importacion['creados'] }}</td></tr>
                         <tr><th scope="row" class="fw-normal">Medicamentos activados</th><td class="text-end fw-bold">{{ $importacion['activados'] }}</td></tr>
@@ -74,7 +109,21 @@
                     <button type="button" class="btn btn-primary btn-lg" wire:click="descargarReporte" wire:loading.attr="disabled" wire:target="descargarReporte">Descargar el reporte (Excel)</button>
                     <a href="{{ route('panel.productos.importar') }}" class="btn btn-outline-primary btn-lg">Importar otra lista</a>
                 </div>
-                <p class="text-secondary mt-3 mb-0">El reporte trae primero las filas que no se importaron, con su número en el archivo y el motivo, para corregir solo esas.</p>
+                <p class="text-secondary mt-3 mb-0">El reporte trae primero las filas que no se importaron{{ $estado === EstadoImportacion::Deshecha ? ' o no se pudieron deshacer' : '' }}, con su número en el archivo y el motivo.</p>
+
+                @if ($puedeDeshacer)
+                    <div class="border-top pt-3 mt-4">
+                        <h3 class="h6">¿Se equivocó de archivo o de columnas?</h3>
+                        <p class="mb-2">
+                            Puede deshacer esta importación hasta el {{ $plazoParaDeshacer->locale('es')->translatedFormat('d/m/Y g:i a') }}:
+                            los productos que creó se retiran, los precios que cambió vuelven al anterior y los códigos de barras que asoció se quitan.
+                            Lo que ya tuvo inventario o alguien cambió después no se toca.
+                        </p>
+                        <button type="button" class="btn btn-outline-danger btn-lg" wire:click="deshacer" wire:loading.attr="disabled" wire:target="deshacer"
+                            wire:confirm="¿Deshacer la importación de {{ $nombreArchivo }}? Los productos que creó se retiran y los precios vuelven al anterior.">Deshacer la importación</button>
+                        @error('deshacer') <div class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
+                    </div>
+                @endif
             @endif
         </section>
     @else

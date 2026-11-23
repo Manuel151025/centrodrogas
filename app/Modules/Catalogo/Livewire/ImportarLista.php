@@ -6,6 +6,7 @@ use App\Modules\Catalogo\Actions\AnalizarLista;
 use App\Modules\Catalogo\Actions\CancelarImportacion;
 use App\Modules\Catalogo\Actions\ConfirmarImportacion;
 use App\Modules\Catalogo\Actions\DecidirDuplicados;
+use App\Modules\Catalogo\Actions\DeshacerImportacion;
 use App\Modules\Catalogo\Actions\MapearLista;
 use App\Modules\Catalogo\Actions\ResolverFilaEnRevision;
 use App\Modules\Catalogo\Actions\SubirLista;
@@ -23,6 +24,7 @@ use App\Modules\Catalogo\Importacion\CampoDeLista;
 use App\Modules\Catalogo\Importacion\ColumnaDeLista;
 use App\Modules\Catalogo\Importacion\FilaDeLista;
 use App\Modules\Catalogo\Importacion\VistaPreviaDeLista;
+use App\Modules\Catalogo\Models\Importacion;
 use App\Modules\Shared\Valores\Pesos;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
@@ -105,8 +107,8 @@ final class ImportarLista extends Component
         }
 
         $this->nombreArchivo = $importacion->archivo_nombre;
-        // Importándose o importada: solo se muestra el resultado; el archivo ya no está.
-        if (in_array($importacion->estado, [EstadoImportacion::Importando, EstadoImportacion::Importada], true)) {
+        // Importándose, importada o deshecha: solo se muestra el resultado; el archivo ya no está.
+        if ($importacion->estado->conResultado()) {
             return;
         }
         $this->hojas = $listas->hojas($importacion);
@@ -275,11 +277,27 @@ final class ImportarLista extends Component
         }
     }
 
+    /** Deshace la importación en las 24 horas siguientes, o reanuda una reversión detenida (HU-05.4). */
+    public function deshacer(DeshacerImportacion $deshacer): void
+    {
+        $this->resetErrorBag();
+        if ($this->importacionId === null) {
+            return;
+        }
+        try {
+            $deshacer->handle($this->importacionId, (int) auth()->id());
+        } catch (ListaRechazada $rechazo) {
+            $this->addError('deshacer', $rechazo->getMessage());
+        } catch (AuthorizationException $negado) {
+            $this->addError('deshacer', $negado->getMessage());
+        }
+    }
+
     /** El reporte de la importación, fila por fila (HU-05.3, RF05-05). */
     public function descargarReporte(ReporteDeImportacion $reporte, AnalisisDeLista $analisis): ?StreamedResponse
     {
         $importacion = $this->importacionId === null ? null : $analisis->importacion($this->importacionId);
-        if ($importacion === null || $importacion->estado !== EstadoImportacion::Importada) {
+        if ($importacion === null || ! $importacion->estado->conResultado() || $importacion->estado === EstadoImportacion::Importando) {
             return null;
         }
         $nombre = 'reporte-'.pathinfo($importacion->archivo_nombre, PATHINFO_FILENAME).'.xlsx';
@@ -397,11 +415,17 @@ final class ImportarLista extends Component
             'filasPorLista' => AnalisisDeLista::FILAS_POR_LISTA,
             // Detenida sin error (el worker no vuelve): también se ofrece reanudarla.
             'errorImportacion' => $importacion?->error_importacion
-                ?? ($importacion?->importacionDetenida() ? 'La importación no avanza hace más de diez minutos. Puede reanudarla: sigue donde iba, sin repetir filas. Si vuelve a pasar, avise al desarrollador.' : null),
-            'enImportacion' => in_array($estado, [EstadoImportacion::Importando, EstadoImportacion::Importada], true),
+                ?? ($estado === EstadoImportacion::Importando && $importacion->importacionDetenida() ? 'La importación no avanza hace más de diez minutos. Puede reanudarla: sigue donde iba, sin repetir filas. Si vuelve a pasar, avise al desarrollador.' : null),
+            'enImportacion' => $estado?->conResultado() ?? false,
             // El resumen, solo al terminar: mientras importa, la pantalla se refresca cada dos segundos.
-            'importacion' => $estado === EstadoImportacion::Importada ? $reporte->resumen($importacion->id) : null,
+            'importacion' => in_array($estado, [EstadoImportacion::Importada, EstadoImportacion::Deshecha], true) ? $reporte->resumen($importacion->id) : null,
             'filasConResultado' => $estado === EstadoImportacion::Importando ? $analisis->conResultado($importacion->id) : 0,
+            // Solo si dejó algo que deshacer: la acción también lo exige.
+            'puedeDeshacer' => $importacion !== null && $importacion->sePuedeDeshacer() && $reporte->resumenDeshacer($importacion->id)['total'] > 0,
+            'plazoParaDeshacer' => $importacion?->terminado_at?->addHours(Importacion::PLAZO_PARA_DESHACER),
+            'errorDeshacer' => $importacion?->error_deshacer
+                ?? ($estado === EstadoImportacion::Deshaciendo && $importacion->importacionDetenida() ? 'Deshacer la importación no avanza hace más de diez minutos. Puede reanudarlo: sigue donde iba, sin repetir filas. Si vuelve a pasar, avise al desarrollador.' : null),
+            'deshacer' => in_array($estado, [EstadoImportacion::Deshaciendo, EstadoImportacion::Deshecha], true) ? $reporte->resumenDeshacer($importacion->id) : null,
             'recientes' => $importacion === null ? $listas->recientes() : collect(),
             'totalFilas' => $importacion === null ? 0 : (int) $importacion->filas_analizadas,
         ])->layout('components.layouts.panel', ['titulo' => 'Importar una lista de productos']);

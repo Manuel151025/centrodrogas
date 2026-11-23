@@ -5,14 +5,15 @@ namespace App\Modules\Catalogo\Jobs;
 use App\Modules\Catalogo\Consultas\ReporteDeImportacion;
 use App\Modules\Catalogo\Enums\EstadoImportacion;
 use App\Modules\Catalogo\Enums\ResultadoDeFila;
+use App\Modules\Catalogo\Importacion\FilaPorFila;
 use App\Modules\Catalogo\Importacion\ImportadorDeFilas;
 use App\Modules\Catalogo\Models\Importacion;
 use App\Modules\Catalogo\Models\ImportacionFila;
 use App\Support\Auditoria\Bitacora;
+use App\Support\Autorizacion\Firmante;
 use App\Support\Tenancy\DrogueriaActual;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\DetectsConcurrencyErrors;
-use Illuminate\Database\DetectsLostConnections;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -26,15 +27,14 @@ use Throwable;
  * - **Por tramos encadenados**, como el análisis: cada job importa hasta
  *   FILAS_POR_JOB filas sin resultado, o lo que alcance en `$segundos`
  *   (lejos del `timeout`), y deja el siguiente.
- * - **Cada fila es una transacción**, con la fila bloqueada: el producto, su
- *   código de barras y el resultado quedan juntos o no queda nada. Una fila
- *   con resultado no se vuelve a tocar, así que dos jobs de la misma lista a
- *   la vez (una reanudación mientras el anterior seguía) no la importan dos
- *   veces: el segundo espera la fila y la encuentra hecha.
+ * - **Cada fila es una transacción** (FilaPorFila), con la fila bloqueada:
+ *   el producto, su código de barras y el resultado quedan juntos o no queda
+ *   nada. Una fila con resultado no se vuelve a tocar, así que dos jobs de la
+ *   misma lista a la vez (una reanudación mientras el anterior seguía) no la
+ *   importan dos veces.
  * - **Un error del sistema en una fila no detiene la lista:** la fila queda
- *   «no se pudo importar» y se sigue con las demás. Solo los pasajeros (un
- *   deadlock, una espera de bloqueo, la conexión que se cayó) detienen el job,
- *   que se reintenta y repite la fila.
+ *   «no se pudo importar» y se sigue con las demás. Solo los pasajeros
+ *   detienen el job, que se reintenta y repite la fila.
  * - **Si el worker se cae** (un despliegue), el job vuelve a la cola cuando
  *   vence el `retry_after` y sigue donde iba: hasta `tries` intentos. Después,
  *   la importación queda detenida con un mensaje y se reanuda desde la
@@ -47,7 +47,7 @@ use Throwable;
  */
 final class ImportarListaJob implements ShouldQueue
 {
-    use DetectsConcurrencyErrors, DetectsLostConnections, Queueable;
+    use Queueable;
 
     public int $tries = 3;
 
@@ -65,7 +65,7 @@ final class ImportarListaJob implements ShouldQueue
         public readonly int $drogueriaId,
     ) {}
 
-    public function handle(DrogueriaActual $drogueria, ImportadorDeFilas $importador, Bitacora $bitacora, ReporteDeImportacion $reporte): void
+    public function handle(DrogueriaActual $drogueria, Firmante $firmante, ImportadorDeFilas $importador, FilaPorFila $filas, Bitacora $bitacora, ReporteDeImportacion $reporte): void
     {
         $drogueria->establecer($this->drogueriaId);
 
@@ -73,12 +73,30 @@ final class ImportarListaJob implements ShouldQueue
         if ($importacion === null || $importacion->estado !== EstadoImportacion::Importando) {
             return;
         }
+        // Quien la confirmó ya no puede (se desactivó, cambió de rol): se detiene y otro administrador la reanuda.
+        try {
+            $firmante->exigir((int) $importacion->confirmado_por, 'Quien confirmó la importación ya no puede importar listas.', 'productos.crear', 'precios.editar');
+        } catch (AuthorizationException $negado) {
+            $this->fail($negado);
+
+            return;
+        }
 
         $inicio = hrtime(true);
         $ids = ImportacionFila::query()->where('importacion_id', $importacion->id)->whereNull('resultado')
             ->orderBy('numero')->limit(self::FILAS_POR_JOB)->pluck('id');
         foreach ($ids as $id) {
-            $this->importarFila($id, $importacion, $importador);
+            $filas->procesar(
+                $importacion->id,
+                'importar',
+                $id,
+                fn (ImportacionFila $fila): bool => $fila->resultado === null,
+                fn (ImportacionFila $fila) => $importador->importar($fila, $importacion),
+                fn (ImportacionFila $fila) => $fila->forceFill([
+                    'resultado' => ResultadoDeFila::Fallo,
+                    'mensaje' => 'No se pudo importar por un error del sistema. Si se repite, avise al desarrollador.',
+                ])->save(),
+            );
             if ((hrtime(true) - $inicio) / 1e9 > $this->segundos) {
                 break;
             }
@@ -99,45 +117,15 @@ final class ImportarListaJob implements ShouldQueue
     {
         app(DrogueriaActual::class)->establecer($this->drogueriaId);
         Importacion::query()->whereKey($this->importacionId)->where('estado', EstadoImportacion::Importando->value)
-            ->update(['error_importacion' => 'La importación se detuvo por un error del sistema. Puede reanudarla: sigue donde iba, sin repetir filas. Si vuelve a pasar, avise al desarrollador.', 'updated_at' => now()]);
+            ->update(['error_importacion' => $error instanceof AuthorizationException
+                ? 'La importación se detuvo: quien la confirmó ya no puede importar listas. Otro administrador puede reanudarla.'
+                : 'La importación se detuvo por un error del sistema. Puede reanudarla: sigue donde iba, sin repetir filas. Si vuelve a pasar, avise al desarrollador.', 'updated_at' => now()]);
         // La clase y el código, no el mensaje: si fue un error de SQL, el mensaje lleva los valores.
         Log::error('La importación de una lista de productos se detuvo.', [
             'importacion_id' => $this->importacionId,
             'error' => $error === null ? null : $error::class,
             'codigo' => $error?->getCode(),
         ]);
-    }
-
-    private function importarFila(int $id, Importacion $importacion, ImportadorDeFilas $importador): void
-    {
-        try {
-            DB::transaction(function () use ($id, $importacion, $importador): void {
-                $fila = ImportacionFila::query()->lockForUpdate()->find($id);
-                if ($fila !== null && $fila->resultado === null) {
-                    $importador->importar($fila, $importacion);
-                }
-            });
-        } catch (Throwable $error) {
-            if ($this->causedByConcurrencyError($error) || $this->causedByLostConnection($error)) {
-                throw $error;
-            }
-            // Lo que hizo la fila ya se deshizo con su transacción: queda como fallo, y se sigue.
-            Log::error('Una fila de una lista de productos no se pudo importar.', [
-                'importacion_id' => $importacion->id,
-                'fila_id' => $id,
-                'error' => $error::class,
-                'codigo' => $error->getCode(),
-            ]);
-            DB::transaction(function () use ($id): void {
-                $fila = ImportacionFila::query()->lockForUpdate()->find($id);
-                if ($fila !== null && $fila->resultado === null) {
-                    $fila->forceFill([
-                        'resultado' => ResultadoDeFila::Fallo,
-                        'mensaje' => 'No se pudo importar por un error del sistema. Si se repite, avise al desarrollador.',
-                    ])->save();
-                }
-            });
-        }
     }
 
     private function terminar(Importacion $importacion, Bitacora $bitacora, ReporteDeImportacion $reporte): void

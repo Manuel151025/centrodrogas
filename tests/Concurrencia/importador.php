@@ -1,16 +1,18 @@
 <?php
 
 /*
- * Un worker importando una lista (ImportarListaJob), en su propio proceso PHP
- * y con su propia conexión a MySQL. Lo lanza ImportacionConcurrenteTest; no
- * se corre a mano.
+ * Un worker importando una lista (ImportarListaJob) o deshaciéndola
+ * (DeshacerImportacionJob), en su propio proceso PHP y con su propia conexión
+ * a MySQL. Lo lanza ImportacionConcurrenteTest; no se corre a mano.
  *
- * Argumentos: droguería, importación e instante de arranque (microtime).
- * Todos esperan el mismo arranque, para competir por las mismas filas.
+ * Argumentos: droguería, importación, instante de arranque (microtime) y
+ * «importar» o «deshacer». Todos esperan el mismo arranque, para competir por
+ * las mismas filas.
  *
  * Imprime «ok», o «error: …».
  */
 
+use App\Modules\Catalogo\Jobs\DeshacerImportacionJob;
 use App\Modules\Catalogo\Jobs\ImportarListaJob;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +22,7 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-[, $drogueriaId, $importacionId, $arranque] = $argv;
+[, $drogueriaId, $importacionId, $arranque, $que] = $argv;
 
 if (! str_contains((string) DB::connection()->getDatabaseName(), '_testing')) {
     fwrite(STDERR, 'El importador de prueba solo corre contra una base de pruebas.');
@@ -36,7 +38,10 @@ while (microtime(true) < (float) $arranque) {
 }
 
 try {
-    app()->call([new ImportarListaJob((int) $importacionId, (int) $drogueriaId), 'handle']);
+    $job = $que === 'deshacer'
+        ? new DeshacerImportacionJob((int) $importacionId, (int) $drogueriaId)
+        : new ImportarListaJob((int) $importacionId, (int) $drogueriaId);
+    app()->call([$job, 'handle']);
     echo 'ok';
 } catch (Throwable $e) {
     echo 'error: '.$e::class.': '.$e->getMessage();

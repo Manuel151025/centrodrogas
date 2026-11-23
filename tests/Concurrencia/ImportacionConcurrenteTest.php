@@ -2,8 +2,10 @@
 
 use App\Modules\Catalogo\Actions\AnalizarLista;
 use App\Modules\Catalogo\Actions\ConfirmarImportacion;
+use App\Modules\Catalogo\Actions\DeshacerImportacion;
 use App\Modules\Catalogo\Actions\MapearLista;
 use App\Modules\Catalogo\Actions\SubirLista;
+use App\Modules\Catalogo\Enums\ResultadoDeDeshacer;
 use App\Modules\Catalogo\Enums\ResultadoDeFila;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\ImportacionFila;
@@ -68,7 +70,7 @@ it('dos workers con la misma lista a la vez: cada producto se crea o cambia una 
     $antes = ($this->deadlocks)();
     $arranque = (string) (microtime(true) + 3);
     $procesos = array_map(fn (): Process => tap(new Process(
-        [PHP_BINARY, base_path('tests/Concurrencia/importador.php'), (string) $this->drogueria->id, (string) $importacion->id, $arranque],
+        [PHP_BINARY, base_path('tests/Concurrencia/importador.php'), (string) $this->drogueria->id, (string) $importacion->id, $arranque, 'importar'],
         base_path(), $this->entorno, null, 120,
     ))->start(), range(1, 2));
     $salidas = array_map(fn (Process $p): string => trim(tap($p)->wait()->getOutput()), $procesos);
@@ -80,5 +82,38 @@ it('dos workers con la misma lista a la vez: cada producto se crea o cambia una 
         ->and(RegistroAuditoria::query()->where('accion', 'producto.precio_cambiado')->count())->toBe($cambian)
         ->and(ImportacionFila::query()->where('importacion_id', $importacion->id)->where('resultado', ResultadoDeFila::Hecho->value)->count())->toBe($cambian + $nuevos)
         ->and(RegistroAuditoria::query()->where('accion', 'importacion.terminada')->count())->toBe(1)
+        ->and(($this->deadlocks)() - $antes)->toBe(0);
+});
+
+it('dos workers deshaciendo la misma importación a la vez: cada fila se deshace una vez (HU-05.4)', function () {
+    $cambian = 20;
+    $lineas = '';
+    foreach (range(1, $cambian) as $i) {
+        Producto::factory()->create(['categoria_id' => $this->panales->id, 'nombre' => "Toallas {$i}", 'marca' => null, 'presentacion' => null, 'precio' => '8000.00']);
+        $lineas .= "Toallas {$i};8900;Pañales\n";
+    }
+    $ruta = tempnam(sys_get_temp_dir(), 'lista');
+    file_put_contents($ruta, 'Descripción;Precio de venta;Categoría
+'.$lineas);
+    $importacion = app(SubirLista::class)->handle($ruta, 'lista.csv', $this->administrador->id);
+    app(MapearLista::class)->handle($importacion->id, 'CSV', 1, ['nombre' => 0, 'precio' => 1, 'categoria' => 2], null, $this->administrador->id);
+    app(AnalizarLista::class)->handle($importacion->id, $this->administrador->id);
+    app(ConfirmarImportacion::class)->handle($importacion->id, $this->administrador->id);
+    Queue::fake();
+    app(DeshacerImportacion::class)->handle($importacion->id, $this->administrador->id);
+
+    $antes = ($this->deadlocks)();
+    $arranque = (string) (microtime(true) + 3);
+    $procesos = array_map(fn (): Process => tap(new Process(
+        [PHP_BINARY, base_path('tests/Concurrencia/importador.php'), (string) $this->drogueria->id, (string) $importacion->id, $arranque, 'deshacer'],
+        base_path(), $this->entorno, null, 120,
+    ))->start(), range(1, 2));
+    $salidas = array_map(fn (Process $p): string => trim(tap($p)->wait()->getOutput()), $procesos);
+
+    expect($salidas)->toBe(['ok', 'ok'])
+        ->and(Producto::query()->where('precio', '8000.00')->count())->toBe($cambian)
+        ->and(RegistroAuditoria::query()->where('accion', 'producto.precio_cambiado')->count())->toBe(2 * $cambian)
+        ->and(ImportacionFila::query()->where('importacion_id', $importacion->id)->where('deshecho', ResultadoDeDeshacer::Deshecha->value)->count())->toBe($cambian)
+        ->and(RegistroAuditoria::query()->where('accion', 'importacion.deshecha')->count())->toBe(1)
         ->and(($this->deadlocks)() - $antes)->toBe(0);
 });

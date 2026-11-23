@@ -19,6 +19,9 @@ class Importacion extends Model
     /** Minutos sin avanzar tras los que un análisis se da por detenido. */
     public const SIN_AVANCE = 10;
 
+    /** Horas después de terminada en las que una importación se puede deshacer (HU-05.4, RF05-11). */
+    public const PLAZO_PARA_DESHACER = 24;
+
     protected $table = 'importaciones';
 
     protected function casts(): array
@@ -33,6 +36,8 @@ class Importacion extends Model
             'analisis' => 'integer',
             'confirmado_at' => 'immutable_datetime',
             'terminado_at' => 'immutable_datetime',
+            'deshacer_at' => 'immutable_datetime',
+            'deshecha_at' => 'immutable_datetime',
         ];
     }
 
@@ -48,11 +53,22 @@ class Importacion extends Model
             && $this->updated_at->lt(now()->subMinutes(self::SIN_AVANCE));
     }
 
-    /** Lo mismo para la importación (HU-05.3): cada tramo importado toca `updated_at`. */
+    /**
+     * Lo mismo para importarla (HU-05.3) o deshacerla (HU-05.4): cada tramo
+     * toca `updated_at`.
+     */
     public function importacionDetenida(): bool
     {
-        return $this->estado === EstadoImportacion::Importando
+        return in_array($this->estado, [EstadoImportacion::Importando, EstadoImportacion::Deshaciendo], true)
             && $this->updated_at !== null
             && $this->updated_at->lt(now()->subMinutes(self::SIN_AVANCE));
+    }
+
+    /** Importada hace menos de 24 horas, y sin deshacer (HU-05.4). */
+    public function sePuedeDeshacer(): bool
+    {
+        return $this->estado === EstadoImportacion::Importada
+            && $this->terminado_at !== null
+            && $this->terminado_at->gt(now()->subHours(self::PLAZO_PARA_DESHACER));
     }
 }

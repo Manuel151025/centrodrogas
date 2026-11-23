@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.33 · **Fecha:** 23 de noviembre de 2026 · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.34 · **Fecha:** 23 de noviembre de 2026 · *v2.34: deshacer una importación en las 24 horas siguientes (HU-05.4, §6.4)* · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -1025,6 +1025,70 @@ importaciones                          -- gana: confirmado_por, confirmado_at, t
 | 1 | El proveedor de la lista no se registra (criterio 4): no hay todavía cómo elegirlo | Con HU-05.5 (plantillas por proveedor) | — |
 | 2 | Dentro de la transacción de la fila, los reintentos internos de las acciones (el slug de `CrearProductoNoFarmaceutico`, el deadlock de `ActivarProductoDesdeMaestro`) no corren: una carrera con el panel en el mismo instante se vuelve un error pasajero que repite el job, o una fila «no se pudo importar» | Si se nota | — |
 | 3 | Al importar, una fila `crear` que no pasó por revisión solo vuelve a mirar los parecidos exactos, no la regla de comienzo de palabra: si el maestro cambia entre el análisis y la importación, ese caso pasaría (S3-1, probabilidad baja) | Con la primera lista real | — |
+
+**Cómo quedó deshacer una importación (HU-05.4)** *(v2.34, sprint 3)*. RF05-11; riesgo S3-2.
+
+```sql
+importacion_filas                      -- gana: precio_anterior_antes (decimal 12,2), version_importada,
+                                       --        deshecho (deshecha|no_se_pudo), mensaje_deshacer
+importaciones                          -- gana: deshecha_por, deshacer_at, deshecha_at, error_deshacer,
+                                       --        deshacer_correlation_id
+                                       -- estados: … importada → deshaciendo → deshecha
+```
+
+- **Cuándo:** solo una importación `importada` hace menos de 24 horas, contadas desde que **terminó** (`Importacion::sePuedeDeshacer`, `PLAZO_PARA_DESHACER`; a las 24 horas justas ya no), y solo si dejó algo que deshacer. Una ya deshecha no se deshace otra vez, y una que todavía se importa tampoco.
+  - La pide el administrador (`productos.editar` y `precios.editar`) con `DeshacerImportacion`. Pone `deshaciendo`, anota quién, cuándo y el `correlation_id` de la petición, y encola el job en la misma transacción.
+  - Una reversión detenida se reanuda pidiéndola otra vez. **Reanudar no mira el plazo**: termina lo que se pidió a tiempo, y lo que cambió entre medio no se toca (abajo).
+- **La cola** (`DeshacerImportacionJob`) va como la importación: en tramos, cada fila en su transacción con la fila bloqueada, y un error del sistema en una fila no detiene las demás.
+  - Esa parte vive en **`Importacion\FilaPorFila`**, compartida con `ImportarListaJob`. Es el segundo caso, y se abstrajo entonces; al log van la importación, el paso y la fila.
+  - Solo recorre las filas en las que la importación dejó algo (`scopeParaDeshacer`) y que no se han deshecho: deshacer dos veces es deshacer una (criterio 4).
+  - `tests/Concurrencia/ImportacionConcurrenteTest.php` lo prueba también con dos procesos deshaciendo a la vez: sin la revisión dentro del bloqueo, el segundo deja filas como «no se pudo».
+  - **Todo lo que hace lleva el `correlation_id` de la petición que la pidió**, también si se reanudó desde otra: el job lo pone en el Context.
+  - **Si quien la pidió ya no puede** (se desactivó, cambió de rol), el job se detiene antes de tocar nada, sin reintentos, con un mensaje. Otro administrador la reanuda y firma desde ahí; la bitácora guarda a los dos. *La importación (HU-05.3) quedó igual: quien la reanuda firma lo que falta.*
+- **Qué deshace cada fila** (`Importacion\DeshacedorDeFilas`), con las acciones del panel:
+  - **Un producto que creó o activó** se retira (`RetirarProducto`, HU-04.9). Un medicamento que la importación reactivó vuelve a quedar retirado.
+  - **Un precio que cambió** vuelve al anterior, con el precio tachado que la importación ahora guarda en `precio_anterior_antes` (`CambiarPrecio`, con R05 y la bitácora).
+  - **Un código de barras que asoció** se quita (`QuitarCodigoDeBarras`), si sigue siendo el que asoció: apunta al mismo producto, o a su maestro en un medicamento (`CodigoBarras::destinoDe`, una sola definición con `AsociarCodigoDeBarras`), y no se volvió a asociar después. Si cambió, se deja y la fila lo dice.
+  - **Primero la acción que se puede rechazar y al final el código:** un rechazo llega antes de cambiar nada, y la fila se deshace entera o nada. *La revisión encontró que el código se quitaba antes de intentar el retiro.*
+- **Lo que cambió después de la importación no se toca:**
+  - Cada fila guarda la `version` en que la importación dejó el producto (`version_importada`). Deshacer se la pasa a `RetirarProducto` y `CambiarPrecio`: si alguien lo cambió, publicó o le abrió una promoción después, su bloqueo optimista lo rechaza y la fila sale «no se pudo deshacer». La regla vive en un solo lugar, el de las acciones.
+  - *La revisión encontró que solo se comparaba el precio: un producto creado y luego publicado se retiraba, y una promoción abierta después con el mismo precio se pisaba.*
+  - Tampoco se retira un producto con **movimientos de inventario desde que se confirmó la importación**: un contrato nuevo de Inventario, `ConsultaInventario::conMovimientosDesde`, y todo lote nace con su movimiento de entrada. *Desviación del criterio 2, que decía «lotes o movimientos» sin fecha:* un medicamento reactivado trae los lotes de antes de retirarse, y contándolos nunca se podría devolver a como estaba.
+  - Las filas importadas antes de esta historia no tienen `version_importada` ni el tachado anterior: no se tocan, y la fila lo dice.
+- **La bitácora** registra:
+  - `importacion.deshacer` (o `deshacer_reanudado`), con quién;
+  - cada retiro, precio y código, de la acción del panel que los hizo;
+  - `importacion.deshecha`, con cuántas filas se deshicieron y cuántas no, en la misma transacción que la marca, una sola vez.
+- **El reporte** de una importación deshecha suma dos columnas, «Al deshacer» y su motivo, y pone primero las filas que no se pudieron deshacer.
+- **La pantalla:**
+  - En una importada dentro del plazo y con algo que deshacer, aparece «¿Se equivocó de archivo o de columnas?», con la hora límite, lo que hace y lo que no toca, y el botón «Deshacer la importación» con confirmación.
+  - Mientras deshace, muestra el avance; detenida, el motivo y «Reanudar».
+  - Al terminar, cuántas filas se deshicieron y cuántas no, y lo que había hecho la importación antes de deshacerla.
+  - Pasado el plazo no se ofrece.
+- **Revisión con contexto limpio:** encontró 14 puntos.
+  - Corregidos con su prueba y su mutación:
+    - el producto cambiado después que se retiraba;
+    - la promoción que se pisaba;
+    - el código quitado antes de un retiro rechazado;
+    - la regla del destino del código en dos lugares;
+    - el `correlation_id` que cambiaba al reanudar;
+    - el firmante fijo y la autorización negada que cerraba la reversión;
+    - el código vuelto a asociar;
+    - las pruebas del plazo, de «dos veces» y de la pantalla deshaciendo;
+    - los textos (cero filas, nada que deshacer, una deshecha que parecía vigente, «todavía se importa»);
+    - el log de `FilaPorFila`.
+  - Quedan los pendientes de abajo.
+- **Mutaciones:** 37.
+  - Equivalente, y quitada: la transacción dentro de cada fila al deshacer, porque el orden ya garantiza que un rechazo llegue antes de cambiar nada.
+  - Las demás sobrevivientes mostraron pruebas que faltaban: el plazo exacto con el reloj congelado, el código vuelto a asociar al mismo producto, las cero filas y la revisión dentro del bloqueo, que solo se ve con dos procesos.
+
+**Pendientes de HU-05.4:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Publicar un producto después de importarlo también le sube la `version`: deshacer ya no lo retira («alguien lo cambió»). Es el lado seguro, pero si el propietario publica en seguida lo que importa, deshacer servirá poco para los productos nuevos | Con la primera lista real | Propietario |
+| 2 | Una recepción simultánea a la reversión puede dejar un producto retirado con un lote nuevo: la misma carrera que ya acepta `RetirarProducto` (doc 07 #25) | Si pasa | — |
+| 3 | La prueba del `correlation_id` corre con la cola `sync`: que el Context viaje en la carga del job de la cola `database` es el mecanismo estándar de Laravel, y además el job lo vuelve a poner desde la importación | — | — |
 
 **Cómo quedó la clasificación del regente (HU-03.2)** *(v2.12, sprint 2)*. La primera pantalla del panel: `/panel/maestro` (cola), `/panel/maestro/{id}` (ficha) y `/panel/maestro/control-especial` (lista).
 

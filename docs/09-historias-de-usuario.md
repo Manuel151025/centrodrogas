@@ -402,7 +402,7 @@ Al leer el doc 04 con lo construido en el sprint 2 aparecen dos restricciones qu
 | 1 | HU-05.1 · Subir una lista y ver cómo quedaría | M |
 | 2 | HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar | L |
 | 3 | HU-05.3 · Importar en segundo plano, con reporte de errores ✅ | M |
-| 4 | HU-05.4 · Deshacer una importación en las 24 horas siguientes | M |
+| 4 | HU-05.4 · Deshacer una importación en las 24 horas siguientes ✅ | M |
 | 5 | HU-05.5 · Recordar el mapeo de cada proveedor | S |
 | 6 | HU-05.6 · Dar de alta con la cámara del celular | L |
 | 7 | HU-05.7 · Inventario inicial, lote por lote | L |
@@ -497,7 +497,13 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### HU-05.4 · Deshacer una importación en las 24 horas siguientes
+### HU-05.4 · Deshacer una importación en las 24 horas siguientes ✅
+
+*Hecha el 23 de noviembre de 2026 (doc 03 §6.4). La revisión con contexto limpio encontró 14 puntos; los de fondo quedaron corregidos antes del commit. Desviaciones decididas al construirla:*
+- *«Alguien lo cambió después» es cualquier cambio al producto (su `version`), no solo el precio: también publicarlo o abrirle una promoción. Es el lado seguro; si el propietario publica en seguida lo que importa, se conversa (doc 03, pendiente #1).*
+- *«Lotes o movimientos» se cuenta desde la importación: un medicamento que la importación reactivó vuelve a quedar retirado aunque traiga lotes de antes.*
+- *El plazo se cuenta desde que la importación terminó. Una reversión pedida a tiempo que se detiene se puede reanudar después del plazo.*
+- *Una importación que no dejó nada que deshacer no lo ofrece, y las importadas antes de esta historia no se deshacen.*
 
 **Como** administrador, **quiero** deshacer una importación entera si me equivoqué de archivo o de mapeo, **para** no corregir cientos de productos a mano.
 

@@ -27,6 +27,29 @@ class CodigoBarras extends Model
         ];
     }
 
+    /**
+     * A qué apunta el código de un producto: un medicamento, a su maestro
+     * (el código es de la presentación, no de la ficha de la droguería); lo
+     * demás, al producto. Una sola definición para asociarlo (HU-03.4) y para
+     * quitarlo al deshacer una importación (HU-05.4).
+     *
+     * @return array{catalogo_maestro_id: ?int, producto_id: ?int}
+     */
+    public static function destinoDe(Producto $producto): array
+    {
+        return $producto->esMedicamento()
+            ? ['catalogo_maestro_id' => $producto->catalogo_maestro_id, 'producto_id' => null]
+            : ['catalogo_maestro_id' => null, 'producto_id' => $producto->id];
+    }
+
+    /** Si este código apunta a ese producto (a su maestro, en un medicamento). */
+    public function apuntaA(Producto $producto): bool
+    {
+        $destino = self::destinoDe($producto);
+
+        return $this->catalogo_maestro_id === $destino['catalogo_maestro_id'] && $this->producto_id === $destino['producto_id'];
+    }
+
     public function maestro(): BelongsTo
     {
         return $this->belongsTo(CatalogoMaestro::class, 'catalogo_maestro_id');

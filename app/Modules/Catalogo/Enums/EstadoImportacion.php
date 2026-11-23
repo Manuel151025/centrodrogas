@@ -8,7 +8,8 @@ namespace App\Modules\Catalogo\Enums;
  * borrador → analizando → analizada, o fallida si el análisis no terminó.
  * Cambiar el mapeo de una analizada la devuelve a borrador. Cancelar se puede
  * mientras no se haya importado. Confirmarla (HU-05.3): importando →
- * importada. La reversión (HU-05.4) agrega el suyo.
+ * importada. Deshacerla en las 24 horas siguientes (HU-05.4): deshaciendo →
+ * deshecha.
  */
 enum EstadoImportacion: string
 {
@@ -19,6 +20,8 @@ enum EstadoImportacion: string
     case Cancelada = 'cancelada';
     case Importando = 'importando';
     case Importada = 'importada';
+    case Deshaciendo = 'deshaciendo';
+    case Deshecha = 'deshecha';
 
     /** Para la lista de listas recientes. */
     public function etiqueta(): string
@@ -31,7 +34,19 @@ enum EstadoImportacion: string
             self::Cancelada => 'Cancelada',
             self::Importando => 'Importándose',
             self::Importada => 'Importada',
+            self::Deshaciendo => 'Deshaciéndose',
+            self::Deshecha => 'Deshecha',
         };
+    }
+
+    /**
+     * Se está importando, se importó, se está deshaciendo o se deshizo: la
+     * pantalla solo muestra el resultado, el archivo ya no hace falta y no
+     * se cancela ni lo limpia la tarea diaria.
+     */
+    public function conResultado(): bool
+    {
+        return in_array($this, [self::Importando, self::Importada, self::Deshaciendo, self::Deshecha], true);
     }
 
     /** Se puede volver a mapear, analizar o cancelar. */

@@ -65,7 +65,7 @@ final class ListasSubidas
             return null;
         }
         // Una que se está importando o ya se importó se abre para ver su resultado (HU-05.3): ya no tiene archivo.
-        if (in_array($importacion->estado, [EstadoImportacion::Importando, EstadoImportacion::Importada], true)) {
+        if ($importacion->estado->conResultado()) {
             return $importacion;
         }
 

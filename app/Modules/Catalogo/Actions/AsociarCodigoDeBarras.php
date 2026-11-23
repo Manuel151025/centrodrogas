@@ -41,9 +41,7 @@ final class AsociarCodigoDeBarras
         }
 
         $producto = Producto::query()->with('maestro')->find($productoId) ?? throw CodigoRechazado::productoAjeno();
-        $destino = $producto->esMedicamento()
-            ? ['catalogo_maestro_id' => $producto->catalogo_maestro_id, 'producto_id' => null]
-            : ['catalogo_maestro_id' => null, 'producto_id' => $producto->id];
+        $destino = CodigoBarras::destinoDe($producto);
 
         try {
             return DB::transaction(function () use ($codigo, $destino, $userId): CodigoBarras {

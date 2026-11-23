@@ -33,4 +33,16 @@ interface ConsultaInventario
      * @return array<int, int> [producto_id => unidades]
      */
     public function bloqueadas(array $productoIds): array;
+
+    /**
+     * Los productos de la lista con algún movimiento de inventario desde
+     * `$desde`, en la droguería actual. Todo lote nace con su movimiento de
+     * entrada, así que cuenta también un lote nuevo. Deshacer una importación
+     * no retira un producto que ya tuvo inventario después de importarse
+     * (HU-05.4): lo inmutable no se borra.
+     *
+     * @param  list<int>  $productoIds
+     * @return list<int>
+     */
+    public function conMovimientosDesde(array $productoIds, DateTimeImmutable $desde): array;
 }

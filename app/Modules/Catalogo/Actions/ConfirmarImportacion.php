@@ -50,12 +50,10 @@ final class ConfirmarImportacion
             }
 
             if (! $reanudar) {
-                $importacion->forceFill([
-                    'estado' => EstadoImportacion::Importando,
-                    'confirmado_por' => $userId,
-                    'confirmado_at' => now(),
-                ]);
+                $importacion->forceFill(['estado' => EstadoImportacion::Importando, 'confirmado_at' => now()]);
             }
+            // Quien la reanuda firma lo que falta: quien la confirmó puede ya no poder (la bitácora guarda a los dos).
+            $importacion->forceFill(['confirmado_por' => $userId]);
             $importacion->forceFill(['error_importacion' => null])->save();
 
             $this->bitacora->registrar($reanudar ? 'importacion.reanudada' : 'importacion.confirmada', $userId, 'importacion', $importacion->id, despues: [

@@ -32,6 +32,7 @@ use App\Support\Auditoria\Bitacora;
 use App\Support\Auditoria\RegistroAuditoria;
 use App\Support\Tenancy\Drogueria;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Queue\Job as QueueJob;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -383,7 +384,9 @@ describe('confirmar y reanudar', function () {
         $otro = ($this->nuevoAdministrador)();
         app(ConfirmarImportacion::class)->handle($importacion->id, $otro->id);
 
-        expect($importacion->fresh()->confirmado_por)->toBe($this->administrador->id)
+        // Desde la reanudación firma quien la reanudó; la bitácora guarda a los dos.
+        expect($importacion->fresh()->confirmado_por)->toBe($otro->id)
+            ->and(RegistroAuditoria::query()->where('accion', 'importacion.confirmada')->sole()->user_id)->toBe($this->administrador->id)
             ->and(RegistroAuditoria::query()->where('accion', 'importacion.reanudada')->sole()->user_id)->toBe($otro->id);
         Queue::assertPushed(ImportarListaJob::class, 2);
     });
@@ -696,4 +699,27 @@ it('desde la pantalla: las listas recientes llevan a su resultado, sin las cance
         ->assertSee('Importada')
         ->assertSee(route('panel.productos.importar', ['lista' => $importada->id]))
         ->assertDontSee(route('panel.productos.importar', ['lista' => $cancelada->id]));
+});
+
+it('si quien confirmó ya no puede importar, la importación se detiene sin tocar nada y otro administrador la reanuda', function () {
+    $importacion = ($this->analizar)(';;Pañales etapa 3;;45900;Pañales
+');
+    Queue::fake();
+    app(ConfirmarImportacion::class)->handle($importacion->id, $this->administrador->id);
+    $this->administrador->forceFill(['activo' => false])->save();
+
+    $job = new ImportarListaJob($importacion->id, $this->drogueria->id);
+    $enLaCola = Mockery::mock(QueueJob::class);
+    $enLaCola->shouldReceive('fail')->once()->with(Mockery::type(AuthorizationException::class));
+    $job->setJob($enLaCola);
+    app()->call([$job, 'handle']);
+    $job->failed(new AuthorizationException('negado'));
+
+    expect(Producto::count())->toBe(0)
+        ->and($importacion->fresh()->error_importacion)->toContain('Otro administrador puede reanudarla');
+
+    $otro = ($this->nuevoAdministrador)();
+    app(ConfirmarImportacion::class)->handle($importacion->id, $otro->id);
+    ($this->correrJob)($importacion);
+    expect(RegistroAuditoria::query()->where('accion', 'producto.creado')->sole()->user_id)->toBe($otro->id);
 });

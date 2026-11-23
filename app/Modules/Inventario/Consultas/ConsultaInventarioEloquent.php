@@ -5,6 +5,7 @@ namespace App\Modules\Inventario\Consultas;
 use App\Modules\Inventario\Contracts\ConsultaInventario;
 use App\Modules\Inventario\Enums\EstadoLote;
 use App\Modules\Inventario\Models\Lote;
+use App\Modules\Inventario\Models\MovimientoInventario;
 use DateTimeImmutable;
 
 final class ConsultaInventarioEloquent implements ConsultaInventario
@@ -52,5 +53,17 @@ final class ConsultaInventarioEloquent implements ConsultaInventario
         }
 
         return $resultado;
+    }
+
+    public function conMovimientosDesde(array $productoIds, DateTimeImmutable $desde): array
+    {
+        if ($productoIds === []) {
+            return [];
+        }
+
+        return MovimientoInventario::query()->whereIn('producto_id', $productoIds)
+            ->where('created_at', '>=', $desde->format('Y-m-d H:i:s'))
+            ->distinct()->pluck('producto_id')
+            ->map(fn (mixed $id): int => (int) $id)->values()->all();
     }
 }

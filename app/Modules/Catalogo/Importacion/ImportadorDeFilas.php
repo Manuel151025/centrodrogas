@@ -47,7 +47,9 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * medicamento del maestro que el regente fusionó.
  *
  * ImportarListaJob llama a cada fila en su propia transacción: lo que hace
- * una fila queda entero con su resultado, o no queda.
+ * una fila queda entero con su resultado, o no queda. Cada fila guarda lo
+ * que necesita deshacerla (HU-05.4): si creó el producto, el precio y el
+ * tachado de antes, y la `version` en que dejó el producto.
  */
 final class ImportadorDeFilas
 {
@@ -116,7 +118,7 @@ final class ImportadorDeFilas
             return;
         }
 
-        $fila->forceFill(['producto_id' => $producto->id, 'creo_producto' => true])->save();
+        $fila->forceFill(['producto_id' => $producto->id, 'creo_producto' => true, 'version_importada' => $producto->version])->save();
         $this->conCodigo($fila, $producto, $firmante, ResultadoDeFila::Hecho, null);
     }
 
@@ -153,7 +155,7 @@ final class ImportadorDeFilas
             return;
         }
 
-        $fila->forceFill(['producto_id' => $producto->id, 'creo_producto' => true])->save();
+        $fila->forceFill(['producto_id' => $producto->id, 'creo_producto' => true, 'version_importada' => $producto->version])->save();
         $this->conCodigo($fila, $producto, $firmante, ResultadoDeFila::Hecho,
             $producto->wasRecentlyCreated ? null : 'Estaba retirado del catálogo: se volvió a activar.');
     }
@@ -202,7 +204,7 @@ final class ImportadorDeFilas
         }
 
         // Solo si el precio cambió: es lo que HU-05.4 devuelve al deshacer.
-        $fila->forceFill(['precio_antes' => $actual])->save();
+        $fila->forceFill(['precio_antes' => $actual, 'precio_anterior_antes' => $tachado, 'version_importada' => $producto->version])->save();
         $this->conCodigo($fila, $producto, $firmante, ResultadoDeFila::Hecho, $aviso);
     }
 
