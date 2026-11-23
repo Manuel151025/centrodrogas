@@ -401,7 +401,7 @@ Al leer el doc 04 con lo construido en el sprint 2 aparecen dos restricciones qu
 | 0 | Deuda de arranque: monitoreo (#21) | S |
 | 1 | HU-05.1 · Subir una lista y ver cómo quedaría | M |
 | 2 | HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar | L |
-| 3 | HU-05.3 · Importar en segundo plano, con reporte de errores | M |
+| 3 | HU-05.3 · Importar en segundo plano, con reporte de errores ✅ | M |
 | 4 | HU-05.4 · Deshacer una importación en las 24 horas siguientes | M |
 | 5 | HU-05.5 · Recordar el mapeo de cada proveedor | S |
 | 6 | HU-05.6 · Dar de alta con la cámara del celular | L |
@@ -472,7 +472,15 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### HU-05.3 · Importar en segundo plano, con reporte de errores
+### HU-05.3 · Importar en segundo plano, con reporte de errores ✅
+
+*Hecha el 23 de noviembre de 2026 (doc 03 §6.4). La revisión con contexto limpio encontró 17 puntos; los de fondo quedaron corregidos antes del commit, y tres quedan como pendientes. Desviaciones decididas al construirla:*
+- *El reporte es un Excel (.xlsx) con cada celda como texto, no un CSV: así el código de barras se ve completo y nada se ejecuta como fórmula, sin agregarle nada al dato.*
+- *El reporte trae todas las filas, primero las que no se importaron.*
+- *Las filas que siguen en revisión no se importan («sin resolver»).*
+- *Un código de barras que ya es de otro producto no hace fallar la fila: el producto queda y la fila lo dice (cambia el criterio 6 de HU-05.2).*
+- *Tras un reinicio del worker, la importación sigue sola a los 5 minutos (hasta tres intentos); después se reanuda con un botón.*
+- *El proveedor se registra con HU-05.5.*
 
 **Como** administrador, **quiero** que una lista grande se importe sin bloquear la pantalla y me diga exactamente qué filas fallaron y por qué, **para** corregir solo esas.
 

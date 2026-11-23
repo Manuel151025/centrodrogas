@@ -4,6 +4,7 @@ namespace App\Modules\Catalogo\Livewire;
 
 use App\Modules\Catalogo\Actions\AnalizarLista;
 use App\Modules\Catalogo\Actions\CancelarImportacion;
+use App\Modules\Catalogo\Actions\ConfirmarImportacion;
 use App\Modules\Catalogo\Actions\DecidirDuplicados;
 use App\Modules\Catalogo\Actions\MapearLista;
 use App\Modules\Catalogo\Actions\ResolverFilaEnRevision;
@@ -11,6 +12,7 @@ use App\Modules\Catalogo\Actions\SubirLista;
 use App\Modules\Catalogo\Consultas\AnalisisDeLista;
 use App\Modules\Catalogo\Consultas\CategoriasParaProductos;
 use App\Modules\Catalogo\Consultas\ListasSubidas;
+use App\Modules\Catalogo\Consultas\ReporteDeImportacion;
 use App\Modules\Catalogo\Data\Gtin;
 use App\Modules\Catalogo\Enums\AccionDeFila;
 use App\Modules\Catalogo\Enums\DecisionDuplicados;
@@ -31,6 +33,7 @@ use Livewire\Component;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Subir una lista de productos, ver cómo quedaría (HU-05.1) y qué haría cada
@@ -102,6 +105,10 @@ final class ImportarLista extends Component
         }
 
         $this->nombreArchivo = $importacion->archivo_nombre;
+        // Importándose o importada: solo se muestra el resultado; el archivo ya no está.
+        if (in_array($importacion->estado, [EstadoImportacion::Importando, EstadoImportacion::Importada], true)) {
+            return;
+        }
         $this->hojas = $listas->hojas($importacion);
         $this->hoja = (string) $importacion->hoja;
         $this->filaEncabezados = (string) $importacion->fila_encabezados;
@@ -252,6 +259,44 @@ final class ImportarLista extends Component
         }
     }
 
+    /** Confirma la lista analizada, o reanuda una importación detenida (HU-05.3). */
+    public function importar(ConfirmarImportacion $confirmar): void
+    {
+        $this->resetErrorBag();
+        if ($this->importacionId === null) {
+            return;
+        }
+        try {
+            $confirmar->handle($this->importacionId, (int) auth()->id());
+        } catch (ListaRechazada $rechazo) {
+            $this->addError('importar', $rechazo->getMessage());
+        } catch (AuthorizationException $negado) {
+            $this->addError('importar', $negado->getMessage());
+        }
+    }
+
+    /** El reporte de la importación, fila por fila (HU-05.3, RF05-05). */
+    public function descargarReporte(ReporteDeImportacion $reporte, AnalisisDeLista $analisis): ?StreamedResponse
+    {
+        $importacion = $this->importacionId === null ? null : $analisis->importacion($this->importacionId);
+        if ($importacion === null || $importacion->estado !== EstadoImportacion::Importada) {
+            return null;
+        }
+        $nombre = 'reporte-'.pathinfo($importacion->archivo_nombre, PATHINFO_FILENAME).'.xlsx';
+
+        return response()->streamDownload(function () use ($reporte, $importacion): void {
+            $temporal = (string) tempnam(sys_get_temp_dir(), 'reporte');
+            try {
+                $reporte->xlsx($importacion->id, $temporal);
+                readfile($temporal);
+            } finally {
+                if (is_file($temporal)) {
+                    unlink($temporal);
+                }
+            }
+        }, $nombre, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
     public function cancelar(CancelarImportacion $cancelar): void
     {
         if ($this->importacionId !== null) {
@@ -324,7 +369,7 @@ final class ImportarLista extends Component
         return ['numero' => $fila->numero, 'celdas' => $celdas, 'errores' => $fila->errores];
     }
 
-    public function render(CategoriasParaProductos $categorias, AnalisisDeLista $analisis): View
+    public function render(CategoriasParaProductos $categorias, AnalisisDeLista $analisis, ReporteDeImportacion $reporte, ListasSubidas $listas): View
     {
         $importacion = $this->importacionId === null ? null : $analisis->importacion($this->importacionId);
         $estado = $importacion?->estado;
@@ -350,6 +395,15 @@ final class ImportarLista extends Component
             'acciones' => AccionDeFila::cases(),
             'decisiones' => DecisionDuplicados::cases(),
             'filasPorLista' => AnalisisDeLista::FILAS_POR_LISTA,
+            // Detenida sin error (el worker no vuelve): también se ofrece reanudarla.
+            'errorImportacion' => $importacion?->error_importacion
+                ?? ($importacion?->importacionDetenida() ? 'La importación no avanza hace más de diez minutos. Puede reanudarla: sigue donde iba, sin repetir filas. Si vuelve a pasar, avise al desarrollador.' : null),
+            'enImportacion' => in_array($estado, [EstadoImportacion::Importando, EstadoImportacion::Importada], true),
+            // El resumen, solo al terminar: mientras importa, la pantalla se refresca cada dos segundos.
+            'importacion' => $estado === EstadoImportacion::Importada ? $reporte->resumen($importacion->id) : null,
+            'filasConResultado' => $estado === EstadoImportacion::Importando ? $analisis->conResultado($importacion->id) : 0,
+            'recientes' => $importacion === null ? $listas->recientes() : collect(),
+            'totalFilas' => $importacion === null ? 0 : (int) $importacion->filas_analizadas,
         ])->layout('components.layouts.panel', ['titulo' => 'Importar una lista de productos']);
     }
 }

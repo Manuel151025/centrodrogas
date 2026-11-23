@@ -7,8 +7,8 @@ namespace App\Modules\Catalogo\Enums;
  *
  * borrador → analizando → analizada, o fallida si el análisis no terminó.
  * Cambiar el mapeo de una analizada la devuelve a borrador. Cancelar se puede
- * mientras no se haya importado. La importación y la reversión (HU-05.3 y
- * HU-05.4) agregan los suyos.
+ * mientras no se haya importado. Confirmarla (HU-05.3): importando →
+ * importada. La reversión (HU-05.4) agrega el suyo.
  */
 enum EstadoImportacion: string
 {
@@ -17,6 +17,22 @@ enum EstadoImportacion: string
     case Analizada = 'analizada';
     case Fallida = 'fallida';
     case Cancelada = 'cancelada';
+    case Importando = 'importando';
+    case Importada = 'importada';
+
+    /** Para la lista de listas recientes. */
+    public function etiqueta(): string
+    {
+        return match ($this) {
+            self::Borrador => 'Sin analizar',
+            self::Analizando => 'Analizándose',
+            self::Analizada => 'Analizada, falta importarla',
+            self::Fallida => 'El análisis no terminó',
+            self::Cancelada => 'Cancelada',
+            self::Importando => 'Importándose',
+            self::Importada => 'Importada',
+        };
+    }
 
     /** Se puede volver a mapear, analizar o cancelar. */
     public function editable(): bool

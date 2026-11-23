@@ -47,6 +47,12 @@ final class AnalisisDeLista
         ];
     }
 
+    /** Cuántas filas ya se importaron: el avance de la importación (HU-05.3). */
+    public function conResultado(int $importacionId): int
+    {
+        return ImportacionFila::query()->where('importacion_id', $importacionId)->whereNotNull('resultado')->count();
+    }
+
     /** @return Collection<int, ImportacionFila> */
     public function filas(int $importacionId, AccionDeFila $accion): Collection
     {

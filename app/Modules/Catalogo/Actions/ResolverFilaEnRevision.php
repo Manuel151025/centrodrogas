@@ -11,6 +11,7 @@ use App\Modules\Catalogo\Importacion\FilaDeLista;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Importacion;
 use App\Modules\Catalogo\Models\ImportacionFila;
+use App\Support\Auditoria\Bitacora;
 use App\Support\Autorizacion\Firmante;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -47,7 +48,10 @@ final class ResolverFilaEnRevision
 
     public const OMITIR = 'omitir';
 
-    public function __construct(private readonly Firmante $firmante) {}
+    public function __construct(
+        private readonly Firmante $firmante,
+        private readonly Bitacora $bitacora,
+    ) {}
 
     /**
      * @param  int|string|null  $cual  el id del medicamento elegido (ES_EL_MAESTRO) o el CUM escrito (ES_OTRO_MEDICAMENTO)
@@ -78,6 +82,18 @@ final class ResolverFilaEnRevision
 
             $fila->forceFill(['resuelto_por' => $userId, 'resuelto_at' => now()])->save();
             $importacion->touch();
+
+            // Lo que la persona decidió y lo que vio, en la tabla inmutable: «no es un medicamento»
+            // queda aunque la fila fuera a revisión por una dosis o una forma, sin parecidos (S3-1).
+            $this->bitacora->registrar('importacion.fila_resuelta', $userId, 'importacion', $importacion->id, despues: [
+                'fila' => $fila->numero,
+                'nombre' => $fila->valores['nombre'] ?? null,
+                'decision' => $decision,
+                'motivo' => $fila->motivo,
+                'parecidos' => array_column($fila->parecidos ?? [], 'cum'),
+                'accion' => $fila->accion->value,
+                'catalogo_maestro_id' => $fila->catalogo_maestro_id,
+            ]);
 
             return $fila->refresh();
         });

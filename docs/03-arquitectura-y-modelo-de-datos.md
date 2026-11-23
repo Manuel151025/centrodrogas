@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.32 · **Fecha:** 23 de noviembre de 2026 · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.33 · **Fecha:** 23 de noviembre de 2026 · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -845,7 +845,7 @@ importaciones                          -- una lista subida (M05), por droguería
   - La subida temporal de Livewire va al disco privado: hasta 5 MB y 10 por minuto por persona (`config/livewire.php`). Se borra apenas se copia, junto con el `.json` de metadatos, que Livewire no borra solo.
   - Si guardar falla (disco lleno), no nace el borrador.
 - **Quién:** `productos.crear` y `precios.editar` (el administrador), en la ruta, al montar el componente y en cada acción (`Firmante`).
-- **Pantalla:** `/panel/productos/importar`, enlazada desde la lista de productos. Todavía no importa: muestra la vista previa. Qué haría cada fila es HU-05.2, y la confirmación, HU-05.3.
+- **Pantalla:** `/panel/productos/importar`, enlazada desde la lista de productos. Muestra la vista previa; qué haría cada fila es HU-05.2, y la importación, HU-05.3.
 - **Revisión con contexto limpio:** encontró nueve fallas, todas corregidas con su prueba y su mutación:
   1. una celda con tilde vacía sin aviso;
   2. un .xlsx dañado daba error 500;
@@ -939,8 +939,92 @@ importaciones                          -- gana: duplicados (actualizar_precio|ig
 | # | Pendiente | Cuándo | Quién decide |
 |---|---|---|---|
 | 1 | Medir el análisis con el maestro real (37 000 presentaciones) y una lista real: cuánto tarda cada tramo y cuántas filas van a revisión por las reglas de comienzo, dosis y forma. Si son demasiadas, calibrar con la lista, nunca relajar del lado inseguro | Con la primera lista real (S3-5) | Propietario |
-| 2 | Con «dejarlos como están», el resumen sigue contando los duplicados como «cambia el precio», y uno por encima del máximo como error aunque no se cambiaría | Con HU-05.3 | — |
+| 2 | ✅ *Hecho en HU-05.3: con «dejarlos como están», el resumen dice «se deja con su precio».* Queda que uno por encima del máximo cuenta como error aunque no se cambiaría: al importar sale como fallo con el mensaje de R05 | Con HU-05.3 | — |
 | 3 | Un código de barras de un producto retirado da error, pero el mismo medicamento por su CUM se activa y lo restaura: el resultado depende de la columna. Hoy es lo seguro (el código retirado puede ser de otro producto ahora) | Si se nota | — |
+
+**Cómo quedó importar la lista (HU-05.3)** *(v2.33, sprint 3)*. RF05-05 y RF05-10; riesgos S3-1, S3-4, S3-6 y S3-8.
+
+```sql
+importacion_filas                      -- gana: resultado (hecho|ignorada|fallo|sin_resolver), mensaje,
+                                       --        creo_producto, codigo_asociado, precio_antes (decimal 12,2)
+                                       --        INDEX(importacion_id, resultado, numero)
+importaciones                          -- gana: confirmado_por, confirmado_at, terminado_at, error_importacion
+                                       -- estados: … analizada → importando → importada
+```
+
+- **Confirmar** (`ConfirmarImportacion`): solo una lista `analizada` y solo el administrador (`productos.crear` y `precios.editar`). Pone `importando` con quién y cuándo, lo anota en la bitácora (`importacion.confirmada`) y encola el primer job **en la misma transacción**, como el análisis.
+  - *Decisión al construirla:* las filas que siguen en revisión no se importan; salen como «sin resolver». El botón lo dice antes de confirmar.
+- **Cada fila hace lo que dijo el análisis con las acciones del panel** (`Importacion\ImportadorDeFilas`), así que ninguna regla se escribe dos veces:
+  - `crear` → `CrearProductoNoFarmaceutico`;
+  - `activar` → `ActivarProductoDesdeMaestro`;
+  - `actualizar` → `CambiarPrecio`, si la lista decidió actualizar los precios;
+  - el código de barras de la fila → `AsociarCodigoDeBarras`, también en una fila sin cambios: el producto aprende su código. Si el código es de otro producto, el producto queda y la fila dice que el código no se asoció. *Desviación del criterio 6 de HU-05.2, que pedía fallar la fila:* el producto es lo importante, y el código se arregla en el panel.
+
+  Además:
+  - **Una fila resuelta como «no es un medicamento»** se crea con los parecidos confirmados, **a nombre de quien la resolvió**. Los parecidos se confirman por su id: el `cum` del maestro, no el `cum_invima` que se le mostró de una referencia local. *La revisión encontró que con el CUM mostrado la fila de una local no se creaba nunca.*
+  - **Resolver una fila queda en la bitácora** (`importacion.fila_resuelta`): la decisión, el motivo y los parecidos que vio la persona. *La revisión encontró que una fila que fue a revisión por una dosis o una forma, sin parecidos, se creaba sin dejar en la tabla inmutable que alguien confirmó que no era un medicamento.*
+  - **El precio tachado de una promoción** se le pasa a `CambiarPrecio` tal cual. Si lo rechaza porque ya no es mayor que el nuevo, se cambia sin él y la fila dice que la promoción terminó. La regla queda en un solo lugar.
+  - **Un medicamento retirado** que la lista trae vuelve a activarse, como en el panel, y la fila lo dice.
+  - **El mismo no farmacéutico** (nombre, marca y presentación) es un solo scope, `Producto::mismoNoFarmaceutico`, para el análisis y la importación.
+- **Nada se pisa si cambió después del análisis (S3-8):**
+  - El análisis guardó `precio_actual`. Si el precio del panel ya es otro, la fila falla y dice cuál es.
+  - Entre la lectura y el cambio, `CambiarPrecio` compara la `version`: gana quien llegó primero, y la otra fila sale como conflicto con un mensaje propio.
+  - Un producto retirado no revive. Uno que alguien creó o activó después del análisis no se duplica ni se toca.
+  - Un medicamento que el regente fusionó falla con su mensaje, y la lista sigue.
+  - Si el maestro trajo un medicamento parecido después (la actualización mensual), `CrearProductoNoFarmaceutico` lo rechaza: **un medicamento no entra como no farmacéutico ni por esa rendija (S3-1)**.
+
+  Los mensajes mandan a corregir en el panel, no a «volver a analizar»: al terminar, el archivo ya no está.
+- **La cola** (`ImportarListaJob`) va en tramos encadenados de hasta 300 filas o 200 segundos, lejos del `timeout` (280 s).
+  - **Cada fila es una transacción, con la fila bloqueada** (`lockForUpdate` sobre `importacion_filas`): el producto, su código y el resultado quedan juntos o no queda nada.
+    - Una fila con resultado no se vuelve a tocar: dos jobs de la misma lista a la vez no la importan dos veces.
+    - `tests/Concurrencia/ImportacionConcurrenteTest.php` lo prueba con dos procesos reales. Sin el bloqueo, las filas que cambian el precio terminan como fallidas por la `version`.
+    - El orden de los bloqueos es fila → maestro → producto. El panel nunca bloquea `importacion_filas`, así que no hay ciclo con él (doc 07 #22).
+  - **Un error del sistema en una fila no detiene la lista:** la fila queda «no se pudo importar», sin el texto del error, y se sigue. Al log van la clase y el código. Solo los errores pasajeros detienen el job, que se reintenta y repite la fila: un deadlock, una espera de bloqueo o la conexión caída (los detectores de Laravel). *La revisión encontró que una sola fila con un error inesperado detenía la importación para siempre: «Reanudar» volvía a chocar con ella.*
+  - **Si el worker se cae** (un despliegue), el job vuelve a la cola al vencer el `retry_after` (300 s) y sigue donde iba, hasta tres intentos. Después, o si un error del sistema la detiene, queda un mensaje para la persona y se **reanuda** desde la pantalla. También se ofrece reanudar una que lleva diez minutos sin avanzar (`Importacion::importacionDetenida`).
+  - **Al terminar**, una sola vez aunque dos jobs lleguen al final (un UPDATE condicional):
+    - queda `importada`, con su hora;
+    - en la misma transacción, la bitácora guarda `importacion.terminada` con el archivo, su huella, las filas y cuántas se crearon, activaron, cambiaron de precio, quedaron sin cambios, fallaron o quedaron sin resolver (RF05-10);
+    - después se borra el archivo, porque lo importado queda en las filas.
+- **El reporte** (`ReporteDeImportacion`) es un **Excel (.xlsx), no un CSV**, con cada celda escrita como texto. *Desviación del criterio 3, que pedía CSV.*
+  - Un código de barras se ve completo, con sus ceros, cuando en un CSV Excel lo mostraba como `7,70212E+12`.
+  - Nada que empiece por `=`, `+`, `-` o `@` se ejecuta (S3-4), y no hace falta agregarle un apóstrofo al dato, así que el reporte corregido se puede volver a subir.
+  - Trae todas las filas, primero las que no se importaron: número en el archivo, lo que decía, qué decía el análisis, el resultado y el motivo.
+  - Un CSV no puede meter un `=` en el reporte: el lector de HU-05.1 lee esa celda como fórmula sin valor, o sea vacía.
+- **La pantalla:**
+  - «Importar la lista» resume lo que va a pasar y pide confirmación.
+  - Mientras importa, la sección se refresca cada dos segundos, también con un mensaje de detenida, porque el job puede seguir solo.
+  - Al terminar, muestra el resumen y la descarga.
+  - **«Listas recientes»**, bajo la subida, lleva a cualquier lista no cancelada. *La revisión encontró que, al salir de la pantalla, el reporte quedaba en una URL que nadie conservaba.*
+  - Una importación en curso o terminada no se cancela, ni la limpia la tarea diaria: es el registro que HU-05.4 usa para deshacerla.
+  - Con «dejarlos como están», el resumen ya no dice «cambia el precio» (pendiente #2 de HU-05.2).
+- **Revisión con contexto limpio:** encontró 17 puntos. Quedaron corregidos, con su prueba y su mutación:
+  - la fila con un error inesperado que detenía todo;
+  - la confirmación sin bitácora;
+  - los parecidos identificados de dos formas;
+  - el reporte en CSV;
+  - los mensajes que mandaban a volver a analizar;
+  - el conflicto de `version` con el texto del panel;
+  - `precio_antes` en filas fallidas;
+  - la promoción que terminaba en silencio;
+  - la consulta duplicada del mismo no farmacéutico;
+  - el código muerto de «un intento anterior»;
+  - el reactivado sin aviso;
+  - `terminar` sin transacción;
+  - la pantalla sin sondeo en la rama de error, sin doble clic protegido y sin listas recientes;
+  - el resumen calculado en cada sondeo.
+
+  Quedan como pendientes los tres de abajo.
+- **Mutaciones:** 43.
+  - Una equivalente: atrapar `LogicException` en vez de `CodigoRechazado`, que es una `DomainException`. Se repitió con otra excepción.
+  - Sobrevivientes que mostraron pruebas que faltaban: quien confirma sin permiso para asociar códigos, la marca del mismo no farmacéutico y el bloqueo de la fila. Este último sobrevivía con una lista que solo creaba productos, porque el índice del slug también la protege; las filas que cambian el precio lo delatan.
+
+**Pendientes de HU-05.3:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | El proveedor de la lista no se registra (criterio 4): no hay todavía cómo elegirlo | Con HU-05.5 (plantillas por proveedor) | — |
+| 2 | Dentro de la transacción de la fila, los reintentos internos de las acciones (el slug de `CrearProductoNoFarmaceutico`, el deadlock de `ActivarProductoDesdeMaestro`) no corren: una carrera con el panel en el mismo instante se vuelve un error pasajero que repite el job, o una fila «no se pudo importar» | Si se nota | — |
+| 3 | Al importar, una fila `crear` que no pasó por revisión solo vuelve a mirar los parecidos exactos, no la regla de comienzo de palabra: si el maestro cambia entre el análisis y la importación, ese caso pasaría (S3-1, probabilidad baja) | Con la primera lista real | — |
 
 **Cómo quedó la clasificación del regente (HU-03.2)** *(v2.12, sprint 2)*. La primera pantalla del panel: `/panel/maestro` (cola), `/panel/maestro/{id}` (ficha) y `/panel/maestro/control-especial` (lista).
 

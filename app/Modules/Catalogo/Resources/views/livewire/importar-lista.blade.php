@@ -1,4 +1,5 @@
 @php
+    use App\Modules\Catalogo\Enums\AccionDeFila;
     use App\Modules\Catalogo\Enums\EstadoImportacion;
     use App\Modules\Catalogo\Importacion\CampoDeLista;
 
@@ -22,6 +23,60 @@
             @error('archivo') <div id="archivo-error" class="invalid-feedback">{{ $message }}</div> @enderror
             <p class="mt-3 mb-0 text-secondary" wire:loading wire:target="archivo" role="status">Revisando el archivo…</p>
         </div>
+
+        @if ($recientes->isNotEmpty())
+            <section class="mt-4" aria-labelledby="recientes-titulo" style="max-width: 48rem">
+                <h2 id="recientes-titulo" class="h5">Listas recientes</h2>
+                <p class="text-secondary">Para seguir con una lista o descargar el reporte de una importada.</p>
+                <ul class="list-unstyled mb-0">
+                    @foreach ($recientes as $reciente)
+                        <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom" wire:key="reciente-{{ $reciente->id }}">
+                            <a href="{{ route('panel.productos.importar', ['lista' => $reciente->id]) }}" class="fw-bold">{{ $reciente->archivo_nombre }}</a>
+                            <span class="text-secondary">· {{ $reciente->estado->etiqueta() }} · {{ $reciente->updated_at->locale('es')->translatedFormat('d/m/Y g:i a') }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+    @elseif ($enImportacion)
+        {{-- HU-05.3: la lista se está importando o ya se importó. --}}
+        <section class="cd-tarjeta" aria-labelledby="importacion-titulo" @if ($estado === EstadoImportacion::Importando) wire:poll.2s @endif>
+            <h2 id="importacion-titulo" class="h5">{{ $estado === EstadoImportacion::Importada ? 'Lista importada' : 'Importando la lista' }}</h2>
+            <p><span class="text-secondary">Archivo:</span> <strong>{{ $nombreArchivo }}</strong></p>
+
+            <p class="visually-hidden" role="status" aria-live="polite">{{ $estado === EstadoImportacion::Importada ? 'Importación terminada.' : 'Importando la lista.' }}</p>
+
+            @if ($estado === EstadoImportacion::Importando)
+                @if ($errorImportacion !== null)
+                    <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $errorImportacion }}</p></div>
+                    <button type="button" class="btn btn-primary btn-lg" wire:click="importar" wire:loading.attr="disabled" wire:target="importar">Reanudar la importación</button>
+                @else
+                    <label for="avance-importacion" class="form-label mb-1">
+                        {{ number_format($filasConResultado, 0, ',', '.') }} de {{ number_format($totalFilas, 0, ',', '.') }} filas importadas
+                    </label>
+                    <progress id="avance-importacion" class="w-100" max="{{ max(1, $totalFilas) }}" value="{{ $filasConResultado }}"></progress>
+                    <p class="text-secondary mt-2 mb-0">Puede cerrar esta pantalla: la lista se sigue importando. La encuentra después en «Listas recientes», al entrar a importar.</p>
+                @endif
+                @error('importar') <div class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
+            @else
+                <table class="table mb-3" style="max-width: 36rem">
+                    <caption>Lo que pasó con cada fila</caption>
+                    <tbody>
+                        <tr><th scope="row" class="fw-normal">Productos creados</th><td class="text-end fw-bold">{{ $importacion['creados'] }}</td></tr>
+                        <tr><th scope="row" class="fw-normal">Medicamentos activados</th><td class="text-end fw-bold">{{ $importacion['activados'] }}</td></tr>
+                        <tr><th scope="row" class="fw-normal">Precios cambiados</th><td class="text-end fw-bold">{{ $importacion['preciosCambiados'] }}</td></tr>
+                        <tr><th scope="row" class="fw-normal">Sin cambios</th><td class="text-end fw-bold">{{ $importacion['porResultado']['ignorada'] }}</td></tr>
+                        <tr><th scope="row" class="fw-normal">No se pudieron importar</th><td class="text-end fw-bold">{{ $importacion['porResultado']['fallo'] }}</td></tr>
+                        <tr><th scope="row" class="fw-normal">Sin resolver: no se importaron</th><td class="text-end fw-bold">{{ $importacion['porResultado']['sin_resolver'] }}</td></tr>
+                    </tbody>
+                </table>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-lg" wire:click="descargarReporte" wire:loading.attr="disabled" wire:target="descargarReporte">Descargar el reporte (Excel)</button>
+                    <a href="{{ route('panel.productos.importar') }}" class="btn btn-outline-primary btn-lg">Importar otra lista</a>
+                </div>
+                <p class="text-secondary mt-3 mb-0">El reporte trae primero las filas que no se importaron, con su número en el archivo y el motivo, para corregir solo esas.</p>
+            @endif
+        </section>
     @else
         <div class="cd-tarjeta mb-4">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
@@ -193,7 +248,7 @@
                             @foreach ($acciones as $accion)
                                 @if ($resumen['porAccion'][$accion->value] > 0)
                                     <tr wire:key="resumen-{{ $accion->value }}">
-                                        <th scope="row" class="fw-normal">{{ $accion->etiqueta() }}</th>
+                                        <th scope="row" class="fw-normal">{{ $accion === AccionDeFila::Actualizar && $duplicados === 'ignorar' ? 'Ya existe: se deja con su precio' : $accion->etiqueta() }}</th>
                                         <td class="text-end fw-bold">{{ number_format($resumen['porAccion'][$accion->value], 0, ',', '.') }}</td>
                                     </tr>
                                 @endif
@@ -292,11 +347,24 @@
                             </table>
                         </div>
                         @if ($resumen['porAccion']['error'] > $filasPorLista)
-                            <p class="text-secondary">Se muestran las primeras {{ $filasPorLista }}. El reporte completo llega con la importación (HU-05.3).</p>
+                            <p class="text-secondary">Se muestran las primeras {{ $filasPorLista }}. Al importar, el reporte trae todas.</p>
                         @endif
                     @endif
 
-                    <p class="mt-3 text-secondary">Confirmar la importación llega en el siguiente paso de este sprint (HU-05.3).</p>
+                    <div class="border-top pt-3 mt-4">
+                        <p class="mb-2">
+                            Al importar se crean, activan y actualizan los productos como dice el resumen, con las mismas reglas del panel.
+                            @if ($resumen['porAccion']['revisar'] === 1)
+                                <strong>La fila sin resolver no se importa.</strong>
+                            @elseif ($resumen['porAccion']['revisar'] > 1)
+                                <strong>Las {{ $resumen['porAccion']['revisar'] }} filas sin resolver no se importan.</strong>
+                            @endif
+                            Las existencias no: entran por la recepción o el inventario inicial.
+                        </p>
+                        <button type="button" class="btn btn-primary btn-lg" wire:click="importar" wire:loading.attr="disabled" wire:target="importar"
+                            wire:confirm="¿Importar la lista? Productos nuevos: {{ $resumen['porAccion']['crear'] }}. Medicamentos que se activan: {{ $resumen['porAccion']['activar'] }}. {{ $duplicados === 'ignorar' ? 'Los que ya existen se dejan con su precio.' : 'Precios que cambian: '.$resumen['porAccion']['actualizar'].'.' }}">Importar la lista</button>
+                        @error('importar') <div class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
+                    </div>
                 @else
                     <p>Cuando la vista previa se vea bien, analice la lista completa: se revisa cada fila contra el maestro y los productos que ya existen, sin cambiar nada todavía.</p>
                     @error('mapeo') <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $message }}</p></div> @enderror

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Catalogo\Consultas;
 
+use App\Modules\Catalogo\Enums\EstadoImportacion;
 use App\Modules\Catalogo\Exceptions\ListaRechazada;
 use App\Modules\Catalogo\Importacion\CampoDeLista;
 use App\Modules\Catalogo\Importacion\ColumnaDeLista;
@@ -9,6 +10,7 @@ use App\Modules\Catalogo\Importacion\InterpreteDeFilas;
 use App\Modules\Catalogo\Importacion\LectorDeListas;
 use App\Modules\Catalogo\Importacion\VistaPreviaDeLista;
 use App\Modules\Catalogo\Models\Importacion;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -26,6 +28,20 @@ final class ListasSubidas
         private readonly CategoriasParaProductos $categorias,
     ) {}
 
+    /**
+     * Las últimas listas de la droguería actual, sin las canceladas: para
+     * volver a una que se está analizando o importando, o al reporte de una
+     * importada (HU-05.3).
+     *
+     * @return Collection<int, Importacion>
+     */
+    public function recientes(int $cuantas = 10): Collection
+    {
+        return Importacion::query()->where('estado', '!=', EstadoImportacion::Cancelada->value)
+            ->latest('updated_at')->latest('id')->limit($cuantas)
+            ->get(['id', 'archivo_nombre', 'estado', 'filas_analizadas', 'updated_at']);
+    }
+
     /** @throws ListaRechazada si no existe o ya no se puede mapear (se está analizando, se canceló) */
     public function borrador(int $importacionId): Importacion
     {
@@ -39,13 +55,21 @@ final class ListasSubidas
 
     /**
      * Una lista para retomarla en la pantalla (la URL trae su id): de la
-     * droguería actual, con su archivo y sin cancelar.
+     * droguería actual y sin cancelar.
      */
     public function paraContinuar(int $importacionId): ?Importacion
     {
         $importacion = Importacion::query()->find($importacionId);
 
-        return $importacion !== null && $importacion->archivo_ruta !== null
+        if ($importacion === null) {
+            return null;
+        }
+        // Una que se está importando o ya se importó se abre para ver su resultado (HU-05.3): ya no tiene archivo.
+        if (in_array($importacion->estado, [EstadoImportacion::Importando, EstadoImportacion::Importada], true)) {
+            return $importacion;
+        }
+
+        return $importacion->archivo_ruta !== null
             && ($importacion->estado->editable() || $importacion->estado === EstadoImportacion::Analizando)
             ? $importacion : null;
     }

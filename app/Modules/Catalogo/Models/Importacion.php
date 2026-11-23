@@ -31,6 +31,8 @@ class Importacion extends Model
             'fila_encabezados' => 'integer',
             'filas_analizadas' => 'integer',
             'analisis' => 'integer',
+            'confirmado_at' => 'immutable_datetime',
+            'terminado_at' => 'immutable_datetime',
         ];
     }
 
@@ -42,6 +44,14 @@ class Importacion extends Model
     public function analisisDetenido(): bool
     {
         return $this->estado === EstadoImportacion::Analizando
+            && $this->updated_at !== null
+            && $this->updated_at->lt(now()->subMinutes(self::SIN_AVANCE));
+    }
+
+    /** Lo mismo para la importación (HU-05.3): cada tramo importado toca `updated_at`. */
+    public function importacionDetenida(): bool
+    {
+        return $this->estado === EstadoImportacion::Importando
             && $this->updated_at !== null
             && $this->updated_at->lt(now()->subMinutes(self::SIN_AVANCE));
     }

@@ -73,4 +73,17 @@ class Producto extends Model
     {
         $consulta->whereNull('catalogo_maestro_id');
     }
+
+    /**
+     * El mismo no farmacéutico: nombre, marca y presentación iguales; sin
+     * marca o sin presentación, también sin ellas. Una sola definición para
+     * el análisis de una lista y su importación (HU-05.2 y HU-05.3).
+     */
+    public function scopeMismoNoFarmaceutico(Builder $consulta, string $nombre, ?string $marca, ?string $presentacion): void
+    {
+        $consulta->noFarmaceuticos()
+            ->where('nombre', $nombre)
+            ->when($marca === null, fn (Builder $q) => $q->whereNull('marca'), fn (Builder $q) => $q->where('marca', $marca))
+            ->when($presentacion === null, fn (Builder $q) => $q->whereNull('presentacion'), fn (Builder $q) => $q->where('presentacion', $presentacion));
+    }
 }

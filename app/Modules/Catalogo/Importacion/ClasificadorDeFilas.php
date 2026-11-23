@@ -157,11 +157,7 @@ final class ClasificadorDeFilas
         $marca = $fila->valor(CampoDeLista::Marca);
         $presentacion = $fila->valor(CampoDeLista::Presentacion);
 
-        $existente = Producto::query()->noFarmaceuticos()
-            ->where('nombre', $nombre)
-            ->when($marca === null, fn ($q) => $q->whereNull('marca'), fn ($q) => $q->where('marca', $marca))
-            ->when($presentacion === null, fn ($q) => $q->whereNull('presentacion'), fn ($q) => $q->where('presentacion', $presentacion))
-            ->first();
+        $existente = Producto::query()->mismoNoFarmaceutico($nombre, $marca, $presentacion)->first();
         if ($existente !== null) {
             return $this->duplicado($fila, $existente, $precio);
         }

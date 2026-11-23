@@ -3,6 +3,7 @@
 namespace App\Modules\Catalogo\Models;
 
 use App\Modules\Catalogo\Enums\AccionDeFila;
+use App\Modules\Catalogo\Enums\ResultadoDeFila;
 use App\Support\Tenancy\PerteneceADrogueria;
 use Illuminate\Database\Eloquent\Model;
 
@@ -28,6 +29,10 @@ class ImportacionFila extends Model
             'precio_actual' => 'decimal:2',
             'numero' => 'integer',
             'resuelto_at' => 'immutable_datetime',
+            'resultado' => ResultadoDeFila::class,
+            'creo_producto' => 'boolean',
+            'codigo_asociado' => 'boolean',
+            'precio_antes' => 'decimal:2',
         ];
     }
 }
