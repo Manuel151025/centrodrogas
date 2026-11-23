@@ -1,0 +1,16 @@
+# Aplica las reglas de cerrar-puertos-vps.sh al arrancar y cada vez que Docker
+# se reinicia (doc 11 §7, pendiente 9). Va en /etc/systemd/system/.
+[Unit]
+Description=Cierra desde internet los puertos internos del VPS
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/cerrar-puertos-vps.sh
+ExecStop=/usr/local/sbin/cerrar-puertos-vps.sh --abrir
+
+[Install]
+WantedBy=multi-user.target docker.service
