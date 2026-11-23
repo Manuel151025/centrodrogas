@@ -8,8 +8,12 @@
 #   3. La sube con rclone al remoto «copias»: un crypt sobre Backblaze B2, así
 #      que sale cifrada del servidor (B2 nunca ve los datos en claro).
 #   4. Borra en B2 las de más de 30 días.
+#   5. Avisa a Healthchecks.io al empezar, al terminar y si falla: si la copia
+#      no llega a tiempo, llega un correo (doc 07 #21).
 #
-# Secretos en /etc/centrodrogas-copias.env (root, 600): COPIAS_CLAVE_MYSQL.
+# Secretos en /etc/centrodrogas-copias.env (root, 600): COPIAS_CLAVE_MYSQL y,
+# si hay monitor, COPIAS_AVISO_URL (la URL de ping: quien la tenga puede marcar
+# la copia como hecha, así que no va al repositorio).
 # Las llaves de B2 y la clave del cifrado, en la configuración de rclone de root.
 
 set -euo pipefail
@@ -20,8 +24,22 @@ source /etc/centrodrogas-copias.env
 DIAS=30
 TEMPORAL=/var/backups/centrodrogas
 NOMBRE="centrodrogas-$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz"
+AVISO="${COPIAS_AVISO_URL:-}"
+ARCHIVO=""
 
 registrar() { echo "$(date -u +%FT%TZ) $*"; }
+
+# Un aviso que no sale no detiene la copia.
+avisar() { [ -z "$AVISO" ] || curl -fsS -m 10 --retry 3 -o /dev/null "$AVISO$1" || true; }
+
+terminar() {
+    local estado=$?
+    [ -z "$ARCHIVO" ] || rm -f "$ARCHIVO"
+    [ "$estado" -eq 0 ] || avisar /fail
+}
+trap terminar EXIT
+
+avisar /start
 
 CONTENEDOR=$(docker ps -q -f name=centrodrogas-centrodrogasmysql | head -n 1)
 if [ -z "$CONTENEDOR" ]; then
@@ -31,7 +49,6 @@ fi
 
 mkdir -p "$TEMPORAL"
 ARCHIVO="$TEMPORAL/$NOMBRE"
-trap 'rm -f "$ARCHIVO"' EXIT
 
 # --single-transaction: una foto consistente sin bloquear a la app (InnoDB).
 # La clave va por el entorno del proceso, no en la línea de comandos (ps la vería).
@@ -52,3 +69,4 @@ rclone copyto "$ARCHIVO" "copias:$NOMBRE"
 rclone delete --min-age "${DIAS}d" copias:
 
 registrar "OK $NOMBRE ($(du -h "$ARCHIVO" | cut -f1))"
+avisar ""
