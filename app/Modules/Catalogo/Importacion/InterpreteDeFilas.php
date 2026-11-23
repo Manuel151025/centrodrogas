@@ -14,9 +14,10 @@ use InvalidArgumentException;
  * maestro, los productos, los códigos aprendidos) lo decide HU-05.2.
  *
  * La categoría solo sirve para los productos no farmacéuticos. Una celda que
- * diga «Medicamentos» se ignora: no es un error (las listas de otros sistemas
- * la traen), pero tampoco dice que la fila sea un medicamento, porque eso lo
- * decide el maestro y no lo que alguien escribió (riesgo S3-1).
+ * diga «Medicamentos» no es un error (las listas de otros sistemas la traen):
+ * la fila toma la categoría por defecto, como si no dijera nada, y queda
+ * marcada. La marca no la vuelve medicamento (eso lo decide el maestro), pero
+ * si el maestro no la reconoce, va a revisión en vez de crearse (S3-1).
  */
 final class InterpreteDeFilas
 {
@@ -79,17 +80,18 @@ final class InterpreteDeFilas
         }
 
         $categoria = $originales[CampoDeLista::Categoria->value] ?? '';
+        $diceMedicamento = $categoria !== '' && self::esDeMedicamentos($categoria);
         $categoriaId = null;
-        if ($categoria === '') {
+        if ($categoria === '' || $diceMedicamento) {
             $categoriaId = $this->categoriaPorDefecto;
-        } elseif (! self::esDeMedicamentos($categoria)) {
+        } else {
             $categoriaId = $this->categorias[self::normalizado($categoria)] ?? null;
             if ($categoriaId === null) {
                 $errores[CampoDeLista::Categoria->value] = "No hay una categoría «{$categoria}» para productos no farmacéuticos. Use una de las del panel; los medicamentos no llevan categoría.";
             }
         }
 
-        return new FilaDeLista($numero, $valores, $originales, $errores, $categoriaId);
+        return new FilaDeLista($numero, $valores, $originales, $errores, $categoriaId, $diceMedicamento);
     }
 
     /** «Medicamentos», «MEDICAMENTO», «medicamentos genéricos»…: la categoría oculta, que nunca se elige. */

@@ -2,12 +2,12 @@
 
 namespace App\Modules\Catalogo\Actions;
 
+use App\Modules\Catalogo\Consultas\DatosParaElMotor;
 use App\Modules\Catalogo\Data\PrecioEscrito;
 use App\Modules\Catalogo\Exceptions\ActivacionRechazada;
 use App\Modules\Catalogo\Models\CatalogoMaestro;
 use App\Modules\Catalogo\Models\Categoria;
 use App\Modules\Catalogo\Models\Producto;
-use App\Modules\Dispensacion\Contracts\DatosProducto;
 use App\Modules\Dispensacion\MotorReglasDispensacion;
 use App\Modules\Shared\Valores\Pesos;
 use App\Support\Auditoria\Bitacora;
@@ -82,7 +82,7 @@ final class ActivarProductoDesdeMaestro
     {
         $maestro = CatalogoMaestro::query()->lockForUpdate()->findOrFail($maestroId);
         // Una referencia local que el INVIMA ya trae se fusiona primero (HU-03.6): si no, quedarían dos productos.
-        if ($maestro->esLocal() && $maestro->fusion_propuesta_con !== null) {
+        if ($maestro->pendienteDeFusion()) {
             throw ActivacionRechazada::localPorFusionar();
         }
         $this->exigirPrecioPermitido($maestro, $precio);
@@ -125,19 +125,10 @@ final class ActivarProductoDesdeMaestro
     /** R05, preguntado al motor: la regla vive allí y solo allí. */
     private function exigirPrecioPermitido(CatalogoMaestro $maestro, string $precio): void
     {
-        $maximo = $maestro->precio_maximo_regulado;
-
-        $veredicto = $this->motor->precioPermitido(new DatosProducto(
-            productoId: 0,
-            esMedicamento: true,
-            condicionVenta: $maestro->condicion_venta,
-            clasificado: ! $maestro->porClasificar(),
-            precio: Pesos::desde($precio),
-            precioMaximoRegulado: $maximo === null ? null : Pesos::desde((string) $maximo),
-        ));
+        $veredicto = $this->motor->precioPermitido(DatosParaElMotor::deMaestro($maestro, $precio));
 
         if (! $veredicto->permitido) {
-            throw ActivacionRechazada::superaElMaximo(Pesos::desde($precio)->paraLeer(), Pesos::desde((string) $maximo)->paraLeer());
+            throw ActivacionRechazada::superaElMaximo(Pesos::desde($precio)->paraLeer(), Pesos::desde((string) $maestro->precio_maximo_regulado)->paraLeer());
         }
     }
 

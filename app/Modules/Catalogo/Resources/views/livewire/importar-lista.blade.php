@@ -1,4 +1,5 @@
 @php
+    use App\Modules\Catalogo\Enums\EstadoImportacion;
     use App\Modules\Catalogo\Importacion\CampoDeLista;
 
     $describe = fn (string $campo, ?string $ayuda = null): string => trim(($ayuda ?? '').($errors->has($campo) ? ' '.str_replace('.', '-', $campo).'-error' : ''));
@@ -97,9 +98,16 @@
                 </div>
 
                 <div class="mt-4">
-                    <button type="button" class="btn btn-primary btn-lg" wire:click="verVistaPrevia" wire:loading.attr="disabled" wire:target="verVistaPrevia">
-                        Ver cómo quedaría
-                    </button>
+                    @if ($estado === EstadoImportacion::Analizando)
+                        <p class="text-secondary mb-0">Mientras se analiza la lista, el mapeo no se puede cambiar.</p>
+                    @else
+                        @if ($estado === EstadoImportacion::Analizada)
+                            <p class="text-secondary">Si cambia el mapeo y vuelve a ver cómo quedaría, el análisis de abajo se descarta y hay que analizar otra vez.</p>
+                        @endif
+                        <button type="button" class="btn btn-primary btn-lg" wire:click="verVistaPrevia" wire:loading.attr="disabled" wire:target="verVistaPrevia">
+                            Ver cómo quedaría
+                        </button>
+                    @endif
                 </div>
             @endif
         </div>
@@ -157,10 +165,144 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-3 text-secondary">
-                Qué haría cada fila (crear, activar, actualizar el precio o dejarla para revisar) y la importación de la lista completa llegan
-                en los siguientes pasos de este sprint (HU-05.2 y HU-05.3). Por ahora, la vista previa sirve para revisar el archivo y el mapeo.
-            </p>
+        @endif
+
+        {{-- HU-05.2: qué haría cada fila de la lista completa. --}}
+        @if ($vista !== null || in_array($estado, [EstadoImportacion::Analizando, EstadoImportacion::Analizada, EstadoImportacion::Fallida], true))
+            <section class="cd-tarjeta mt-4" aria-labelledby="analisis-titulo">
+                <h2 id="analisis-titulo" class="h5">Qué haría cada fila</h2>
+
+                {{-- Siempre presente y con un texto que cambia poco: anuncia el comienzo y el final, no cada avance. --}}
+                <p class="visually-hidden" role="status" aria-live="polite">
+                    {{ match ($estado) { EstadoImportacion::Analizando => 'Analizando la lista.', EstadoImportacion::Analizada => 'Análisis terminado.', EstadoImportacion::Fallida => 'El análisis no terminó.', default => '' } }}
+                </p>
+
+                @if ($estado === EstadoImportacion::Analizando)
+                    <div wire:poll.2s>
+                        <label for="avance-analisis" class="form-label mb-1">Analizando la lista: {{ number_format($filasAnalizadas, 0, ',', '.') }} filas revisadas</label>
+                        <progress id="avance-analisis" class="w-100" aria-describedby="avance-ayuda"></progress>
+                        <p id="avance-ayuda" class="text-secondary mt-2 mb-0">Puede ir a otra pantalla y volver: esta página guarda la lista en su dirección.</p>
+                    </div>
+                @elseif ($estado === EstadoImportacion::Fallida)
+                    <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $errorAnalisis }}</p></div>
+                    <button type="button" class="btn btn-primary btn-lg" wire:click="analizar">Analizar otra vez</button>
+                @elseif ($estado === EstadoImportacion::Analizada && $resumen !== null)
+                    <table class="table mb-4" style="max-width: 36rem">
+                        <caption>Las {{ number_format(array_sum($resumen['porAccion']), 0, ',', '.') }} filas con datos de la lista</caption>
+                        <tbody>
+                            @foreach ($acciones as $accion)
+                                @if ($resumen['porAccion'][$accion->value] > 0)
+                                    <tr wire:key="resumen-{{ $accion->value }}">
+                                        <th scope="row" class="fw-normal">{{ $accion->etiqueta() }}</th>
+                                        <td class="text-end fw-bold">{{ number_format($resumen['porAccion'][$accion->value], 0, ',', '.') }}</td>
+                                    </tr>
+                                @endif
+                            @endforeach
+                        </tbody>
+                    </table>
+
+                    @if ($resumen['porAccion']['actualizar'] > 0)
+                        <fieldset class="mb-4">
+                            <legend class="h6">
+                                {{ $resumen['porAccion']['actualizar'] === 1 ? '1 producto ya existe' : $resumen['porAccion']['actualizar'].' productos ya existen' }}
+                                con otro precio en la lista: {{ $resumen['suben'] }} {{ $resumen['suben'] === 1 ? 'sube' : 'suben' }} y {{ $resumen['bajan'] }} {{ $resumen['bajan'] === 1 ? 'baja' : 'bajan' }}.
+                                ¿Qué hacer con ellos?
+                            </legend>
+                            @foreach ($decisiones as $decision)
+                                <div class="form-check" wire:key="duplicados-{{ $decision->value }}">
+                                    <input id="duplicados-{{ $decision->value }}" type="radio" class="form-check-input" name="duplicados"
+                                        value="{{ $decision->value }}" wire:model.live="duplicados">
+                                    <label for="duplicados-{{ $decision->value }}" class="form-check-label">{{ $decision->etiqueta() }}</label>
+                                </div>
+                            @endforeach
+                            @error('duplicados') <div class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
+                        </fieldset>
+                    @endif
+
+                    @if ($enRevision->isNotEmpty())
+                        <h3 class="h6 mt-4">Para revisar: podrían ser medicamentos</h3>
+                        <p class="text-secondary">
+                            Un medicamento no se crea como producto de la tienda: se exhibiría sin las reglas de los medicamentos. Diga qué es cada uno.
+                        </p>
+                        @foreach ($enRevision as $fila)
+                            <div class="border rounded p-3 mb-3" wire:key="revision-{{ $fila->id }}">
+                                <p class="mb-1"><strong>Fila {{ $fila->numero }}:</strong> {{ $fila->valores['nombre'] ?? '' }}
+                                    @if (! empty($fila->valores['marca'])) · {{ $fila->valores['marca'] }} @endif</p>
+                                <p class="text-secondary mb-2">{{ $fila->motivo }}</p>
+                                @if (! empty($fila->parecidos))
+                                    <fieldset>
+                                        <legend class="form-label">¿Es uno de estos medicamentos?</legend>
+                                        @foreach ($fila->parecidos as $parecido)
+                                            <div class="form-check" wire:key="revision-{{ $fila->id }}-{{ $parecido['id'] }}">
+                                                <input id="eleccion-{{ $fila->id }}-{{ $parecido['id'] }}" type="radio" class="form-check-input"
+                                                    name="eleccion-{{ $fila->id }}" value="{{ $parecido['id'] }}" wire:model.live="eleccion.{{ $fila->id }}">
+                                                <label for="eleccion-{{ $fila->id }}-{{ $parecido['id'] }}" class="form-check-label">
+                                                    {{ $parecido['nombre'] }} · {{ \Illuminate\Support\Str::limit($parecido['principio_activo'], 60) }} · CUM {{ $parecido['cum'] }}
+                                                </label>
+                                            </div>
+                                        @endforeach
+                                    </fieldset>
+                                    <button type="button" class="btn btn-outline-primary mt-2" wire:click="resolver({{ $fila->id }}, 'maestro')"
+                                        @disabled(empty($eleccion[$fila->id]))>Es el medicamento elegido</button>
+                                @endif
+                                <div class="row g-2 align-items-end mt-2" style="max-width: 36rem">
+                                    <div class="col-sm-7">
+                                        <label for="cum-otro-{{ $fila->id }}" class="form-label">{{ empty($fila->parecidos) ? 'Si es un medicamento, su CUM' : 'Si es otro medicamento, su CUM' }}</label>
+                                        <input id="cum-otro-{{ $fila->id }}" type="text" inputmode="numeric" class="form-control" placeholder="20077715-1"
+                                            wire:model="cumOtro.{{ $fila->id }}" autocomplete="off"
+                                            @error("revision.{$fila->id}") aria-describedby="revision-{{ $fila->id }}-error" aria-invalid="true" @enderror>
+                                    </div>
+                                    <div class="col-sm-5">
+                                        <button type="button" class="btn btn-outline-primary w-100" wire:click="resolver({{ $fila->id }}, 'cum')">Es este medicamento</button>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 mt-3">
+                                    <button type="button" class="btn btn-outline-secondary" wire:click="resolver({{ $fila->id }}, 'no_es_medicamento')"
+                                        wire:confirm="¿Confirma que «{{ $fila->valores['nombre'] ?? '' }}» no es un medicamento? Se creará como producto de la tienda, y su confirmación quedará en la bitácora a su nombre.">No es un medicamento: crearlo como producto</button>
+                                    <button type="button" class="btn btn-link" wire:click="resolver({{ $fila->id }}, 'omitir')">No importarla</button>
+                                </div>
+                                @error("revision.{$fila->id}") <div id="revision-{{ $fila->id }}-error" class="text-danger mt-2" role="alert">{{ $message }}</div> @enderror
+                            </div>
+                        @endforeach
+                        @if ($resumen['porAccion']['revisar'] > $filasPorLista)
+                            <p class="text-secondary">Se muestran las primeras {{ $filasPorLista }}: al resolverlas aparecen las siguientes.</p>
+                        @endif
+                    @endif
+
+                    @if ($conError->isNotEmpty())
+                        <h3 class="h6 mt-4">Con error: no se importarían</h3>
+                        <div class="overflow-auto">
+                            <table class="table table-sm">
+                                <thead><tr><th scope="col">Fila</th><th scope="col">Producto</th><th scope="col">Motivo</th></tr></thead>
+                                <tbody>
+                                    @foreach ($conError as $fila)
+                                        <tr wire:key="error-{{ $fila->id }}">
+                                            <th scope="row">{{ $fila->numero }}</th>
+                                            <td>{{ ($fila->originales['nombre'] ?? '') ?: (($fila->originales['codigo_barras'] ?? '') ?: ($fila->originales['cum'] ?? '')) }}</td>
+                                            <td>
+                                                <ul class="mb-0 ps-3">
+                                                    @foreach ($fila->errores ?? [] as $dato => $mensaje)
+                                                        <li>@if ($dato !== 'fila')<strong>{{ CampoDeLista::from($dato)->etiqueta() }}:</strong>@endif {{ $mensaje }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @if ($resumen['porAccion']['error'] > $filasPorLista)
+                            <p class="text-secondary">Se muestran las primeras {{ $filasPorLista }}. El reporte completo llega con la importación (HU-05.3).</p>
+                        @endif
+                    @endif
+
+                    <p class="mt-3 text-secondary">Confirmar la importación llega en el siguiente paso de este sprint (HU-05.3).</p>
+                @else
+                    <p>Cuando la vista previa se vea bien, analice la lista completa: se revisa cada fila contra el maestro y los productos que ya existen, sin cambiar nada todavía.</p>
+                    @error('mapeo') <div class="cd-aviso cd-aviso--peligro mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
+                    <button type="button" class="btn btn-primary btn-lg" wire:click="analizar" wire:loading.attr="disabled" wire:target="analizar">Analizar la lista completa</button>
+                @endif
+            </section>
         @endif
     @endif
 </div>

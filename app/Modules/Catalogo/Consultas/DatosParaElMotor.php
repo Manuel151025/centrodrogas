@@ -35,4 +35,23 @@ final class DatosParaElMotor
             precioMaximoRegulado: $maximo === null ? null : Pesos::desde((string) $maximo),
         );
     }
+
+    /**
+     * Un medicamento del maestro que todavía no es producto, con el precio
+     * que se le quiere poner: al activarlo (HU-04.1) o al importar una lista
+     * (HU-05.2).
+     */
+    public static function deMaestro(CatalogoMaestro $maestro, string $precio): DatosProducto
+    {
+        $maximo = $maestro->precio_maximo_regulado;
+
+        return new DatosProducto(
+            productoId: 0,
+            esMedicamento: true,
+            condicionVenta: $maestro->condicion_venta,
+            clasificado: ! $maestro->porClasificar(),
+            precio: Pesos::desde($precio),
+            precioMaximoRegulado: $maximo === null ? null : Pesos::desde((string) $maximo),
+        );
+    }
 }

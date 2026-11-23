@@ -2,12 +2,19 @@
 
 namespace App\Modules\Catalogo\Livewire;
 
+use App\Modules\Catalogo\Actions\AnalizarLista;
 use App\Modules\Catalogo\Actions\CancelarImportacion;
+use App\Modules\Catalogo\Actions\DecidirDuplicados;
 use App\Modules\Catalogo\Actions\MapearLista;
+use App\Modules\Catalogo\Actions\ResolverFilaEnRevision;
 use App\Modules\Catalogo\Actions\SubirLista;
+use App\Modules\Catalogo\Consultas\AnalisisDeLista;
 use App\Modules\Catalogo\Consultas\CategoriasParaProductos;
 use App\Modules\Catalogo\Consultas\ListasSubidas;
 use App\Modules\Catalogo\Data\Gtin;
+use App\Modules\Catalogo\Enums\AccionDeFila;
+use App\Modules\Catalogo\Enums\DecisionDuplicados;
+use App\Modules\Catalogo\Enums\EstadoImportacion;
 use App\Modules\Catalogo\Exceptions\ListaRechazada;
 use App\Modules\Catalogo\Importacion\ArchivoDeLista;
 use App\Modules\Catalogo\Importacion\CampoDeLista;
@@ -19,15 +26,17 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * Subir una lista de productos y ver cómo quedaría (HU-05.1). Delgado: la
- * revisión del archivo, el mapeo y la vista previa son de SubirLista,
- * MapearLista y ListasSubidas.
+ * Subir una lista de productos, ver cómo quedaría (HU-05.1) y qué haría cada
+ * fila (HU-05.2). Delgado: la revisión del archivo, el mapeo, el análisis y
+ * las decisiones son de sus acciones; lo que se muestra, de ListasSubidas y
+ * AnalisisDeLista.
  */
 final class ImportarLista extends Component
 {
@@ -36,7 +45,9 @@ final class ImportarLista extends Component
     /** @var TemporaryUploadedFile|null */
     public $archivo = null;
 
+    /** En la URL (?lista=…): se puede recargar o volver a la lista. mount() la vuelve a buscar, acotada a la droguería. */
     #[Locked]
+    #[Url(as: 'lista')]
     public ?int $importacionId = null;
 
     #[Locked]
@@ -63,9 +74,44 @@ final class ImportarLista extends Component
     #[Locked]
     public ?array $vista = null;
 
+    /** Qué hacer con los productos que ya existen (HU-05.2). */
+    public string $duplicados = 'actualizar_precio';
+
+    /** @var array<int, string> fila en revisión => id del medicamento elegido */
+    public array $eleccion = [];
+
+    /** @var array<int, string> fila en revisión => CUM escrito, si es otro medicamento */
+    public array $cumOtro = [];
+
     public function boot(): void
     {
         abort_unless(auth()->user()?->can('productos.crear') && auth()->user()->can('precios.editar'), 403);
+    }
+
+    /** Si la URL trae una lista, se retoma donde iba; si ya no está (cancelada, de otra droguería), se empieza de cero. */
+    public function mount(ListasSubidas $listas): void
+    {
+        if ($this->importacionId === null) {
+            return;
+        }
+        $importacion = $listas->paraContinuar($this->importacionId);
+        if ($importacion === null) {
+            $this->importacionId = null;
+
+            return;
+        }
+
+        $this->nombreArchivo = $importacion->archivo_nombre;
+        $this->hojas = $listas->hojas($importacion);
+        $this->hoja = (string) $importacion->hoja;
+        $this->filaEncabezados = (string) $importacion->fila_encabezados;
+        $this->categoria = $importacion->categoria_id === null ? '' : (string) $importacion->categoria_id;
+        $this->duplicados = (string) $importacion->duplicados;
+        $mapeo = array_map('strval', $importacion->mapeo ?? []);
+        $this->cargarColumnas(sugerir: $mapeo === []);
+        if ($mapeo !== []) {
+            $this->mapeo = $mapeo;
+        }
     }
 
     public function updatedArchivo(SubirLista $subir): void
@@ -154,6 +200,58 @@ final class ImportarLista extends Component
         ];
     }
 
+    /** Analiza la lista completa en la cola (HU-05.2). */
+    public function analizar(AnalizarLista $analizar): void
+    {
+        $this->resetErrorBag();
+        if ($this->importacionId === null) {
+            return;
+        }
+        try {
+            $analizar->handle($this->importacionId, (int) auth()->id());
+        } catch (ListaRechazada $rechazo) {
+            $this->addError($rechazo->campo, $rechazo->getMessage());
+        } catch (AuthorizationException $negado) {
+            $this->addError('archivo', $negado->getMessage());
+        }
+    }
+
+    public function updatedDuplicados(DecidirDuplicados $decidir): void
+    {
+        $this->resetErrorBag();
+        $decision = DecisionDuplicados::tryFrom($this->duplicados);
+        if ($decision === null || $this->importacionId === null) {
+            return;
+        }
+        try {
+            $decidir->handle($this->importacionId, $decision, (int) auth()->id());
+        } catch (ListaRechazada $rechazo) {
+            $this->addError('duplicados', $rechazo->getMessage());
+        }
+    }
+
+    /** Una fila en revisión: es uno de los parecidos, no es ninguno, o no se importa. */
+    public function resolver(int $filaId, string $decision, ResolverFilaEnRevision $resolver): void
+    {
+        $this->resetErrorBag();
+        if ($this->importacionId === null) {
+            return;
+        }
+        $cual = match ($decision) {
+            ResolverFilaEnRevision::ES_EL_MAESTRO => $this->eleccion[$filaId] ?? null,
+            ResolverFilaEnRevision::ES_OTRO_MEDICAMENTO => $this->cumOtro[$filaId] ?? null,
+            default => null,
+        };
+        try {
+            $resolver->handle($this->importacionId, $filaId, $decision, is_string($cual) && $cual !== '' ? $cual : null, (int) auth()->id());
+            unset($this->eleccion[$filaId], $this->cumOtro[$filaId]);
+        } catch (ListaRechazada $rechazo) {
+            $this->addError("revision.{$filaId}", $rechazo->getMessage());
+        } catch (AuthorizationException $negado) {
+            $this->addError("revision.{$filaId}", $negado->getMessage());
+        }
+    }
+
     public function cancelar(CancelarImportacion $cancelar): void
     {
         if ($this->importacionId !== null) {
@@ -226,8 +324,15 @@ final class ImportarLista extends Component
         return ['numero' => $fila->numero, 'celdas' => $celdas, 'errores' => $fila->errores];
     }
 
-    public function render(CategoriasParaProductos $categorias): View
+    public function render(CategoriasParaProductos $categorias, AnalisisDeLista $analisis): View
     {
+        $importacion = $this->importacionId === null ? null : $analisis->importacion($this->importacionId);
+        $estado = $importacion?->estado;
+        $analizada = $estado === EstadoImportacion::Analizada;
+        if ($importacion !== null) {
+            $this->duplicados = (string) $importacion->duplicados;
+        }
+
         // Lo que manda el navegador puede no ser texto: solo cuenta lo que es una columna.
         $asignados = array_keys(array_filter($this->mapeo, fn (mixed $columna): bool => is_string($columna) && $columna !== ''));
 
@@ -236,6 +341,15 @@ final class ImportarLista extends Component
             'asignados' => array_values(array_filter(CampoDeLista::cases(), fn (CampoDeLista $campo): bool => in_array($campo->value, $asignados, true))),
             'categorias' => $categorias->todas(),
             'filasVistaPrevia' => VistaPreviaDeLista::FILAS,
+            'estado' => $estado,
+            'filasAnalizadas' => (int) ($importacion?->filas_analizadas ?? 0),
+            'errorAnalisis' => $importacion?->error_analisis,
+            'resumen' => $analizada ? $analisis->resumen($importacion->id) : null,
+            'enRevision' => $analizada ? $analisis->filas($importacion->id, AccionDeFila::Revisar) : collect(),
+            'conError' => $analizada ? $analisis->filas($importacion->id, AccionDeFila::Error) : collect(),
+            'acciones' => AccionDeFila::cases(),
+            'decisiones' => DecisionDuplicados::cases(),
+            'filasPorLista' => AnalisisDeLista::FILAS_POR_LISTA,
         ])->layout('components.layouts.panel', ['titulo' => 'Importar una lista de productos']);
     }
 }

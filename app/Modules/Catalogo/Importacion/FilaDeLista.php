@@ -7,9 +7,11 @@ namespace App\Modules\Catalogo\Importacion;
  * que guarda el sistema, y los errores por campo, con un mensaje para la
  * persona. Una fila con errores no se importa.
  *
- * Nada aquí dice si la fila es un medicamento: eso lo decide HU-05.2 con el
- * maestro (CUM o código aprendido), nunca con una celda que la persona
- * escribe, como la categoría (riesgo S3-1).
+ * Nada aquí dice que la fila sea un medicamento: eso lo decide HU-05.2 con
+ * el maestro (CUM o código aprendido), nunca con una celda que la persona
+ * escribe. `categoriaDiceMedicamento` solo sirve para lo contrario: una fila
+ * que la lista llama medicamento y que el maestro no reconoce va a revisión,
+ * nunca se crea sola (riesgo S3-1).
  */
 final readonly class FilaDeLista
 {
@@ -26,6 +28,7 @@ final readonly class FilaDeLista
         public array $originales,
         public array $errores,
         public ?int $categoriaId,
+        public bool $categoriaDiceMedicamento = false,
     ) {}
 
     public function valor(CampoDeLista $campo): ?string

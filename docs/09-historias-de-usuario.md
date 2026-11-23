@@ -450,7 +450,9 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar
+### HU-05.2 · Qué hace cada fila: emparejar, crear, actualizar o revisar ✅
+
+*Hecha el 23 de noviembre de 2026 (doc 03 §6.4). La revisión con contexto limpio encontró nueve fallas, corregidas antes del commit. Desviaciones decididas al construirla: los duplicados tienen dos opciones (actualizar el precio o dejarlos), sin «actualizar todo» ni «fila por fila»; una fila en revisión se resuelve con uno de los parecidos o con el CUM de cualquier medicamento del maestro; y va a revisión no solo lo que comparte una palabra con un medicamento, también lo que abrevia su nombre, trae una dosis o una forma farmacéutica, o la lista llama medicamento.*
 
 **Como** administrador, **quiero** que cada fila se empareje con lo que ya existe y decidir por lote qué hacer con los duplicados, **para** que la importación no duplique productos ni meta medicamentos por la puerta equivocada.
 

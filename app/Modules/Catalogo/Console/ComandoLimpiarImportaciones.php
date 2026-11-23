@@ -10,8 +10,8 @@ use App\Support\Tenancy\DrogueriaActual;
 use Illuminate\Console\Command;
 
 /**
- * Cancela las listas subidas que quedaron como borrador más de un día y borra
- * su archivo (HU-05.1, riesgo S3-4): una lista de un proveedor no se queda en
+ * Cancela las listas subidas que quedaron sin importar más de un día
+ * (borrador, analizada o con el análisis fallido) y borra su archivo (HU-05.1, riesgo S3-4): una lista de un proveedor no se queda en
  * el servidor porque alguien cerró la pestaña. Corre cada día (routes/console.php).
  */
 final class ComandoLimpiarImportaciones extends Command
@@ -28,7 +28,8 @@ final class ComandoLimpiarImportaciones extends Command
         foreach (Drogueria::query()->pluck('id') as $drogueriaId) {
             $actual->establecer($drogueriaId);
             $viejas = Importacion::query()
-                ->where('estado', EstadoImportacion::Borrador->value)
+                // También un análisis que se quedó «analizando» (el worker se cayó): no avanza desde ayer.
+                ->whereIn('estado', [EstadoImportacion::Borrador->value, EstadoImportacion::Analizando->value, EstadoImportacion::Analizada->value, EstadoImportacion::Fallida->value])
                 ->where('updated_at', '<', $limite)
                 ->pluck('id');
             foreach ($viejas as $id) {

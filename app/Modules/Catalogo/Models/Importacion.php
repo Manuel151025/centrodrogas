@@ -16,6 +16,9 @@ class Importacion extends Model
 {
     use PerteneceADrogueria;
 
+    /** Minutos sin avanzar tras los que un análisis se da por detenido. */
+    public const SIN_AVANCE = 10;
+
     protected $table = 'importaciones';
 
     protected function casts(): array
@@ -26,6 +29,20 @@ class Importacion extends Model
             'mapeo' => 'array',
             'hojas' => 'array',
             'fila_encabezados' => 'integer',
+            'filas_analizadas' => 'integer',
+            'analisis' => 'integer',
         ];
+    }
+
+    /**
+     * Un análisis que no avanza desde hace un rato (cada tramo guardado toca
+     * `updated_at`): el worker se cayó o el job se perdió. Se puede volver a
+     * lanzar (AnalizarLista).
+     */
+    public function analisisDetenido(): bool
+    {
+        return $this->estado === EstadoImportacion::Analizando
+            && $this->updated_at !== null
+            && $this->updated_at->lt(now()->subMinutes(self::SIN_AVANCE));
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalogo\Consultas;
 
-use App\Modules\Catalogo\Enums\EstadoImportacion;
 use App\Modules\Catalogo\Exceptions\ListaRechazada;
 use App\Modules\Catalogo\Importacion\CampoDeLista;
 use App\Modules\Catalogo\Importacion\ColumnaDeLista;
@@ -27,15 +26,28 @@ final class ListasSubidas
         private readonly CategoriasParaProductos $categorias,
     ) {}
 
-    /** @throws ListaRechazada si no existe o ya no es un borrador */
+    /** @throws ListaRechazada si no existe o ya no se puede mapear (se está analizando, se canceló) */
     public function borrador(int $importacionId): Importacion
     {
         $importacion = Importacion::query()->find($importacionId);
-        if ($importacion === null || $importacion->estado !== EstadoImportacion::Borrador || $importacion->archivo_ruta === null) {
+        if ($importacion === null || ! $importacion->estado->editable() || $importacion->archivo_ruta === null) {
             throw ListaRechazada::archivo('Esa lista ya no está disponible: súbala otra vez.');
         }
 
         return $importacion;
+    }
+
+    /**
+     * Una lista para retomarla en la pantalla (la URL trae su id): de la
+     * droguería actual, con su archivo y sin cancelar.
+     */
+    public function paraContinuar(int $importacionId): ?Importacion
+    {
+        $importacion = Importacion::query()->find($importacionId);
+
+        return $importacion !== null && $importacion->archivo_ruta !== null
+            && ($importacion->estado->editable() || $importacion->estado === EstadoImportacion::Analizando)
+            ? $importacion : null;
     }
 
     /** @return list<string> las que se leyeron al subirla */

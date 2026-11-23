@@ -109,6 +109,16 @@ class CatalogoMaestro extends Model
     }
 
     /**
+     * Una referencia local que el INVIMA ya trae (HU-03.6): el regente tiene
+     * que fusionarla antes de activarla, o quedarían dos productos del mismo
+     * medicamento. Lo usan la activación y la importación (HU-05.2).
+     */
+    public function pendienteDeFusion(): bool
+    {
+        return $this->esLocal() && $this->fusion_propuesta_con !== null;
+    }
+
+    /**
      * El registro INVIMA está vigente ese día: el INVIMA lo da por «Vigente» y
      * su fecha de vencimiento, si la trae, no ha pasado (el último día cuenta).
      * Para recibir mercancía (HU-04.3, decisión del propietario). Qué estados

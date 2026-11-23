@@ -4,10 +4,14 @@ namespace App\Modules\Catalogo\Actions;
 
 use App\Modules\Catalogo\Consultas\CategoriasParaProductos;
 use App\Modules\Catalogo\Consultas\ListasSubidas;
+use App\Modules\Catalogo\Enums\EstadoImportacion;
 use App\Modules\Catalogo\Exceptions\ListaRechazada;
 use App\Modules\Catalogo\Importacion\CampoDeLista;
 use App\Modules\Catalogo\Importacion\VistaPreviaDeLista;
+use App\Modules\Catalogo\Models\Importacion;
+use App\Modules\Catalogo\Models\ImportacionFila;
 use App\Support\Autorizacion\Firmante;
+use Illuminate\Support\Facades\DB;
 
 /**
  * El administrador dice qué columna es qué dato y ve cómo quedarían las
@@ -49,12 +53,25 @@ final class MapearLista
             throw ListaRechazada::dato('categoria', 'Elija una de las categorías de la lista.');
         }
 
-        $importacion->forceFill([
-            'hoja' => $hoja,
-            'fila_encabezados' => $filaEncabezados,
-            'mapeo' => $limpio,
-            'categoria_id' => $categoriaId,
-        ])->save();
+        // Otro mapeo es otra lista: el análisis anterior ya no vale (HU-05.2). Con la importación
+        // bloqueada, como al cancelar: un análisis en curso no guarda otro tramo después.
+        DB::transaction(function () use ($importacion, $hoja, $filaEncabezados, $limpio, $categoriaId): void {
+            // Dentro del bloqueo se vuelve a mirar: entre la lectura y aquí la pudo analizar o cancelar otra pestaña.
+            $bloqueada = Importacion::query()->lockForUpdate()->find($importacion->id);
+            if ($bloqueada === null || ! $bloqueada->estado->editable()) {
+                throw ListaRechazada::archivo('La lista cambió mientras tanto (se está analizando o se canceló): recargue la página.');
+            }
+            ImportacionFila::query()->where('importacion_id', $importacion->id)->delete();
+            $importacion->forceFill([
+                'estado' => EstadoImportacion::Borrador,
+                'filas_analizadas' => 0,
+                'error_analisis' => null,
+                'hoja' => $hoja,
+                'fila_encabezados' => $filaEncabezados,
+                'mapeo' => $limpio,
+                'categoria_id' => $categoriaId,
+            ])->save();
+        });
 
         return $this->listas->vistaPrevia($importacion);
     }

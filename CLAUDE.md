@@ -320,6 +320,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 3 | Apertura del sprint: riesgos (doc 01 §13.3) e historias de M05 (doc 09) | ✅ |
 | 3 | Monitoreo: UptimeRobot (`/up` y `/login`) y Healthchecks.io para la copia diaria (doc 07 #21) | ✅ |
 | 3 | HU-05.1 · subir una lista (.xlsx o .csv) y ver cómo quedaría: revisada contra zip bombas, XXE y fórmulas; nunca crea inventario | ✅ |
+| 3 | HU-05.2 · qué hace cada fila: análisis en la cola por tramos, emparejar con el maestro (CUM, código, referencias locales), duplicados, y revisión de todo lo que parezca medicamento | ✅ |
 | 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026) | ◐ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |
