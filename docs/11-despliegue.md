@@ -6,7 +6,7 @@
 
 Decisiones del propietario (19 de noviembre de 2026): Dokploy en el VPS, como los otros proyectos; la aplicación como *Compose* desde el repositorio; MySQL como servicio de base de datos de Dokploy, aparte; el subdominio `centrodrogas.manuelcardenas.online` (registro A → `2.25.154.18`, ya resuelve); el correo, antes de la demo. Lo primero que sale es el **panel para el personal**: la tienda abre al público en el sprint 4, y hasta entonces nada se indexa en los buscadores.
 
-**Estado (19-11-2026): desplegado.** `https://centrodrogas.manuelcardenas.online` responde con HTTPS y las cabeceras de §5; la app ve la IP real del cliente (comprobado con la sesión del administrador); administrador #1 creado con los dos pasos; maestro del INVIMA importado (36 973 registros en 23 s, 2 022 institucionales excluidos, ninguna fila omitida). Falta: terminar las copias de seguridad (§2.6) y los pendientes de §7. El servidor tiene una actualización del kernel que pide reiniciar: hacerlo en un horario tranquilo, porque tumba todos los sitios del VPS unos minutos.
+**Estado (19-11-2026): desplegado.** `https://centrodrogas.manuelcardenas.online` responde con HTTPS y las cabeceras de §5; la app ve la IP real del cliente (comprobado con la sesión del administrador); administrador #1 creado con los dos pasos; maestro del INVIMA importado (36 973 registros en 23 s, 2 022 institucionales excluidos, ninguna fila omitida). Copias diarias cifradas en Backblaze B2, con la restauración probada (§2.6, 22-11-2026). Falta: los pendientes de §7. El servidor tiene una actualización del kernel que pide reiniciar: hacerlo en un horario tranquilo, porque tumba todos los sitios del VPS unos minutos.
 
 ---
 
@@ -199,22 +199,43 @@ Root corre cada noche [`docker/servidor/copia-centrodrogas.sh`](../docker/servid
 
 **La clave del cifrado y la llave de B2 también van en el gestor de contraseñas del responsable:** sin la del cifrado, las copias no sirven si se pierde el servidor.
 
-**Avance (19-11-2026):**
+**Programación:** `/etc/cron.d/centrodrogas-copias`, cada hora en punto, pero solo actúa cuando son las 3 en Colombia (`TZ=America/Bogota`), sin depender de la zona horaria del servidor. Corre con `nice -n 19 ionice -c3`, porque el VPS es compartido con otros proyectos. El resultado se anota en `/var/log/centrodrogas-copias.log`, una línea `OK …` o `ERROR …` por día.
 
-| Paso | Estado |
-|---|---|
-| Bucket y llave de B2 | Hechos |
-| Usuario de copias en MySQL y archivo `.env` | Hechos |
-| rclone 1.60.1 instalado | Hecho |
-| Remotos `b2` y `copias` | Creados, pero **B2 responde `401 bad_auth_token`**: la llave guardada no es la correcta (vacía, cruzada o con un espacio). Revisar el largo de `account` (25, empieza por `00`) y de `key` (31) con `rclone config dump`, sin imprimirlos, y volver a crearlos |
-| Pendiente | Copiar el script a `/usr/local/sbin/`, el cron diario, la primera copia manual y **una restauración de prueba** en una base aparte |
+```cron
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 * * * * root [ "$(TZ=America/Bogota date +\%H)" = "03" ] && nice -n 19 ionice -c3 /usr/local/sbin/copia-centrodrogas.sh >> /var/log/centrodrogas-copias.log 2>&1
+```
+
+**Costo (medido el 22-11-2026):** unos 7 s y 4,6 MB comprimida, con el maestro completo; nada queda en el disco del VPS. 30 copias son unos 150 MB en B2, dentro del plan gratuito de 10 GB. Revisarlo si una copia pasa de unos cientos de MB.
+
+**Restauración probada (22-11-2026):** la copia bajada de B2, descifrada y cargada en una base aparte dio lo mismo que producción: 36 973 registros del maestro, 1 usuario y 12 triggers.
+
+**Para restaurar** (como root en el VPS; la clave de root de MySQL se escribe con `read -rs`, nunca dentro del comando):
+
+```sh
+read -rs -p "Clave root de MySQL: " ROOT_MYSQL; echo
+C=$(docker ps -q -f name=centrodrogas-centrodrogasmysql)
+rclone ls copias:                                   # elegir la copia
+U=centrodrogas-AAAA-MM-DDTHHMMSSZ.sql.gz
+# 1. Primero en una base aparte, para revisarla:
+docker exec -e MYSQL_PWD="$ROOT_MYSQL" $C mysql -u root -e "CREATE DATABASE centrodrogas_restauracion CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+rclone cat "copias:$U" | gunzip | docker exec -i -e MYSQL_PWD="$ROOT_MYSQL" $C mysql -u root centrodrogas_restauracion
+# 2. Para reemplazar producción: detener la app en Dokploy (Stop), cargar la copia en `centrodrogas`
+#    de la misma forma, y volver a desplegar. Lo que pasó después de la copia se pierde.
+unset ROOT_MYSQL
+```
+
+**Si se pierde el servidor:** en otro equipo, `rclone config` con los mismos remotos `b2` (la llave de B2 del gestor) y `copias` (la clave del cifrado del gestor), y `rclone cat copias:<archivo> | gunzip > centrodrogas.sql`.
+
+**Al pegar en un campo oculto (`read -rs`):** nada de flechas. Una flecha deja secuencias `ESC[A` dentro del valor: así llegó roto el keyID de B2 la primera vez (`401 bad_auth_token`). Se ve sin mostrar el secreto con `rclone config dump | python3 -c '…'`, imprimiendo solo los caracteres que no son letras ni números.
 
 ## 3. Cada despliegue
 
 1. Merge (o avance) a `main` y push.
 2. El CI corre el formato, la suite completa en MySQL 8.4, la auditoría de dependencias de producción y la construcción de la imagen. **Si algo falla, no se despliega.**
 3. Si todo pasa, el job «Pasar a producción» empuja **ese mismo commit** a la rama `produccion`. Dokploy la despliega: construye la imagen, corre `migrar` y, si terminó bien, reinicia la app, el worker y el programador. El worker tiene 5 minutos para terminar la importación en curso antes de detenerse.
-4. **Si el cambio trae migraciones:** antes de avanzar `main`, una copia manual de la base en Dokploy (*Backups → Run manual backup*). La copia diaria puede tener casi un día.
+4. **Si el cambio trae migraciones:** antes de avanzar `main`, una copia manual de la base: en el VPS, `sudo /usr/local/sbin/copia-centrodrogas.sh` (§2.6). La copia diaria puede tener casi un día.
 5. Mirar los logs del servicio `migrar` (la salida de `migrate`, sin errores) y luego los de `app`.
 
 ## 4. La primera vez, después de desplegar
@@ -252,7 +273,7 @@ su-exec www-data php artisan identidad:restablecer-contrasena --email=correo@de.
 | La cola | logs del servicio `worker` tras importar el maestro | «Importación del maestro INVIMA terminada» con los conteos |
 | El programador | terminal de `scheduler`: `su-exec www-data php artisan schedule:list` | `catalogo:importar-maestro` el día 5 a las 2:00 |
 | Sin datos en el log | un error de base de datos | «Error de base de datos» con el SQL con `?`, sin valores |
-| Copias | *Backups* del servicio MySQL | una copia hecha y una restauración probada |
+| Copias | en el VPS: `sudo tail /var/log/centrodrogas-copias.log` y `sudo rclone ls copias:` | una línea `OK` por día y 30 copias como máximo; una restauración probada (§2.6) |
 
 ## 6. Volver atrás
 
