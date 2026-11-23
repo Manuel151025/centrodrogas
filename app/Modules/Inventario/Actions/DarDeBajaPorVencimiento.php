@@ -126,6 +126,10 @@ final class DarDeBajaPorVencimiento
                     if ($lote->cantidad_actual <= 0) {
                         throw BajaRechazada::sinUnidades($lote->numero_lote);
                     }
+                    // Un lote vencido del inventario inicial (HU-05.7) entra hoy: no pudo entregarse antes.
+                    if ($entregadoEl < $lote->fecha_ingreso->format('Y-m-d')) {
+                        throw BajaRechazada::dato('entregado_el', "El lote {$lote->numero_lote} entró al inventario el {$lote->fecha_ingreso->format('d/m/Y')}: no pudo entregarse al gestor antes. Revise el día de la entrega.");
+                    }
                     if (! in_array($lote->estado, [EstadoLote::Disponible, EstadoLote::Vencido], true)) {
                         throw BajaRechazada::dato('lotes', "El lote {$lote->numero_lote} está {$lote->estado->etiqueta()}: no se da de baja por vencimiento.");
                     }

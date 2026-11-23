@@ -31,7 +31,7 @@ beforeEach(function () {
         'fechaVencimiento' => new DateTimeImmutable('2027-06-30'),
         'cantidad' => 24,
         'costoUnitario' => '1850.50',
-        'numeroFactura' => 'FV-1001',
+        'documento' => 'FV-1001',
         'recibidoPor' => $this->recibe->id,
         'hoy' => new DateTimeImmutable('2026-10-26'),
     ], $cambios));
@@ -88,7 +88,7 @@ it('rechaza la entrada sin dejar rastro cuando :dataset', function (array $cambi
     'la cantidad es cero' => [['cantidad' => 0]],
     'la cantidad es negativa' => [['cantidad' => -5]],
     'falta el número de lote' => [['numeroLote' => '   ']],
-    'falta la factura' => [['numeroFactura' => '']],
+    'falta la factura' => [['documento' => '']],
     'el costo es negativo' => [['costoUnitario' => '-100']],
     'el costo no es un valor en pesos' => [['costoUnitario' => '1.850,50']],
 ]);
@@ -129,8 +129,8 @@ it('la entrada es atómica: si el movimiento no se puede guardar, tampoco queda 
 });
 
 it('el mismo número de lote en dos facturas son dos entradas, cada una con su costo', function () {
-    ($this->registrar)(['numeroFactura' => 'FV-1001', 'costoUnitario' => '1850.00']);
-    ($this->registrar)(['numeroFactura' => 'FV-1077', 'costoUnitario' => '1900.00', 'cantidad' => 12]);
+    ($this->registrar)(['documento' => 'FV-1001', 'costoUnitario' => '1850.00']);
+    ($this->registrar)(['documento' => 'FV-1077', 'costoUnitario' => '1900.00', 'cantidad' => 12]);
 
     expect(Lote::where('numero_lote', 'L2026A')->orderBy('id')->pluck('costo_unitario')->all())->toBe(['1850.00', '1900.00']);
 });

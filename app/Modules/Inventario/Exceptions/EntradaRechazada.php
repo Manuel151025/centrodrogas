@@ -37,6 +37,21 @@ final class EntradaRechazada extends DomainException
         return new self('Este proveedor no está autorizado: está inactivo, el regente no lo ha verificado o su autorización venció o se revocó.');
     }
 
+    public static function tipoNoEsEntrada(string $tipo): self
+    {
+        return new self("Un lote solo entra por compra o por inventario inicial; llegó «{$tipo}».");
+    }
+
+    public static function noAdmitido(string $porQue): self
+    {
+        return new self($porQue);
+    }
+
+    public static function inicialConProveedor(): self
+    {
+        return new self('El inventario inicial es lo que ya estaba en los estantes: no viene de un proveedor.');
+    }
+
     public static function costo(string $costo): self
     {
         return new self("El costo unitario tiene que ser un valor en pesos no negativo con hasta dos decimales; llegó «{$costo}».");

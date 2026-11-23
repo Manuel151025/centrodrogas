@@ -66,7 +66,8 @@ beforeEach(function () {
 
     $this->lote = fn (Producto $producto, string $vence, int $unidades = 10, string $costo = '1500.00', string $numero = 'L-1') => Lote::factory()
         ->deProducto($producto->id, $this->drogueria->id)->conUnidades($unidades)->venceEl($vence)
-        ->create(['numero_lote' => $numero, 'costo_unitario' => $costo]);
+        // Recibido antes de la prueba: la baja exige entregarlo después de su ingreso (la fábrica pone el día real).
+        ->create(['numero_lote' => $numero, 'costo_unitario' => $costo, 'fecha_ingreso' => '2026-09-01']);
 
     $this->claves = 0;
     $this->darDeBaja = fn (array $lotes, ?User $quien = null, string $gestor = 'Ecoresiduos del Sur S.A.S.', string $certificado = 'CDF-2026-118', string $entregadoEl = '2026-11-18', ?string $clave = null) => app(DarDeBajaPorVencimiento::class)

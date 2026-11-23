@@ -18,7 +18,7 @@
         <h2 id="titulo-por-salir" class="h4 mb-3">Salen de la venta pronto</h2>
         @foreach ($tramos as $tramo => $lotes)
             <h3 class="h5 mt-4 mb-2">{{ $titulos[$tramo] }}
-                @if ($lotes !== []) <span class="fw-normal">· {{ count($lotes) }} {{ count($lotes) === 1 ? 'lote' : 'lotes' }}, {{ $suma($lotes) }} a costo</span> @endif
+                @if ($lotes !== []) <span class="fw-normal">· {{ count($lotes) }} {{ count($lotes) === 1 ? 'lote' : 'lotes' }}, {{ $suma($lotes) }}</span> @endif
             </h3>
             @if ($lotes === [])
                 <p class="text-secondary">Nada en este tramo.</p>
@@ -40,7 +40,7 @@
                                     <td style="font-variant-numeric: tabular-nums">{{ $l->lote->cantidad_actual }}</td>
                                     <td>{{ $l->ultimoDiaDeVenta->format('d/m/Y') }} <span class="text-secondary">({{ $l->diasParaSalir === 0 ? 'hoy' : ($l->diasParaSalir === 1 ? 'mañana' : "en {$l->diasParaSalir} días") }})</span></td>
                                     <td>{{ $l->lote->fecha_vencimiento->format('d/m/Y') }}</td>
-                                    <td class="pe-3" style="font-variant-numeric: tabular-nums">{{ $l->valor->paraLeer() }}</td>
+                                    <td class="pe-3" style="font-variant-numeric: tabular-nums">{{ $l->valorParaLeer() }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -52,7 +52,7 @@
 
     <section aria-labelledby="titulo-fuera">
         <h2 id="titulo-fuera" class="h4 mb-2">Fuera de la venta
-            @if ($fuera !== []) <span class="fw-normal">· {{ $suma($fuera) }} a costo</span> @endif
+            @if ($fuera !== []) <span class="fw-normal">· {{ $suma($fuera) }}</span> @endif
         </h2>
         @error('lotes') <div id="lotes-error" class="cd-aviso cd-aviso--atencion mb-3" role="alert"><p>{{ $message }}</p></div> @enderror
         @if ($fuera === [])
@@ -102,7 +102,7 @@
                                         @endif
                                     </td>
                                     <td>{{ $l->lote->fecha_vencimiento->format('d/m/Y') }}</td>
-                                    <td class="pe-3" style="font-variant-numeric: tabular-nums">{{ $l->valor->paraLeer() }}</td>
+                                    <td class="pe-3" style="font-variant-numeric: tabular-nums">{{ $l->valorParaLeer() }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

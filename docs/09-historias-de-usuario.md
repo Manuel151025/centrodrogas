@@ -405,7 +405,7 @@ Al leer el doc 04 con lo construido en el sprint 2 aparecen dos restricciones qu
 | 4 | HU-05.4 · Deshacer una importación en las 24 horas siguientes ✅ | M |
 | 5 | HU-05.5 · Recordar el mapeo de cada proveedor ✅ | S |
 | 6 | HU-05.6 · Dar de alta con la cámara del celular | L |
-| 7 | HU-05.7 · Inventario inicial, lote por lote | L |
+| 7 | HU-05.7 · Inventario inicial, lote por lote ✅ | L |
 | 8 | Deuda: actualizaciones menores (#15) | S |
 
 Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4**, siempre que el inventario real se cargue antes de abrir la tienda. HU-05.5 es la más barata de aplazar.
@@ -554,7 +554,12 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 
 ---
 
-### HU-05.7 · Inventario inicial, lote por lote
+### HU-05.7 · Inventario inicial, lote por lote ✅
+
+*Hecha el 23 de noviembre de 2026 (doc 03 §6.5, ADR-16). La revisión con contexto limpio encontró 19 puntos, corregidos antes del commit salvo los pendientes del doc 03. Desviaciones decididas al construirla, para confirmar con el propietario:*
+- *Criterio 5: en vez de «uno solo por producto», una ventana. Mientras el inventario inicial está abierto, se registran tantas actas como haga falta; el regente lo cierra cuando terminó de contar, y después todo entra por la recepción. «Uno solo» no dejaba corregir un lote olvidado ni un vencimiento mal escrito, y dejaba para siempre una puerta sin proveedor.*
+- *Un medicamento con el registro INVIMA no vigente queda en el acta como no apto, pero no entra al inventario.*
+- *Criterio 6: el lector de código de barras elige un producto ya conocido; la cámara llega con HU-05.6.*
 
 **Como** regente, **quiero** registrar lo que ya hay en los estantes el día que arranca el sistema, con su lote y su vencimiento, **para** que el inventario sea real desde el principio sin saltarme la revisión que exige la norma.
 

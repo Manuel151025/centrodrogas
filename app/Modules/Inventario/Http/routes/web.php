@@ -3,6 +3,7 @@
 use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\BajoMinimo;
+use App\Modules\Inventario\Livewire\CargarInventarioInicial;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
 use App\Modules\Inventario\Livewire\LotesDelProducto;
@@ -36,4 +37,6 @@ Route::middleware(['panel', 'permiso:inventario.ver'])->prefix('panel/inventario
     Route::get('/bajas/{acta}', ActaDeBaja::class)->where('acta', '[0-9]{1,10}')->name('baja');
     // Los productos en su mínimo o por debajo (HU-04.8).
     Route::get('/bajo-minimo', BajoMinimo::class)->name('bajo-minimo');
+    // El inventario inicial (HU-05.7): lo registra y firma el regente (lo exige la acción); las actas, quien ve el inventario.
+    Route::get('/inicial', CargarInventarioInicial::class)->name('inicial');
 });

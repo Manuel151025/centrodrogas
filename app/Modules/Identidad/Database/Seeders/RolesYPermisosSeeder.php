@@ -48,6 +48,8 @@ final class RolesYPermisosSeeder extends Seeder
                 PermisoBase::InventarioAjustarControlEspecial,
                 // Solo el regente da de baja los vencidos y firma el acta (HU-04.7, decisión del regente).
                 PermisoBase::InventarioDarDeBaja,
+                // Solo el regente registra y firma el inventario inicial (HU-05.7).
+                PermisoBase::InventarioInicial,
             ],
             RolBase::Domiciliario->value => [PermisoBase::EntregasPropias],
             RolBase::Administrador->value => [

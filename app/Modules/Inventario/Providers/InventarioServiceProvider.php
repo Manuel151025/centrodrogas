@@ -10,6 +10,7 @@ use App\Modules\Inventario\Livewire\ActaDeBaja;
 use App\Modules\Inventario\Livewire\ActasDeRecepcion;
 use App\Modules\Inventario\Livewire\AlertaVencimientos;
 use App\Modules\Inventario\Livewire\BajoMinimo;
+use App\Modules\Inventario\Livewire\CargarInventarioInicial;
 use App\Modules\Inventario\Livewire\FichaProveedor;
 use App\Modules\Inventario\Livewire\ListaProveedores;
 use App\Modules\Inventario\Livewire\LotesDelProducto;
@@ -41,5 +42,6 @@ class InventarioServiceProvider extends ModuleServiceProvider
         Livewire::component('inventario.acta-de-baja', ActaDeBaja::class);
         Livewire::component('inventario.alerta-vencimientos', AlertaVencimientos::class);
         Livewire::component('inventario.bajo-minimo', BajoMinimo::class);
+        Livewire::component('inventario.cargar-inventario-inicial', CargarInventarioInicial::class);
     }
 }

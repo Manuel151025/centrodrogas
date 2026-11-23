@@ -4,7 +4,6 @@ namespace App\Modules\Inventario\Livewire;
 
 use App\Modules\Inventario\Consultas\Vencimientos;
 use App\Modules\Inventario\Data\LoteEnRiesgo;
-use App\Modules\Shared\Valores\Pesos;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -29,7 +28,7 @@ final class AlertaVencimientos extends Component
         return view('inventario::livewire.alerta-vencimientos', [
             'pronto' => array_slice($pronto, 0, self::MOSTRAR),
             'cuantosPronto' => count($pronto),
-            'valorPronto' => Pesos::deCentavos(array_sum(array_map(fn (LoteEnRiesgo $l): int => $l->valor->centavos, $pronto)))->paraLeer(),
+            'valorPronto' => LoteEnRiesgo::totalParaLeer($pronto),
             'cuantosFuera' => count($fuera),
         ]);
     }

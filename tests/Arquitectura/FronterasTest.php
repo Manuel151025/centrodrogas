@@ -261,9 +261,18 @@ arch('la bitácora solo se escribe por Bitacora')
 // (Res. 1403 de 2007, ADR-15). RegistrarEntrada sola no revisa empaque,
 // temperatura ni registro sanitario: llamarla desde otro lado (la carga
 // masiva de M05) los saltaría.
-arch('los lotes entran solo por la recepción técnica')
+// ADR-16: el inventario inicial entra sin proveedor; solo lo registra y lo cierra su pantalla.
+arch('el inventario inicial solo se registra y se cierra desde su pantalla')
+    ->expect(['App\Modules\Inventario\Actions\RegistrarInventarioInicial', 'App\Modules\Inventario\Actions\CerrarInventarioInicial'])
+    ->toOnlyBeUsedIn('App\Modules\Inventario\Livewire\CargarInventarioInicial');
+
+// ADR-15 y ADR-16: un solo camino crea lotes, y solo lo usan las dos actas.
+arch('los lotes entran solo por la recepción técnica o el inventario inicial')
     ->expect('App\Modules\Inventario\Actions\RegistrarEntrada')
-    ->toOnlyBeUsedIn('App\Modules\Inventario\Actions\RegistrarRecepcion');
+    ->toOnlyBeUsedIn([
+        'App\Modules\Inventario\Actions\RegistrarRecepcion',
+        'App\Modules\Inventario\Actions\RegistrarInventarioInicial',
+    ]);
 
 // --- Forma de las clases ---------------------------------------------------
 

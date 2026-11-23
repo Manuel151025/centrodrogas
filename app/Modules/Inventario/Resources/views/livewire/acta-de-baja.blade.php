@@ -28,7 +28,7 @@
                         <td>{{ $item->numero_lote }}</td>
                         <td>{{ $item->fecha_vencimiento->format('d/m/Y') }}</td>
                         <td style="font-variant-numeric: tabular-nums">{{ $item->cantidad }}</td>
-                        <td style="font-variant-numeric: tabular-nums">{{ \App\Modules\Shared\Valores\Pesos::desde($item->costo_unitario)->paraLeer() }}</td>
+                        <td style="font-variant-numeric: tabular-nums">{{ $costo($item) }}</td>
                         <td class="pe-3" style="font-variant-numeric: tabular-nums">{{ $valor($item) }}</td>
                     </tr>
                 @endforeach

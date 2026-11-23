@@ -20,6 +20,7 @@ enum TipoMovimiento: string
     case DevolucionProveedor = 'devolucion_proveedor';
     case DevolucionCliente = 'devolucion_cliente';
     case BajaDevolucion = 'baja_devolucion';
+    case InventarioInicial = 'inventario_inicial';
 
     public function etiqueta(): string
     {
@@ -32,6 +33,7 @@ enum TipoMovimiento: string
             self::DevolucionProveedor => 'Devolución a proveedor',
             self::DevolucionCliente => 'Devolución de cliente',
             self::BajaDevolucion => 'Baja por devolución',
+            self::InventarioInicial => 'Inventario inicial',
         };
     }
 
@@ -48,7 +50,8 @@ enum TipoMovimiento: string
         return match ($this) {
             self::EntradaCompra,
             self::AjustePositivo,
-            self::DevolucionCliente => 1,
+            self::DevolucionCliente,
+            self::InventarioInicial => 1,
 
             self::SalidaVenta,
             self::AjusteNegativo,

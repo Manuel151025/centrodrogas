@@ -49,7 +49,7 @@ Este no es un ecommerce normal. La ley colombiana condiciona el diseño. **Las r
 | R09 | Solo un usuario con registro sanitario vigente puede aprobar fórmulas |
 | R10 | Los productos con cadena de frío no salen a domicilio (solo retiro en tienda) |
 | R11 | El sitio muestra datos del establecimiento y enlace a la Entidad Territorial de Salud |
-| R12 | FEFO: se despacha primero el lote que vence primero. Lote vencido no se despacha. *A un medicamento le deben quedar 30 días (decisión del regente); lo demás, hasta la víspera. Lo que no se podría vender tampoco se recibe* |
+| R12 | FEFO: se despacha primero el lote que vence primero. Lote vencido no se despacha. *A un medicamento le deben quedar 30 días (decisión del regente); lo demás, hasta la víspera. Lo que no se podría vender tampoco se recibe por compra; el inventario inicial lo registra como no apto, para la baja (ADR-16)* |
 
 Normas de origen: Resolución 1896 de 2023, Resolución 1403 de 2007, Resolución 1478 de 2006, Ley 1581 de 2012.
 
@@ -324,6 +324,7 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 3 | HU-05.3 · importar en la cola con las acciones del panel: cada fila en su transacción, nada se pisa si cambió después del análisis, reporte en Excel y listas recientes | ✅ |
 | 3 | HU-05.4 · deshacer una importación en las 24 horas siguientes: retira, devuelve precios y quita códigos con las acciones del panel; lo que cambió o tuvo inventario después no se toca | ✅ |
 | 3 | HU-05.5 · el mapeo de cada proveedor: la última lista importada es su plantilla; la siguiente llega con las columnas por nombre y lo que cambió se señala, no se adivina | ✅ |
+| 3 | HU-05.7 · inventario inicial: actas que firma el regente mientras está abierto, y un cierre para siempre (ADR-16); lo vencido queda para la baja | ✅ |
 | 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026) | ◐ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |

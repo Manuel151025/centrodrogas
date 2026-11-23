@@ -122,7 +122,8 @@ final class Vencimientos
                 esControlEspecial: $producto?->condicionVenta->esControlEspecial() ?? $retirado?->esControlEspecial ?? true,
                 ultimoDiaDeVenta: $ultimo,
                 diasParaSalir: (int) $dia->diff($ultimo)->format('%r%a'),
-                valor: Pesos::deCentavos(Pesos::desde($lote->costo_unitario)->centavos * $lote->cantidad_actual),
+                valor: $lote->costo_unitario === null ? Pesos::deCentavos(0) : Pesos::deCentavos(Pesos::desde($lote->costo_unitario)->centavos * $lote->cantidad_actual),
+                sinCosto: $lote->costo_unitario === null,
             );
         }
 
@@ -135,7 +136,9 @@ final class Vencimientos
      */
     private function porValor(array $lotes): array
     {
-        usort($lotes, fn (LoteEnRiesgo $a, LoteEnRiesgo $b): int => [$b->valor->centavos, $a->ultimoDiaDeVenta, $a->lote->id] <=> [$a->valor->centavos, $b->ultimoDiaDeVenta, $b->lote->id]);
+        // Lo que no tiene costo (inventario inicial, HU-05.7) va primero, por su último día de venta: si fuera
+        // de último, con valor cero, el tablero no lo mostraría nunca. Después, el de más valor.
+        usort($lotes, fn (LoteEnRiesgo $a, LoteEnRiesgo $b): int => [(int) $b->sinCosto, $b->valor->centavos, $a->ultimoDiaDeVenta, $a->lote->id] <=> [(int) $a->sinCosto, $a->valor->centavos, $b->ultimoDiaDeVenta, $b->lote->id]);
 
         return $lotes;
     }

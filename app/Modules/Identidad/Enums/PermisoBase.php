@@ -22,6 +22,7 @@ enum PermisoBase: string
     case InventarioAjustar = 'inventario.ajustar';
     case InventarioAjustarControlEspecial = 'inventario.ajustar_control_especial';
     case InventarioDarDeBaja = 'inventario.dar_de_baja';
+    case InventarioInicial = 'inventario.inventario_inicial';
     case InventarioBloquearLote = 'inventario.bloquear_lote';
     case ProveedoresGestionar = 'proveedores.gestionar';
     case ProveedoresAutorizar = 'proveedores.autorizar';

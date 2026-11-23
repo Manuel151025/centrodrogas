@@ -6,7 +6,6 @@ use App\Modules\Inventario\Actions\DarDeBajaPorVencimiento;
 use App\Modules\Inventario\Consultas\Vencimientos as ConsultaVencimientos;
 use App\Modules\Inventario\Data\LoteEnRiesgo;
 use App\Modules\Inventario\Exceptions\BajaRechazada;
-use App\Modules\Shared\Valores\Pesos;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -107,7 +106,7 @@ final class Vencimientos extends Component
         return view('inventario::livewire.vencimientos', [
             'tramos' => $tramos,
             'fuera' => $fuera,
-            'suma' => fn (array $lotes): string => Pesos::deCentavos(array_sum(array_map(fn (LoteEnRiesgo $l): int => $l->valor->centavos, $lotes)))->paraLeer(),
+            'suma' => fn (array $lotes): string => LoteEnRiesgo::totalParaLeer($lotes),
             'puedeDarDeBaja' => auth()->user()->can('inventario.dar_de_baja'),
         ])->layout('components.layouts.panel', ['titulo' => 'Vencimientos']);
     }

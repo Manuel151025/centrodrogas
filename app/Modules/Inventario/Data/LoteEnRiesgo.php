@@ -24,7 +24,28 @@ final readonly class LoteEnRiesgo
         public DateTimeImmutable $ultimoDiaDeVenta,
         public int $diasParaSalir,
         public Pesos $valor,
+        /** Un lote del inventario inicial cuyo costo no se sabía (HU-05.7): su valor cuenta como cero. */
+        public bool $sinCosto = false,
     ) {}
+
+    public function valorParaLeer(): string
+    {
+        return $this->sinCosto ? 'sin costo' : $this->valor->paraLeer();
+    }
+
+    /**
+     * El total a costo de unos lotes, diciendo cuántos no tienen costo: «$ 120.000 a costo» o
+     * «$ 120.000 a costo y 3 sin costo».
+     *
+     * @param  list<self>  $lotes
+     */
+    public static function totalParaLeer(array $lotes): string
+    {
+        $total = Pesos::deCentavos(array_sum(array_map(fn (self $l): int => $l->valor->centavos, $lotes)))->paraLeer().' a costo';
+        $sinCosto = count(array_filter($lotes, fn (self $l): bool => $l->sinCosto));
+
+        return $sinCosto === 0 ? $total : $total.' y '.$sinCosto.' sin costo';
+    }
 
     /** El tramo de la alerta (RF04-08): 30, 60 o 90 días antes del corte. */
     public function tramo(): int

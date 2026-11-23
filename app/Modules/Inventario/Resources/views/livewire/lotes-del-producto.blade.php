@@ -47,7 +47,7 @@
     <section class="mb-4" aria-labelledby="titulo-lotes">
         <h2 id="titulo-lotes" class="h4 mb-3">Lotes</h2>
         @if ($lotes->isEmpty())
-            <div class="cd-aviso cd-aviso--atencion"><p>Este producto todavía no tiene lotes: entran al registrar una recepción.</p></div>
+            <div class="cd-aviso cd-aviso--atencion"><p>Este producto todavía no tiene lotes: entran al registrar una recepción o el inventario inicial.</p></div>
         @else
             <div class="cd-tarjeta p-0 overflow-auto">
                 <table class="table mb-0">
@@ -64,7 +64,7 @@
                                 <td>{{ $lote->fecha_vencimiento->format('d/m/Y') }}</td>
                                 <td style="font-variant-numeric: tabular-nums">{{ $lote->cantidad_actual }}</td>
                                 <td>{{ $lote->estado->etiqueta() }}</td>
-                                <td>{{ $lote->proveedor?->nombre }}</td>
+                                <td>{{ $lote->proveedor?->nombre ?? $lote->origen?->etiqueta() }}</td>
                                 <td class="pe-3 text-end">
                                     @if ($puedeAjustar && $ajustando !== $lote->id)
                                         <button type="button" class="btn btn-outline-primary" wire:click="abrirAjuste({{ $lote->id }})">
@@ -127,7 +127,7 @@
                                 <td>{{ $m->tipo->etiqueta() }}</td>
                                 <td style="font-variant-numeric: tabular-nums">{{ $m->tipo->signo() > 0 ? '+' : '−' }}{{ $m->cantidad }}</td>
                                 <td style="font-variant-numeric: tabular-nums">{{ $m->saldo_anterior }} → {{ $m->saldo_nuevo }}</td>
-                                <td>{{ $m->motivo ?? ($m->documento_tipo === 'factura_proveedor' ? 'Factura '.$m->documento_id : '') }}</td>
+                                <td>{{ $m->motivo ?? match ($m->documento_tipo) { 'factura_proveedor' => 'Factura '.$m->documento_id, 'inventario_inicial' => 'Acta de inventario inicial #'.$m->documento_id, default => '' } }}</td>
                             </tr>
                         @endforeach
                     </tbody>

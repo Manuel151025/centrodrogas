@@ -4,6 +4,7 @@ namespace App\Modules\Inventario\Models;
 
 use App\Modules\Inventario\Database\Factories\LoteFactory;
 use App\Modules\Inventario\Enums\EstadoLote;
+use App\Modules\Inventario\Enums\OrigenLote;
 use App\Support\Tenancy\PerteneceADrogueria;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -36,6 +37,7 @@ class Lote extends Model
             'cantidad_inicial' => 'integer',
             'cantidad_actual' => 'integer',
             'costo_unitario' => 'decimal:2',
+            'origen' => OrigenLote::class,
             'version' => 'integer',
             'estado' => EstadoLote::class,
             'bloqueado_at' => 'immutable_datetime',

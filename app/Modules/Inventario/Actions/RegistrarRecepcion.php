@@ -12,6 +12,7 @@ use App\Modules\Inventario\Consultas\LotesVendibles;
 use App\Modules\Inventario\Data\EntradaDeLote;
 use App\Modules\Inventario\Data\LineaRecibida;
 use App\Modules\Inventario\Data\RecepcionDeMercancia;
+use App\Modules\Inventario\Data\ReglasDeEntrada;
 use App\Modules\Inventario\Data\VencimientoImpreso;
 use App\Modules\Inventario\Enums\ResultadoRecepcion;
 use App\Modules\Inventario\Exceptions\EntradaRechazada;
@@ -60,9 +61,6 @@ final class RegistrarRecepcion
     public const FRIO_MAXIMO = 8.0;
 
     public const MAX_LINEAS = 100;
-
-    /** Un vencimiento más lejano casi seguro es un año mal escrito (2072 por 2027). */
-    public const MAX_ANIOS_DE_VIDA = 10;
 
     public function __construct(
         private readonly ConsultaCatalogo $catalogo,
@@ -167,7 +165,7 @@ final class RegistrarRecepcion
                     fechaVencimiento: $r['vencimiento']->fecha,
                     cantidad: $r['cantidad'],
                     costoUnitario: $r['costo'],
-                    numeroFactura: $factura,
+                    documento: $factura,
                     recibidoPor: $recepcion->recibidoPor,
                     hoy: $hoy,
                 ))->id;
@@ -219,8 +217,8 @@ final class RegistrarRecepcion
         if ($producto === null || $registro === null) {
             throw RecepcionRechazada::linea($i, 'productoId', 'Elija el producto de la lista.');
         }
-        if ($producto->esMedicamento && ! $producto->clasificado) {
-            throw RecepcionRechazada::linea($i, 'productoId', 'Este medicamento está por clasificar: pídale al regente que lo clasifique primero, para saber si necesita nevera.');
+        if (($porQueNo = ReglasDeEntrada::porQueNo($producto)) !== null) {
+            throw RecepcionRechazada::linea($i, 'productoId', $porQueNo);
         }
 
         // El código leído de la caja: o es nuevo, o ya es de este mismo producto.
@@ -234,11 +232,8 @@ final class RegistrarRecepcion
                 throw RecepcionRechazada::linea($i, 'codigoDeBarras', "El código {$delCodigo->codigo} ya es de «{$delCodigo->producto?->nombre}», no de este producto. Corrija el producto o no asocie el código.");
             }
         }
-        if ($producto->condicionVenta->esControlEspecial()) {
-            throw RecepcionRechazada::linea($i, 'productoId', 'Es de control especial: se recibe con el libro oficial, todavía no por el sistema.');
-        }
 
-        $numeroLote = mb_strtoupper(trim($linea->numeroLote));
+        $numeroLote = ReglasDeEntrada::numeroLote($linea->numeroLote);
         if ($numeroLote === '' || mb_strlen($numeroLote) > 50) {
             throw RecepcionRechazada::linea($i, 'numeroLote', 'Escriba el número de lote como viene en la caja.');
         }
@@ -248,8 +243,8 @@ final class RegistrarRecepcion
         } catch (InvalidArgumentException $error) {
             throw RecepcionRechazada::linea($i, 'vencimiento', $error->getMessage());
         }
-        if ($vencimiento->fecha > $hoy->modify('+'.self::MAX_ANIOS_DE_VIDA.' years')) {
-            throw RecepcionRechazada::linea($i, 'vencimiento', 'Vencería en más de '.self::MAX_ANIOS_DE_VIDA.' años: revise que el año esté bien escrito.');
+        if ($vencimiento->fecha > $hoy->modify('+'.ReglasDeEntrada::MAX_ANIOS_DE_VIDA.' years')) {
+            throw RecepcionRechazada::linea($i, 'vencimiento', 'Vencería en más de '.ReglasDeEntrada::MAX_ANIOS_DE_VIDA.' años: revise que el año esté bien escrito.');
         }
 
         $cantidad = trim($linea->cantidad);
@@ -257,12 +252,11 @@ final class RegistrarRecepcion
             throw RecepcionRechazada::linea($i, 'cantidad', 'Escriba cuántas unidades llegaron, en número entero.');
         }
 
-        $costo = trim($linea->costoUnitario);
-        if (preg_match('/^\d+,\d{1,2}$/', $costo) === 1) {
-            $costo = str_replace(',', '.', $costo);
-        }
-        if (preg_match('/^\d{1,10}(\.\d{1,2})?$/', $costo) !== 1) {
-            throw RecepcionRechazada::linea($i, 'costoUnitario', 'Escriba el costo por unidad en pesos, sin puntos de miles (por ejemplo, 1850 o 1850,50).');
+        try {
+            // En una compra, el costo es obligatorio.
+            $costo = ReglasDeEntrada::costo($linea->costoUnitario) ?? throw new InvalidArgumentException('Escriba el costo por unidad en pesos, sin puntos de miles (por ejemplo, 1850 o 1850,50).');
+        } catch (InvalidArgumentException $error) {
+            throw RecepcionRechazada::linea($i, 'costoUnitario', $error->getMessage());
         }
 
         if ($linea->empaqueBueno === null) {

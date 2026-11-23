@@ -59,7 +59,8 @@ it('la caja que llega tarde a las últimas unidades no dice que hay vencidas: se
 });
 
 it('la misma baja enviada dos veces a la vez registra una sola acta y las dos respuestas la devuelven', function () {
-    $lote = Lote::factory()->deProducto($this->producto->id, $this->drogueria->id)->conUnidades(8)->venceEl('2026-12-01')->create();
+    // Recibido antes de la entrega: la baja exige entregarlo después de su ingreso (la fábrica pone el día real).
+    $lote = Lote::factory()->deProducto($this->producto->id, $this->drogueria->id)->conUnidades(8)->venceEl('2026-12-01')->create(['fecha_ingreso' => '2026-09-01']);
     $baja = fn (): array => ['bajador.php', $this->drogueria->id, $this->regente->id, $lote->id, $lote->fresh()->version, 'MISMA-CLAVE', '2026-11-18', $this->arranque];
 
     $salidas = ($this->cruzar)($lote, $baja(), $baja());

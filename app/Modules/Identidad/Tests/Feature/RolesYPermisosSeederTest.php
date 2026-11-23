@@ -50,7 +50,7 @@ it('cada rol tiene exactamente sus permisos', function (RolBase $rol, array $per
     'director técnico' => [RolBase::DirectorTecnico, [
         'productos.ver', 'inventario.ver', 'inventario.ajustar', 'inventario.bloquear_lote', 'pedidos.ver', 'formulas.ver', 'formulas.validar',
         'maestro.clasificar', 'inventario.registrar_entrada', 'proveedores.autorizar', 'inventario.ajustar_control_especial',
-        'inventario.dar_de_baja',
+        'inventario.dar_de_baja', 'inventario.inventario_inicial',
     ]],
     'administrador' => [RolBase::Administrador, [
         'productos.ver', 'productos.crear', 'productos.editar', 'precios.editar', 'inventario.ver', 'inventario.registrar_entrada',
@@ -66,14 +66,14 @@ it('solo el director técnico tiene :dataset, y la guarda de RF02-04 vigila ese 
 
     expect($conElPermiso->map->value->values()->all())->toBe(['director_tecnico'])
         ->and(PersonalSanitario::esExclusivo($permiso))->toBeTrue();
-})->with(['formulas.validar', 'maestro.clasificar', 'proveedores.autorizar', 'inventario.ajustar_control_especial', 'inventario.dar_de_baja']);
+})->with(['formulas.validar', 'maestro.clasificar', 'proveedores.autorizar', 'inventario.ajustar_control_especial', 'inventario.dar_de_baja', 'inventario.inventario_inicial']);
 
 it('ningún otro permiso exige registro sanitario: se asignan y se usan sin él', function () {
     sembrarRolesYPermisos();
     $sinRegistro = User::factory()->deDrogueria(enDrogueria())->create();
     $otros = array_values(array_filter(
         array_map(fn (PermisoBase $p): string => $p->value, PermisoBase::cases()),
-        fn (string $permiso): bool => ! in_array($permiso, ['formulas.validar', 'maestro.clasificar', 'proveedores.autorizar', 'inventario.ajustar_control_especial', 'inventario.dar_de_baja'], true),
+        fn (string $permiso): bool => ! in_array($permiso, ['formulas.validar', 'maestro.clasificar', 'proveedores.autorizar', 'inventario.ajustar_control_especial', 'inventario.dar_de_baja', 'inventario.inventario_inicial'], true),
     ));
 
     $sinRegistro->givePermissionTo($otros);

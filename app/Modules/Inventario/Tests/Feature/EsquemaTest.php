@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->lote = app(RegistrarEntrada::class)->handle(new EntradaDeLote(
         productoId: $this->producto->id, proveedorId: $this->proveedor->id, numeroLote: 'L2026A',
         fechaVencimiento: new DateTimeImmutable('2027-06-30'), cantidad: 10, costoUnitario: '1500.00',
-        numeroFactura: 'FV-1001', recibidoPor: $this->recibe->id, hoy: new DateTimeImmutable('2026-10-26'),
+        documento: 'FV-1001', recibidoPor: $this->recibe->id, hoy: new DateTimeImmutable('2026-10-26'),
     ));
 });
 
@@ -40,7 +40,7 @@ it('crea la tabla con las columnas del doc 03 §6.5, más drogueria_id y el bloq
         'activo', 'version', 'autorizado_at', 'autorizado_por', 'autorizacion_soporte', 'autorizacion_vence', 'created_at', 'updated_at',
     ]],
     'lotes' => ['lotes', [
-        'id', 'drogueria_id', 'producto_id', 'proveedor_id', 'numero_lote', 'fecha_vencimiento', 'cantidad_inicial',
+        'id', 'drogueria_id', 'producto_id', 'proveedor_id', 'origen', 'numero_lote', 'fecha_vencimiento', 'cantidad_inicial',
         'cantidad_actual', 'costo_unitario', 'version', 'fecha_ingreso', 'estado', 'motivo_bloqueo', 'bloqueado_at',
         'bloqueado_por', 'created_at', 'updated_at',
     ]],

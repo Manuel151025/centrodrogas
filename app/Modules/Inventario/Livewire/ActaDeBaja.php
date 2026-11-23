@@ -29,11 +29,13 @@ final class ActaDeBaja extends Component
     public function render(ActasDeBaja $actas): View
     {
         $acta = $actas->una($this->actaId) ?? abort(404);
-        $valor = fn (ActaBajaItem $item): int => Pesos::desde($item->costo_unitario)->centavos * $item->cantidad;
+        // Un lote del inventario inicial cuyo costo no se sabía (HU-05.7) cuenta como cero y dice «sin costo».
+        $valor = fn (ActaBajaItem $item): int => $item->costo_unitario === null ? 0 : Pesos::desde($item->costo_unitario)->centavos * $item->cantidad;
 
         return view('inventario::livewire.acta-de-baja', [
             'acta' => $acta,
-            'valor' => fn (ActaBajaItem $item): string => Pesos::deCentavos($valor($item))->paraLeer(),
+            'costo' => fn (ActaBajaItem $item): string => $item->costo_unitario === null ? 'sin costo' : Pesos::desde($item->costo_unitario)->paraLeer(),
+            'valor' => fn (ActaBajaItem $item): string => $item->costo_unitario === null ? 'sin costo' : Pesos::deCentavos($valor($item))->paraLeer(),
             'unidades' => $acta->items->sum('cantidad'),
             'total' => Pesos::deCentavos($acta->items->sum($valor))->paraLeer(),
         ])->layout('components.layouts.panel', ['titulo' => "Acta de baja n.º {$acta->id}"]);

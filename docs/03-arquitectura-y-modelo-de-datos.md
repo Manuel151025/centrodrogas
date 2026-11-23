@@ -1,6 +1,6 @@
 # Centrodrogas — Arquitectura y Modelo de Datos
 
-**Documento:** 03 · **Versión:** 2.35 · **Fecha:** 23 de noviembre de 2026 · *v2.35: recordar el mapeo de cada proveedor (HU-05.5, §6.4)* · *v2.34: deshacer una importación en las 24 horas siguientes (HU-05.4, §6.4)* · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
+**Documento:** 03 · **Versión:** 2.36 · **Fecha:** 23 de noviembre de 2026 · *v2.36: el inventario inicial con su acta y su cierre (HU-05.7, ADR-16, §6.5)* · *v2.35: recordar el mapeo de cada proveedor (HU-05.5, §6.4)* · *v2.34: deshacer una importación en las 24 horas siguientes (HU-05.4, §6.4)* · *v2.33: importar la lista en la cola, con su reporte (HU-05.3, §6.4)* · *v2.32: qué hace cada fila de una lista (HU-05.2, §6.4)* · *v2.31: subir una lista y ver cómo quedaría (HU-05.1, §6.4)* · *v2.30: PHP 8.4 (ADR-01)* · *v2.29: en el VPS, la app detrás del nginx del sistema y no de Traefik (doc 11 §2.3)* · *v2.28: referencias locales del maestro (HU-03.6, §6.4)* · *v2.27: el despliegue en Dokploy y lo que pedía «antes del primer despliegue» (§12, doc 11)* · *v2.26: el maestro se actualiza cada mes y avisa al regente (HU-03.5, §6.4)* · *v2.25: retirar un producto del catálogo (HU-04.9, §6.4 y §6.5)* · *v2.24: stock mínimo y la tabla `existencias` (HU-04.8, ADR-12, §6.5)* · *v2.23: vencimientos, alertas y baja con acta (HU-04.7, §6.5)* · *v2.22: ajustar el inventario por conteo (HU-04.6, §6.5)* · *v2.21: publicar y destacar un producto (HU-04.5, §6.4)* · *v2.20: cambiar el precio, la lista y la ficha de productos (HU-04.4, §6.4)* · *v2.19: códigos de barras aprendidos por droguería (HU-03.4, §6.4)* · *v2.18: la recepción técnica y su acta (HU-04.3, ADR-15, §6.5)* · *v2.17: la tienda como página instalable con asistente de voz para los mayores (ADR-14)* · *v2.16: proveedores y su autorización por el regente (HU-04.3a, §6.5)* · *v2.15: productos no farmacéuticos, slug vigente y autor obligatorio (HU-04.2, §6.4)* · *v2.14: activar medicamentos desde el maestro (HU-04.1, §6.4)* · *v2.13: el buscador del maestro con su índice de palabras (HU-03.3, §6.4)* · *v2.12: la clasificación del regente y la lista de control especial (HU-03.2, §6.4)* · *v2.11: ingreso del personal con Fortify y dos pasos obligatorios (ADR-13)* · *v2.10: el maestro ajustado al CSV real del INVIMA y su importación (HU-03.1, §6.4)* · *v2.9: bitácora `auditoria` y `correlation_id` (HU-00, §6.2)* · *v2.8: vida útil mínima de 30 días para medicamentos y "vendible" en un solo predicado (ADR-12, §5, §6.5, §8.1)* · *v2.7: roles y permisos sembrados por el código, droguería inicial y cuenta del administrador (§6.3)* · *v2.6: el motor R01–R06 tal como quedó, con la vigencia de R08 por fecha y los pendientes del motor con su momento (§5)* · *v2.5: Inventario (ADR-12, §6.5), el bloqueo del FEFO corregido tras un deadlock real (§8.1), concurrencia con procesos reales (§11)* · *v2.4: ADR-11 aceptada y las decisiones del propietario sobre el catálogo (§6.4)* · *v2.3: el stock es de Inventario (ADR-11, propuesta); Catalogo tal como quedó y lo que el compliance dejó pendiente (§6.4); las pruebas de integración en MySQL (§11)* · *v2.2: la tenancy falla cerrada y la deuda de los clientes en multi-droguería (ADR-04); el DTO del contrato en `Contracts/`, `Database/Factories` con mayúscula y Livewire como clases (§3.3); el documento del titular y los textos legales como archivos (§6.3)* · *v2.1: versiones reales del stack, pruebas de arquitectura tal como quedaron y por qué, módulos puros sin provider, el motor no lee el reloj, la devolución de un cliente en dos movimientos* · *v2.0: estructura modular por contexto, fronteras verificadas, eventos de dominio, consistencia y concurrencia*
 **Depende de:** 01 — Documento Maestro
 **Estado:** Especificación de construcción. Las decisiones aquí están tomadas; los supuestos operativos están en §1.
 
@@ -189,6 +189,36 @@ Pañales es además la categoría ideal para arrancar: alta rotación, compra re
 - **La base exige** que un renglón aceptado tenga empaque bueno y registro vigente, y que su lote sea del mismo producto (clave compuesta).
 - **El día** se lleva a la zona de la droguería antes de comparar vigencias, aunque quien llame mande otra.
 - **Actas consultables** en `/panel/inventario/actas` (decisión del propietario): filtro por proveedor y fechas, y el detalle de cada una.
+
+### ADR-16 · El inventario inicial: el mismo camino de los lotes, con su propia acta y una ventana que se cierra — **Aceptada** *(v2.36, HU-05.7)*
+**Contexto:** el día que arranca el sistema ya hay mercancía en los estantes: sin factura, sin proveedor conocido para cada lote y a veces sin costo. ADR-15 dejó un solo camino que crea lotes (`RegistrarEntrada`, que solo llamaba la recepción), pensado para compras: exige proveedor autorizado, factura y vida útil mínima («lo que no se podría vender no se recibe»). El inventario inicial tiene otras reglas:
+- su movimiento es `inventario_inicial`, y no un ajuste (decidido en el pendiente #6 del paso 5);
+- el acta la firma el regente;
+- lo vencido o sin vida útil tiene que quedar en el acta y listo para la baja (HU-04.7), que trabaja sobre lotes.
+
+**Decisión:**
+- **El mismo camino.** `RegistrarEntrada` se generaliza por el tipo del movimiento:
+  - **compra:** todo sigue igual;
+  - **inventario inicial:** sin proveedor, con el acta como documento y el costo si se sabe. Entra también lo vencido, porque no venderlo lo decide la fecha (`LotesVendibles`), no la entrada.
+
+  Lo que vale para los dos va en un solo lugar, `Data\ReglasDeEntrada`: qué productos no tienen lotes por el sistema (por clasificar, control especial), el número de lote, el costo y el tope de años. Las dos actas lo preguntan antes, para decir el renglón, y `RegistrarEntrada` lo vuelve a exigir.
+- **Una ventana que se cierra.** Mientras el inventario inicial de la droguería está abierto, el regente registra tantas actas como haga falta (`RegistrarInventarioInicial`). Cuando termina de contar, lo cierra (`CerrarInventarioInicial`, firmado, para siempre). Después, lo que llega entra por la recepción y las diferencias, con un ajuste. *Esto reemplaza el criterio 5 de HU-05.7, «uno solo por producto». La revisión encontró dos problemas:*
+  - *no dejaba corregir nada: un lote olvidado, otra bodega o un vencimiento mal escrito, porque el ajuste no crea lotes;*
+  - *dejaba abierta para siempre una puerta sin proveedor.*
+- `lotes.origen` (`OrigenLote`), con CHECK en la base: un lote de compra tiene proveedor y costo, y uno inicial no tiene proveedor.
+- El acta son `inventarios_iniciales` e `inventario_inicial_items`, y el cierre es `cierres_inventario_inicial` (una fila por droguería). Las tres son inmutables.
+- Una regla de arquitectura deja que solo la pantalla registre y cierre el inventario inicial; otra, que `RegistrarEntrada` solo la usen las dos actas.
+
+**Alternativas:**
+- *(B)* Una acción aparte que cree los lotes del inventario inicial: dos lugares que escriben el lote y su movimiento, y que con el tiempo se separan.
+- *(C)* Pasarlo por la recepción con un proveedor ficticio: un acta inmutable con un dato falso.
+- *Para el criterio 5:* uno solo por producto, que la revisión descartó por lo de arriba.
+
+**Consecuencias:**
+- `lotes.proveedor_id` y `lotes.costo_unitario` admiten nulo, con los CHECK que lo limitan al inventario inicial.
+- Lo que valora a costo dice «sin costo» y cuenta cero: los vencimientos, la alerta y el acta de baja (`acta_baja_items.costo_unitario` también admite nulo). Lo sin costo va primero en la alerta, para que el tablero no lo esconda, y los totales dicen cuántos lotes no tienen costo.
+- La baja exige a todo lote que la entrega sea posterior a su ingreso: un vencido del inventario inicial entra el día del acta.
+- Un medicamento con el registro INVIMA no vigente no entra, porque no hay cómo venderlo ni darlo de baja por aquí. Queda en el acta como no apto, sin lote (CHECK).
 
 **Cómo quedó ajustar el inventario (HU-04.6)** *(v2.22, sprint 2)*. `/panel/inventario/productos/{id}` (los lotes del producto y sus últimos movimientos; se abre desde la ficha del producto). `AjustarLote`:
 
@@ -1132,6 +1162,63 @@ importaciones                          -- gana: proveedor_id (clave compuesta a 
     - la regla de nombres de este documento.
 - **Mutaciones:** 28 sobre el diseño final, y 15 sobre el primero, el de la tabla. Dos equivalentes, quitadas: la guarda de un encabezado vacío, que nunca se indexa, y el aviso en `completa()`, que ya implica un mapeo vacío. Una sobreviviente mostró que faltaba la prueba de elegir a mano la hoja que cambió de nombre.
 
+**Cómo quedó el inventario inicial (HU-05.7)** *(v2.36, sprint 3)*. `/panel/inventario/inicial`; ADR-16; R12; riesgo S3-3; Res. 1403 de 2007.
+
+```sql
+inventarios_iniciales                  -- INMUTABLE · el acta (ADR-16)
+  id, drogueria_id, registrado_por, registro_firmante, registrado_at,
+  observaciones, clave_idempotencia, correlation_id, created_at
+inventario_inicial_items               -- INMUTABLE · un renglón por lote
+  id, drogueria_id, inventario_inicial_id, producto_id, producto_nombre, numero_lote,
+  fecha_vencimiento, vencimiento_solo_mes, cantidad, costo_unitario (nulo si no se sabe),
+  registro_sanitario, registro_estado, registro_vence, registro_vigente, requeria_frio,
+  resultado(apto|no_apto), motivo, lote_id (único)
+  CHECK(apto: con lote, sin motivo y con registro · no apto: con motivo · sin registro: sin lote)
+cierres_inventario_inicial             -- INMUTABLE · una fila por droguería
+  drogueria_id (PK), cerrado_por, registro_firmante, cerrado_at, correlation_id
+```
+
+- **Quién:** el regente, con un permiso nuevo y exclusivo, `inventario.inventario_inicial`, que exige registro vigente. El acta guarda el número del registro del día del acta, y la bitácora recibe `inventario_inicial.registrado` e `inventario_inicial.cerrado`. Quien ve el inventario consulta las actas en la misma pantalla.
+- **Qué revisa:**
+  - lo mismo que la recepción, con `ReglasDeEntrada`: el producto de la droguería y vigente; ni por clasificar ni de control especial; el número de lote; un vencimiento a más de 10 años; el costo;
+  - además, un vencimiento de hace más de 5 años, que casi seguro es un año mal escrito;
+  - las observaciones sin documentos, teléfonos ni correos, como el ajuste, porque el acta no se borra.
+- **No apto:**
+  - vencido o sin la vida útil del motor: entra, queda fuera de la venta y lista para la baja; el motivo distingue «venció» de «no alcanza»;
+  - registro INVIMA no vigente: no entra, y el acta lo dice.
+- **Todo o nada**, con la transacción reintentada ante un deadlock. Si algo cambió entre la revisión y el registro (el producto se retiró, o el inventario inicial se cerró), no queda nada y se dice por qué. La misma clave del formulario devuelve la misma acta.
+- **La pantalla:** el lector de código de barras elige un producto que el catálogo ya conoce, o se busca por nombre. Cada lote lleva número, vencimiento, unidades y costo si se sabe. Al firmar, aparece el acta. Con actas registradas, el regente ve «¿Terminó de contar todos los estantes?» y el cierre, con confirmación; cerrado, solo se consulta. El menú del panel lo ofrece a quien ve el inventario.
+- **Revisión con contexto limpio:** encontró 19 puntos.
+  - Corregidos:
+    - la ventana, que reemplaza «uno solo por producto»;
+    - la regla de qué puede tener lotes, que estaba en dos lugares;
+    - la baja con fecha anterior al ingreso;
+    - lo sin costo escondido en la alerta;
+    - la bitácora;
+    - el `EntradaRechazada` que llegaba como error 500;
+    - los reintentos ante un deadlock;
+    - los datos personales en las observaciones;
+    - la integridad del acta en la base;
+    - el enum `OrigenLote`;
+    - la regla de arquitectura de la puerta;
+    - la clave del formulario;
+    - el vencimiento demasiado viejo;
+    - el `down()`, que dice que no se revierte con datos;
+    - los textos;
+    - las pruebas que no medían lo que decían.
+  - Quedan los pendientes de abajo.
+- **Mutaciones:** 46 entre las dos versiones. Una equivalente: el «ya está cerrado» antes de escribir el cierre, que la clave primaria repite con el mismo mensaje. Las que sobrevivieron mostraron pruebas que faltaban: la carrera con el cierre, «venció» contra «no alcanza», el renglón del error y que `RegistrarEntrada` también exija las reglas.
+
+**Pendientes de HU-05.7:**
+
+| # | Pendiente | Cuándo | Quién decide |
+|---|---|---|---|
+| 1 | Confirmar la ventana que reemplaza «uno solo por producto», y que el cierre lo hace el regente antes de abrir la tienda | Al revisar el sprint | Propietario |
+| 2 | Lo de registro INVIMA no vigente no entra al inventario: su devolución o destrucción no queda en ningún acta del sistema, solo en la de inventario inicial | Con la devolución a proveedor (M04) | Regente |
+| 3 | El inventario inicial no pregunta el estado del empaque ni si el producto de cadena de frío estaba en la nevera, como sí la recepción | Al revisar el sprint | Regente |
+| 4 | Los códigos de barras que se leen al contar no se aprenden (la recepción sí los asocia): el lector solo elige un producto que ya se conoce | Con HU-05.6 | Propietario |
+| 5 | La misma clave del formulario con otros lotes devuelve la primera acta sin avisar (la recepción hace lo mismo) | Si se nota | — |
+
 **Cómo quedó la clasificación del regente (HU-03.2)** *(v2.12, sprint 2)*. La primera pantalla del panel: `/panel/maestro` (cola), `/panel/maestro/{id}` (ficha) y `/panel/maestro/control-especial` (lista).
 
 ```sql
@@ -1325,12 +1412,14 @@ proveedores
   -- contacto, telefono y email son de una persona (Ley 1581): nunca a la bitácora
 
 lotes                                  -- una fila por entrada (ADR-12)
-  id, drogueria_id, producto_id, proveedor_id, numero_lote, fecha_vencimiento,
-  cantidad_inicial, cantidad_actual, costo_unitario, version(int),
+  id, drogueria_id, producto_id, proveedor_id (nulo en el inventario inicial),
+  origen(compra|inventario_inicial), numero_lote, fecha_vencimiento,
+  cantidad_inicial, cantidad_actual, costo_unitario (nulo si no se sabía), version(int),
   fecha_ingreso, estado(disponible|agotado|vencido|bloqueado),
   motivo_bloqueo, bloqueado_at, bloqueado_por, timestamps
   INDEX(drogueria_id, producto_id, estado, fecha_vencimiento)    -- FEFO (R12)
   CHECK(cantidad_actual >= 0), CHECK(cantidad_inicial > 0)
+  CHECK(compra: con proveedor y costo · inventario inicial: sin proveedor)   -- ADR-16
   -- `version` habilita el bloqueo optimista (§10)
 
 recepciones                            -- INMUTABLE · el acta (HU-04.3, ADR-15)
@@ -1348,7 +1437,7 @@ movimientos_inventario                 -- INMUTABLE
   id, drogueria_id, producto_id, lote_id,
   tipo(entrada_compra|salida_venta|ajuste_positivo|ajuste_negativo|
        baja_vencimiento|devolucion_proveedor|devolucion_cliente|
-       baja_devolucion),
+       baja_devolucion|inventario_inicial),
   -- devolucion_cliente (+) entra a un lote bloqueado y baja_devolucion (−)
   -- la retira: una unidad devuelta nunca vuelve a la venta (§7)
   cantidad, saldo_anterior, saldo_nuevo, motivo,
