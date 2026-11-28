@@ -1,6 +1,6 @@
 # Centrodrogas — Diagramas
 
-**Documento:** 08 · **Corte:** cierre del sprint 2 · **Fecha:** 19 de noviembre de 2026 · *(sprint 2: el despliegue pasa de diseñado a preparado, §5)*
+**Documento:** 08 · **Corte:** cierre del sprint 3 · **Fecha:** 28 de noviembre de 2026 · *(sprint 3: la carga masiva y el inventario inicial, §2b y §6; el despliegue en producción, detrás del nginx del VPS, §5. Sprint 2: el despliegue pasa de diseñado a preparado)*
 **Depende de:** 03 — Arquitectura y Modelo de Datos
 **Se actualiza:** al cerrar cada sprint. Cada diagrama dice si muestra **lo construido** o **lo diseñado** (doc 03), para que nadie confunda un plano con una casa.
 
@@ -169,6 +169,64 @@ erDiagram
 
 Las tablas de `spatie/laravel-permission` (roles, permisos y sus asignaciones) no se dibujan; los roles y sus permisos están en `RolesYPermisosSeeder`.
 
+## 2b. Carga masiva e inventario inicial — *construido* (sprint 3)
+
+Las tablas del sprint 3. Las de recepción y baja (sprint 2) están en el doc 03 §6.5.
+
+```mermaid
+erDiagram
+    proveedores ||--o{ importaciones : "de quién es la lista"
+    importaciones ||--o{ importacion_filas : "una por fila con datos"
+    importacion_filas }o--o| productos : "creó, activó o cambió"
+    importacion_filas }o--o| catalogo_maestro : "emparejada por CUM o código"
+    inventarios_iniciales ||--o{ inventario_inicial_items : "un renglón por lote"
+    inventario_inicial_items }o--o| lotes : "el apto, o el no apto que entra para la baja"
+    lotes }o--o| proveedores : "solo los de compra"
+
+    importaciones {
+        bigint id PK
+        bigint proveedor_id FK "si se dijo"
+        string estado "borrador → analizando → analizada → importando → importada → deshaciendo → deshecha"
+        json mapeo "dato → columna"
+        json encabezados "la fila de encabezados: la plantilla del proveedor"
+        string duplicados "actualizar_precio, ignorar"
+        timestamp terminado_at "deshacer: 24 horas desde aquí"
+    }
+    importacion_filas {
+        bigint id PK
+        int numero "fila del archivo"
+        string accion "crear, activar, actualizar, sin_cambios, revisar, omitida, error"
+        string resultado "hecho, ignorada, fallo, sin_resolver"
+        bool creo_producto
+        decimal precio_antes
+        int version_importada "deshacer pasa esta version"
+        string deshecho "deshecha, no_se_pudo"
+    }
+    lotes {
+        bigint id PK
+        string origen "compra, inventario_inicial"
+        bigint proveedor_id "CHECK: compra con proveedor"
+        decimal costo_unitario "nulo si no se sabía"
+    }
+    inventarios_iniciales {
+        bigint id PK
+        bigint registrado_por FK "el regente"
+        string registro_firmante
+    }
+    inventario_inicial_items {
+        bigint id PK
+        string resultado "apto, no_apto"
+        string motivo
+        bigint lote_id "único; nulo si el registro no estaba vigente"
+    }
+    cierres_inventario_inicial {
+        bigint drogueria_id PK "una vez por droguería"
+        bigint cerrado_por FK
+    }
+```
+
+Las tres tablas del inventario inicial son inmutables (triggers), como las actas de recepción y de baja.
+
 ## 3. Una venta en el mostrador: el descuento FEFO — *construido*
 
 Lo que pasa cuando una caja vende un ticket. Es el camino más delicado del sprint: tres cajas venden a la vez y la última unidad no se puede vender dos veces.
@@ -228,9 +286,9 @@ stateDiagram-v2
     entregado --> [*]
 ```
 
-## 5. Despliegue — *preparado* (doc 11)
+## 5. Despliegue — *en producción* (doc 11)
 
-El repositorio tiene la imagen, el compose y la compuerta del CI; falta configurar Dokploy (lo hace el propietario, doc 11 §2) y la primera verificación. Sin Redis por ahora: cola, caché y sesiones van en MySQL.
+En producción desde el sprint 2. Delante va el nginx del VPS con certbot, no el Traefik de Dokploy (doc 11 §2.3). Las copias diarias van cifradas a Backblaze B2, y UptimeRobot y Healthchecks.io avisan si algo se cae (doc 11 §5.1). Sin Redis: cola, caché y sesiones van en MySQL.
 
 ```mermaid
 flowchart LR
@@ -238,7 +296,7 @@ flowchart LR
     CI -- "si todo pasa: el commit probado" --> Rama["rama produccion"]
     Rama -- "autodeploy" --> Dokploy
 
-    Internet((Internet)) --> Traefik["Traefik (Dokploy)<br/>HTTPS · centrodrogas.manuelcardenas.online"]
+    Internet((Internet)) --> Traefik["nginx del VPS + certbot<br/>HTTPS · centrodrogas.manuelcardenas.online"]
 
     subgraph VPS["VPS · Docker (dokploy-network)"]
         Dokploy["Dokploy"]
@@ -248,7 +306,7 @@ flowchart LR
             Worker["worker<br/>queue:work"]
             Scheduler["scheduler<br/>schedule:work"]
         end
-        Archivos[("storage/app<br/>archivo del INVIMA")]
+        Archivos[("storage/app<br/>archivo del INVIMA, listas subidas")]
         MySQL[("MySQL 8.4<br/>servicio aparte de Dokploy")]
         Traefik --> App
         Migrar -- "migra y siembra" --> MySQL
@@ -265,3 +323,29 @@ flowchart LR
 ```
 
 `migrar` es el único contenedor con el usuario que migra (puede crear triggers); la app, el worker y el programador usan otro que solo lee y escribe datos, y el compose les pasa vacías las credenciales de migración. php-fpm escucha solo dentro del contenedor y nginx solo ejecuta `index.php` (doc 11 §1).
+
+## 6. Una lista importada: sus estados — *construido* (sprint 3, doc 03 §6.4)
+
+```mermaid
+stateDiagram-v2
+    [*] --> borrador: SubirLista
+    borrador --> analizando: AnalizarLista
+    analizando --> analizada: el job terminó
+    analizando --> fallida: no se pudo leer
+    analizada --> borrador: MapearLista (otro mapeo)
+    fallida --> borrador: MapearLista
+    borrador --> cancelada: CancelarImportacion o la limpieza diaria
+    analizada --> cancelada
+    fallida --> cancelada
+    analizada --> importando: ConfirmarImportacion
+    importando --> importando: reanudar (detenida o con error)
+    importando --> importada: el último tramo
+    importada --> deshaciendo: DeshacerImportacion, en las 24 horas
+    deshaciendo --> deshaciendo: reanudar
+    deshaciendo --> deshecha: el último tramo
+    cancelada --> [*]
+    importada --> [*]
+    deshecha --> [*]
+```
+
+Una lista importándose, importada o deshecha ya no tiene archivo, no se cancela ni la toca la limpieza diaria: es el registro de lo que pasó. La plantilla de un proveedor es su última lista `importada` en la que algo se importó (HU-05.5).

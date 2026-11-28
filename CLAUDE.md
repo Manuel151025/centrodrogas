@@ -325,7 +325,8 @@ Esto no es estilo: es lo que ha estado encontrando los errores caros.
 | 3 | HU-05.4 · deshacer una importación en las 24 horas siguientes: retira, devuelve precios y quita códigos con las acciones del panel; lo que cambió o tuvo inventario después no se toca | ✅ |
 | 3 | HU-05.5 · el mapeo de cada proveedor: la última lista importada es su plantilla; la siguiente llega con las columnas por nombre y lo que cambió se señala, no se adivina | ✅ |
 | 3 | HU-05.7 · inventario inicial: actas que firma el regente mientras está abierto, y un cierre para siempre (ADR-16); lo vencido queda para la baja | ✅ |
-| 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026) | ◐ |
+| 3 | M05 · carga masiva: Excel/CSV del proveedor y alta por código de barras con el celular (las fotos con IA, con M10; decisión del 22-11-2026). Sprint cerrado el 28 de noviembre de 2026 sin HU-05.6 (la cámara) ni las actualizaciones menores (doc 07 #29), que necesitan al usuario; deuda en doc 07 | ◐ |
+| — | **Hallazgo del 28-11-2026: la droguería ya usa Magister** para el mostrador y el inventario, en dos computadores. El sprint 4 espera la decisión del propietario: reemplazarlo, sincronizar o por etapas (doc 07) | ◻ |
 | 4 | M06 + M07 · tienda pública como página instalable con asistente de voz (ADR-14) y checkout — **aquí ya hay demo mostrable** | ◻ |
 | 5 | M08 + M09 · pagos y pedidos | ◻ |
 | 6 | M13 · mostrador con concurrencia real | ◻ |

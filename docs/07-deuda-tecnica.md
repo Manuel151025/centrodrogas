@@ -1,6 +1,6 @@
 # Centrodrogas — Deuda técnica
 
-**Documento:** 07 · **Corte:** cierre del sprint 2 · **Fecha:** 19 de noviembre de 2026 · *(primer corte: cierre del sprint 1, 12 de noviembre)*
+**Documento:** 07 · **Corte:** cierre del sprint 3 · **Fecha:** 28 de noviembre de 2026 · *(cortes anteriores: sprint 1, 12 de noviembre; sprint 2, 19 de noviembre)*
 **Depende de:** 03 — Arquitectura y Modelo de Datos (los pendientes de cada historia) y 11 — Despliegue (§7)
 **Se actualiza:** al cerrar cada sprint, con la skill `engineering:tech-debt`.
 
@@ -48,6 +48,19 @@ Cada ítem se puntúa de 1 a 5 en **impacto** (cuánto frena el trabajo o el neg
 | 27 | ✅ *Pagada el 19 de noviembre de 2026.* ~~**Accesibilidad:** las opciones (radios) de la ficha de clasificación no llevan `name` ni el error enlazado~~ | Accesibilidad | 1 | 1 | 1 | **10** | Con la próxima pantalla del maestro |
 | 28 | **El índice de palabras** guarda también las locales de otras droguerías y las fusionadas: no se muestran, pero ocupan candidatos del buscador (doc 03, HU-03.6 #4) | Código | 1 | 1 | 2 | **8** | Si se nota |
 
+### Lo nuevo del sprint 3
+
+| # | Deuda | Tipo | Imp. | Riesgo | Esf. | **Prio.** | Cuándo |
+|---|---|---|---|---|---|---|---|
+| 29 | **Actualizaciones menores, segunda vuelta de #15:** Fortify 1.31 → 1.43 (trae `laravel/passkeys`), Symfony 7.4 → 8.1 en varios componentes, google2fa 8 → 9. Tocan el ingreso del personal, y cada push a `main` despliega solo: hay que probar a mano el ingreso con los dos pasos antes de subirlas. Las passkeys no se activan sin decisión del propietario (doc 09) | Dependencias | 2 | 3 | 2 | **20** | Con el usuario presente |
+| 30 | **CLAUDE.md dice Redis para las colas en producción; producción usa la base de datos** (doc 11). El análisis, la importación y deshacer encolan el job en la misma transacción que cambia el estado: con Redis y `after_commit=false`, el job correría antes del commit y saldría sin hacer nada (lo señaló la revisión de HU-05.4) | Documentación | 2 | 3 | 1 | **25** | Al cerrar el sprint, con visto bueno |
+| 31 | **Medir el análisis y la importación con el maestro real (37 000 presentaciones) y una lista real**: cuánto tarda cada tramo y cuántas filas van a revisión por las reglas de comienzo, dosis y forma (doc 03, HU-05.2 #1). La exportación de Magister puede ser esa lista | Pruebas | 3 | 3 | 2 | **24** | Con la primera lista real |
+| 32 | **La fábrica de lotes pone `fecha_ingreso` con el reloj real.** Dos pruebas de baja empezaron a fallar el 23 de noviembre, el día que la baja exigió entregar después del ingreso, porque su «hoy» es otro. Se corrigieron fijando la fecha; quedan otras pruebas que dependen sin saberlo del día real | Pruebas | 2 | 2 | 1 | **20** | Con la próxima prueba de lotes |
+| 33 | **Al importar, una fila `crear` que no pasó por revisión solo vuelve a mirar los parecidos exactos**, no la regla de comienzo de palabra: si el maestro cambia entre el análisis y la importación, ese caso pasaría como no farmacéutico (riesgo S3-1, probabilidad baja; doc 03, HU-05.3 #3) | Código | 2 | 3 | 2 | **20** | Con la primera lista real |
+| 34 | **Lo de registro INVIMA no vigente en el inventario inicial no entra al inventario**: su devolución o destrucción no queda en ningún acta de baja del sistema, solo en la del inventario inicial (doc 03, HU-05.7 #2) | Cumplimiento | 2 | 3 | 3 | **15** | Con la devolución a proveedor |
+| 35 | **Dentro de la transacción de cada fila importada no corren los reintentos internos de las acciones** (el slug de `CrearProductoNoFarmaceutico`, el deadlock de `ActivarProductoDesdeMaestro`): una carrera con el panel se vuelve un error pasajero que repite el job, o una fila «no se pudo importar» (doc 03, HU-05.3 #2) | Código | 1 | 2 | 2 | **12** | Si se nota |
+| 36 | **La misma clave de formulario con otros datos devuelve la primera acta sin avisar**, en la recepción y en el inventario inicial (la baja y el ajuste sí lo rechazan; doc 03, HU-05.7 #5) | Código | 1 | 2 | 2 | **12** | Si se nota |
+
 **Bloqueado por respuestas externas** (no se puede pagar todavía, pero pesa):
 
 | Deuda | Espera | Riesgo mientras tanto |
@@ -57,6 +70,8 @@ Cada ítem se puntúa de 1 a 5 en **impacto** (cuánto frena el trabajo o el neg
 | Publicidad de medicamentos de venta libre y `precio_anterior` | Asesoría legal | Ninguno: el motor ya niega del lado seguro |
 | Retención de la bitácora, de los logs de Docker y de `failed_jobs` (que guarda el texto de la excepción) | Asesoría legal | Medio: datos que crecen sin plazo (doc 11 §7 #3 y #6) |
 | *Sprint 2:* vender con registro vencido o cancelado sigue abierto, pero ahora el regente se entera (HU-03.5: avisos por cambio de estado o ausencia) y lo ausente ya no se recibe | Asesoría legal | Bajado de alto a medio |
+| *Sprint 3:* **la droguería ya usa Magister** (así cree el usuario que se llama) para vender en el mostrador, llevar el inventario y cambiar precios, en dos computadores (el proyecto supone tres cajas), y probablemente para la factura electrónica. Con dos sistemas, las existencias se desfasan y R06 no se cumple en la tienda en línea | Decisión del propietario: reemplazar Magister (M13 y la factura), sincronizar desde Magister o por etapas; y qué hace Magister (factura DIAN, lotes y vencimientos, exportación a Excel) | **Alto**: el sprint 4 (tienda) está en pausa hasta decidir. Nada de lo construido se pierde: la carga masiva importa la exportación de Magister |
+| *Sprint 3:* el inventario inicial con una ventana que el regente cierra, en vez de «uno solo por producto» (ADR-16); deshacer una importación no retira un producto que se publicó después; el inventario inicial no pregunta empaque ni nevera | Confirmación del propietario y del regente (doc 03, pendientes de HU-05.4 y HU-05.7) | Bajo: lo construido es el lado seguro |
 
 ## Plan del sprint 2 (cumplido)
 
@@ -67,14 +82,33 @@ Cada ítem se puntúa de 1 a 5 en **impacto** (cuánto frena el trabajo o el neg
 5. **Antes del primer despliegue:** usuarios de MySQL y runbook (#2).
 6. **Con M01 y M10:** política de contraseñas (#9) y "registro vigente" en `Shared` (#10).
 
-## Plan, junto con el trabajo del sprint 3
+## Plan del sprint 3 (cumplido en parte)
+
+Se cumplió: el despliegue (#19), el monitoreo (#21), PHP 8.4 (#18), el orden de los bloqueos (#22), el buscador de las locales (#23) y la accesibilidad (#27). Quedan para el sprint 4: las actualizaciones menores (#29, antes #15), el correo (#20) y la CSP (#26).
+
+### Lo que estaba en el plan
 
 1. **Primera semana:** el primer despliegue (#19, cuando el propietario configure Dokploy), con su monitoreo (#21) y la verificación del doc 11 §5. PHP 8.3 o 8.4 (#18) en una rama aparte, con la suite y la imagen en verde.
 2. **Con la carga masiva (M05):** el orden de los bloqueos (#22) con una prueba de concurrencia, y las actualizaciones menores (#15).
 3. **Con las pantallas del maestro:** el buscador distingue las locales (#23) y la accesibilidad de la ficha de clasificación (#27).
 4. **Antes de la demo (sprint 4):** el correo (#20) y la CSP (#26).
 
-## Lo que este sprint dejó bien pagado
+## Plan del sprint 4
+
+1. **Antes de nada:** la decisión del propietario sobre Magister. Cambia el alcance de M13 (mostrador) y de la factura electrónica, y cómo se cuentan las existencias de la tienda.
+2. **Con el usuario presente:** HU-05.6 (la cámara del celular, que se mide con el celular real) y las actualizaciones menores (#29), probando el ingreso a mano.
+3. **Al cerrar el sprint 3, con visto bueno:** corregir la línea de Redis en CLAUDE.md (#30).
+4. **Con la primera lista real** (la exportación de Magister, si la hay): medir el análisis (#31) y revisar el comienzo de palabra al importar (#33).
+5. **Antes de la demo:** el correo (#20), la CSP (#26) y la política de tratamiento de datos, que va antes del primer registro de un cliente.
+
+## Lo que el sprint 3 dejó bien pagado
+
+- **La carga masiva no puede meter un medicamento por la puerta de los no farmacéuticos** (riesgo S3-1). Cada camino lo cierra: el análisis lo manda a revisión, la importación vuelve a preguntar al catálogo, y confirmar «no es un medicamento» queda en la bitácora.
+- **Cada fila importada es una transacción con la fila bloqueada** (`FilaPorFila`), compartida por la importación y por deshacerla. Dos workers con la misma lista no la hacen dos veces: lo prueban procesos reales, y el bloqueo se vio fallar cuando se quitó.
+- **Lo que cambió en el panel después de un análisis o de una importación no se pisa**, y quien decide si cambió es el bloqueo optimista de las acciones del panel, no una regla repetida.
+- **Las revisiones con contexto limpio encontraron fallas de fondo en las cinco historias.** Entre otras: una importación que se detenía para siempre por una fila, una plantilla que sobrevivía a deshacer la importación mal mapeada, y un inventario inicial que no dejaba corregir nada y nunca se cerraba. Todas se corrigieron antes del commit, con su prueba y su mutación (más de 200 en el sprint).
+
+## Lo que el sprint 2 dejó bien pagado
 
 - **Cada historia pasó por una revisión con contexto limpio** antes de cerrarse, y todas encontraron fallas reales que las pruebas no veían: ventas que se descontaban dos veces en un ajuste, un acta que podía decir otras unidades que las entregadas, un deadlock al fijar el primer mínimo, referencias locales que el reindexado borraba del buscador. Se corrigieron antes del commit.
 - **La concurrencia se prueba con procesos reales que hacen fila detrás de un lote retenido** (ajustes, ventas, bajas, primer mínimo), no por suerte del reloj.

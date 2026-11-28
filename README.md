@@ -4,7 +4,14 @@ Plataforma de comercio electrónico para la droguería Centrodrogas, en Florenci
 
 No es una tienda común. La ley colombiana decide buena parte del diseño: un medicamento bajo fórmula no se exhibe, un medicamento de control especial nunca se vende por la web, ninguna ficha dice para qué sirve un medicamento, y una fórmula es un dato de salud protegido por la Ley 1581 de 2012. Por eso la tienda se construye como una tienda de cuidado personal y bebé, con la droguería detrás: lo no farmacéutico va en la vitrina y los medicamentos viven en el buscador.
 
-**Estado:** sprint 1 cerrado. Está la base: módulos, identidad, catálogo, inventario con concurrencia real y el motor de reglas. Todavía no hay pantallas ni rutas; la primera demo llega con la tienda, en el sprint 4. El avance detallado está en la tabla "Dónde vamos" de [CLAUDE.md](CLAUDE.md).
+**Estado:** sprint 3 cerrado, en producción en `centrodrogas.manuelcardenas.online`. Ya existe el panel interno:
+- el maestro del INVIMA y su clasificación;
+- productos, precios y publicación;
+- recepción técnica, ajustes, vencimientos y bajas;
+- la carga masiva de listas en Excel o CSV;
+- el inventario inicial.
+
+La tienda pública (sprint 4) espera una decisión del propietario: la droguería ya usa otro programa, Magister, para el mostrador y el inventario (doc 07). El avance detallado está en la tabla "Dónde vamos" de [CLAUDE.md](CLAUDE.md).
 
 ---
 
@@ -50,7 +57,7 @@ El administrador no lo crea el seeder a propósito: la contraseña se escribe si
 ## Pruebas
 
 ```bash
-php artisan test                     # suite completa (~35 s)
+php artisan test                     # suite completa (~6 min)
 php artisan test tests/Arquitectura  # fronteras entre módulos (~1 s)
 php artisan test tests/Concurrencia  # cajas vendiendo a la vez, con procesos reales (~15 s)
 ./vendor/bin/pint --test             # formato
@@ -106,7 +113,10 @@ El detalle, con el porqué de cada regla, está en [CLAUDE.md](CLAUDE.md) y en e
 | [04 · Especificación de módulos](docs/04-especificacion-modulos.md) | Los 18 módulos, con requisitos y criterios de aceptación |
 | [05 · Arranque con Claude Code](docs/05-arranque-claude-code.md) | Cómo se arrancó el proyecto (histórico) |
 | [07 · Deuda técnica](docs/07-deuda-tecnica.md) | Qué quedó a medias, priorizado; se actualiza al cerrar cada sprint |
-| [08 · Diagramas](docs/08-diagramas.md) | Modelo de datos, estados del pedido, arquitectura y despliegue |
+| [08 · Diagramas](docs/08-diagramas.md) | Modelo de datos, estados del pedido y de una lista importada, arquitectura y despliegue |
+| [09 · Historias de usuario](docs/09-historias-de-usuario.md) | Las historias de cada sprint, con criterios Dado/Cuando/Entonces y trazabilidad |
+| [10 · Sistema de diseño](docs/10-sistema-de-diseno.md) | Tokens, componentes y los patrones que la norma condiciona |
+| [11 · Despliegue](docs/11-despliegue.md) | Runbook del despliegue en Dokploy, las copias y el monitoreo |
 
 ## Stack
 

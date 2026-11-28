@@ -598,6 +598,9 @@ Si el sprint no alcanza, se corta desde abajo: **HU-05.7 puede pasar al sprint 4
 | Listas en PDF del proveedor | Con la lectura de documentos | El formato `pdf` de HU-04.3a necesita extracción de tablas |
 | Registro diario de temperatura y humedad del área y la nevera | Sprint 3 si alcanza; si no, sprint 4 con el regente | Res. 1403 de 2007; no depende de M05 (doc 03 §6.5 pendiente 2) |
 | Datos reales de la droguería y correo | Antes de la demo (sprint 4) | Decisión del propietario (doc 11 §7 #1 y #8) |
+| HU-05.6 · dar de alta con la cámara del celular | Sprint 4, con el usuario presente | *Al cerrar el sprint (28 de noviembre de 2026):* se mide con el celular real de quien va a cargar (criterio 4) |
+| Deuda: actualizaciones menores (#15, ahora doc 07 #29) | Sprint 4, con el usuario presente | *Al cerrar el sprint:* tocan el ingreso del personal; se prueba a mano antes del push, porque `main` despliega solo |
+| Cómo convive la tienda con Magister, el programa que la droguería ya usa en el mostrador | Antes de abrir el sprint 4 | *Hallazgo del 28 de noviembre de 2026* (riesgo S3-10): decisión del propietario |
 
 ## Decisiones del propietario al aprobar (22 de noviembre de 2026)
 
